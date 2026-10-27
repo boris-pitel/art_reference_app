@@ -8,8 +8,8 @@ Saved October 27, 2026. User requested retaining this shortlist of streaming ser
 | MUBI | https://mubi.com/ | Curated international and auteur cinema; country-specific catalogues |
 | Kino Film Collection | https://kinofilmcollection.com/ | International independent films, documentaries, restored classics |
 | BFI Player (UK) — deferred | https://player.bfi.org.uk/ | Omit for now at the user's request |
-| BFI Player Classics (US) | https://www.bfiplayerclassics.com/ | British and world cinema; investigating as a separate provider |
-| DAFilms | https://dafilms.com/ | Festival documentaries and director-led filmmaking |
+| BFI Player Classics (US) — imported | https://www.bfiplayerclassics.com/ | 232 entries imported; a separate provider from UK BFI Player |
+| DAFilms — investigated | https://dafilms.com/ | Public catalogue/details accessible; recommend an explicitly scoped Americas collector next |
 | 35mm.online | https://35mm.online/en/ | Restored Polish cinema, documentaries, animation |
 
 Criterion Channel implemented October 27, 2026: 3,041 catalogue entries imported, including 3,031 with detailed metadata and 10 explicitly marked catalogue-only. See `CRITERION_RESEARCH.md` for coverage, verification, and remaining regional research. 35mm.online remains a candidate for a tighter Eastern European focus.
@@ -23,3 +23,7 @@ Before implementation, verify current catalogue access, coverage, and regional a
 BFI Player checked October 27, 2026. Its public search source and pagination work without login. Live-window filtered index counts: 524 subscription, 1,814 rental, 8,217 free records (not necessarily feature films). Recommend subscription first. UK site only; BFI Player Classics is a separate uninvestigated service. See `BFI_RESEARCH.md`. No BFI records imported.
 
 User subsequently deferred the UK BFI Player service. Do not implement/import it unless asked again. BFI Player Classics (US) investigated separately; public metadata access works, but full catalogue enumeration and the current free/subscription access model remain unverified. See `BFI_CLASSICS_RESEARCH.md`.
+
+Subsequent BFI Player Classics implementation imported 232 unique entries from 34 collections, including nested collections. The current database has verified production-country values for 175 and `unknown` for 57. Playback regions/access model remain unverified; this is separate from production-country metadata.
+
+DAFilms investigated October 27, 2026: public SSR catalogue pagination and film metadata are accessible without login. The Americas catalogue advertises 132 pages; full enumeration has not been performed. A five-film research export passed shared validation, with country/year/director/runtime present for all samples. JSON-LD defects require labelled-HTML parsing fallbacks. Territory and account registration affect access, so no country-specific availability offers were inferred. See `DAFILMS_RESEARCH.md`. No DAFilms provider or catalogue is imported yet. 35mm.online remains the next uninvestigated shortlist candidate.

@@ -47,6 +47,8 @@ Open http://127.0.0.1:4318/. Keep the terminal open; Ctrl+C stops the server. Fi
 
 ## Next decisions
 
+DAFilms was selected and investigated after BFI. Public metadata collection is feasible; five Americas film pages passed a research-only canonical export. The Americas catalogue advertises 132 pages but its complete count/unique-ID inventory is not verified. See `DAFILMS_RESEARCH.md` and `data/dafilms-research/sample-metadata.json`. Recommended next implementation is a scoped Americas adapter, labelled HTML detail parsing (some JSON-LD is malformed), full pagination reconciliation, then import with regional offers unverified. No DAFilms adapter or SQLite import has been added. 35mm.online remains the next shortlist candidate after DAFilms.
+
 User deferred UK BFI Player; do not implement it for now. BFI Player Classics is imported separately: 232 unique videos across 34 public collections, including nested collections. See `providers/bfi_classics/README.md`. Geographic access and pricing remain unverified; no availability offers were inferred.
 
 Continue one provider at a time. The user has not selected another provider yet. Options include reviewing source duplicates/missing details, researching title-specific regional availability, improving the browsing app, or choosing another provider from the saved shortlist. Ask the user which direction they want; do not start another full import automatically.
