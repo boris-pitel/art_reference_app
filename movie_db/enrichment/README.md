@@ -8,6 +8,7 @@ From the repository root, preview and then apply:
 node movie_db/cli.js enrich bfi_classics --fields country
 node movie_db/cli.js enrich bfi_classics --fields country --apply
 node movie_db/cli.js enrich kino --fields country --apply
+node movie_db/cli.js enrich bfi_classics --source bfi_releases --fields country --apply
 ```
 
 `--source wikidata` is the default. `--limit 8` creates a sample report; `--db PATH` selects another database. Applying a nonempty plan first makes a timestamped SQLite backup beside the database. Existing values are preserved, including if they change while enrichment is running. Provider reimports that omit the field retain enriched values. An explicit later provider value takes precedence through the normal importer.
@@ -19,6 +20,14 @@ Provenance is stored in the optional `metadata_enrichment` table: movie, field, 
 Requests use the project repository URL in the User-Agent, are throttled, and respect server Retry-After cooldowns. Set `MOVIE_DB_USER_AGENT` to your own identifying application/contact string when reusing the script elsewhere.
 
 Each run also writes a CSV beside the JSON report, with titles, proposed country values, match status, reason and source links. Check the JSON report's `applied` flag to distinguish a preview from applied changes.
+
+## Official BFI release metadata
+
+The `bfi_releases` adapter enumerates the published BFI film-release programme through the same public CMS used by bfi.org.uk, following its pagination. Country comes only from the dedicated Credits section, with an explicit recognized country name/code and production dates. Venue locations and countries mentioned in synopsis prose are excluded. This source currently covers 60 release pages, not every film in the BFI streaming catalogue. It is not an import of the deferred UK BFI Player service and supplies no streaming availability offers.
+
+Matches require the same normalized full title (allowing a trailing restoration label), all listed directors, and a compatible date. Production dates allow a one-year difference. A documented restoration can instead match the catalogue year to the release page's publication year; original production dates remain in the saved evidence. Neither path changes the stored movie year. Unknown country wording, multiple candidates and incomplete matches stay unresolved.
+
+BFI Player Classics collection runs this source automatically before writing JSON/CSV. Extra metadata is recorded in `rawSource.enrichment.bfi_releases`. If the extra source fails, the streaming catalogue still exports and the envelope's `enrichment` status records the error. The standalone enrichment command can apply the same source to missing fields for any imported provider, saving database provenance and a backup. API responses are cached for 24 hours. The programme identifier is a source configuration constant in `bfi-releases.js` derived from the official page's public state.
 
 To add another field, register its fixed database column and validator in `core.js`, and return that field from the source adapter's `values`. To add a source, implement the lookup adapter contract (row, match status, source identity/URL, values, evidence) and register its factory in `run.js`. No provider collector changes are required. Test matching, missing-value protection, transaction rollback and provenance before use.
 

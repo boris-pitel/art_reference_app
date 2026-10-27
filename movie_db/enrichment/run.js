@@ -4,7 +4,8 @@ import {backup} from 'node:sqlite';
 import {openDatabase} from '../core/database.js';
 import {fields,missing,planEnrichment,applyEnrichment} from './core.js';
 import {createWikidata} from './wikidata.js';
-const sources={wikidata:createWikidata};
+import {createBfiReleases} from './bfi-releases.js';
+const sources={wikidata:createWikidata,bfi_releases:createBfiReleases};
 
 export async function enrich(providerId,options,root){
  let source='wikidata',requested=['country'],apply=false,limit=null,database=resolve(root,'data/movies.sqlite');
@@ -24,7 +25,7 @@ export async function enrich(providerId,options,root){
   const selected=limit?rows.slice(0,limit):rows;
   console.log(`Enriching ${selected.length} ${providerId} records; missing fields: ${requested.join(', ')}`);
   const adapter=sources[source](resolve(root,'data/enrichment-cache',source));
-  const results=selected.length?await adapter.lookup(selected,(done,total)=>{if(done%20===0||done===total)console.log(`Wikidata searches: ${done}/${total}`);}):[];
+  const results=selected.length?await adapter.lookup(selected,(done,total)=>{if(done%20===0||done===total)console.log(`${source} lookups: ${done}/${total}`);}):[];
   const plan=planEnrichment(results,requested),checkedAt=new Date().toISOString();
   const backupPath=apply&&plan.some(p=>Object.keys(p.updates).length)?`${database}.pre-enrichment-${Date.now()}.sqlite`:null;
   if(backupPath)await backup(db,backupPath);

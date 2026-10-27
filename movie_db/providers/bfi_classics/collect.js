@@ -5,6 +5,8 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {decode} from '../kino/parse.js';
 import {traverse,parseFilm,sameHost} from './parse.js';
 import {validate} from '../../core/validate.js';
+import {createBfiReleases} from '../../enrichment/bfi-releases.js';
+import {enrichExport} from '../../enrichment/core.js';
 const root='https://www.bfiplayerclassics.com',data=resolve(dirname(fileURLToPath(import.meta.url)),'../../data');
 async function save(path,value){await writeFile(path+'.tmp',JSON.stringify(value,null,2)+'\n');await rename(path+'.tmp',path);}
 let cooldown=0;
@@ -50,8 +52,11 @@ export async function collect(options=[]){
  }catch(error){errors.push({id:item.id,title:item.title,error:error.message});console.error(item.title+': '+error.message);}
  done++;if(done%25===0||done===selected.length)console.log(`Classics details: ${done}/${selected.length}; errors: ${errors.length}`);
  }}
- await Promise.all([worker(),worker()]);const valid=records.filter(Boolean);if(valid.length)validate(valid,{id:'bfi_classics'});
- const payload={providerId:'bfi_classics',scope:catalogue.scope,catalogueCollectedAt:catalogue.collectedAt,expectedTotal:all.length,complete:!limit&&!errors.length&&valid.length===all.length,records:valid,errors};
+ await Promise.all([worker(),worker()]);let valid=records.filter(Boolean),enrichment;
+ try{const result=await enrichExport(valid,createBfiReleases(resolve(data,'enrichment-cache/bfi_releases')));valid=result.records;enrichment={source:'bfi_releases',matched:result.matched,review:result.review,errors:result.errors};}
+ catch(error){enrichment={source:'bfi_releases',errors:1,error:error.message};console.error('Additional BFI metadata unavailable: '+error.message);}
+ if(valid.length)validate(valid,{id:'bfi_classics'});
+ const payload={providerId:'bfi_classics',scope:catalogue.scope,catalogueCollectedAt:catalogue.collectedAt,expectedTotal:all.length,complete:!limit&&!errors.length&&valid.length===all.length,records:valid,errors,enrichment};
  const output=resolve(data,limit?'bfi_classics_sample.json':payload.complete?'bfi_classics_movies.json':'bfi_classics_incomplete.json');await save(output,payload);
  if(payload.complete){const fields=['providerMovieId','title','year','director','country','cast','genres','durationSeconds','description','watchUrl','checkedAt'];const q=v=>'"'+String(Array.isArray(v)?v.join(' / '):v??'').replaceAll('"','""')+'"';await writeFile(resolve(data,'bfi_classics_movies.csv'),[fields.join(','),...valid.map(row=>fields.map(f=>q(row[f])).join(','))].join('\r\n')+'\r\n');}
  console.log(`Saved ${valid.length}/${selected.length}; complete: ${payload.complete}`);if(errors.length)throw new Error('Classics details incomplete; checkpoints saved');

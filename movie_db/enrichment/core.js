@@ -1,6 +1,17 @@
 // Add fields here, independently of streaming-provider collectors.
 export const fields={country:{column:'country',valid:value=>typeof value==='string'&&!!value.trim()}};
 export const missing=value=>value==null||typeof value==='string'&&!value.trim();
+export async function enrichExport(records,adapter,requested=['country']){
+ const rows=records.filter(row=>requested.some(field=>missing(row[field]))).map(row=>({...row,id:row.providerMovieId}));
+ if(!rows.length)return {records,matched:0,review:0,errors:0};
+ const results=await adapter.lookup(rows);
+ const plan=planEnrichment(results,requested),byId=new Map(plan.map(p=>[p.row.id,p]));
+ return {records:records.map(row=>{
+  const match=byId.get(row.providerMovieId);if(!match||!Object.keys(match.updates).length)return row;
+  return {...row,...match.updates,rawSource:{...row.rawSource,enrichment:{...row.rawSource?.enrichment,[adapter.id]:{
+   sourceId:match.sourceId,sourceUrl:match.sourceUrl,values:match.updates,evidence:match.evidence,checkedAt:new Date().toISOString()}}}};
+ }),matched:plan.filter(p=>Object.keys(p.updates).length).length,review:plan.filter(p=>p.status==='needs-review').length,errors:plan.filter(p=>p.status==='error').length};
+}
 export function planEnrichment(results,requested){
  for(const field of requested)if(!Object.hasOwn(fields,field))throw new Error(`Unsupported enrichment field: ${field}`);
  return results.map(result=>{
