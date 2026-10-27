@@ -1,6 +1,15 @@
 # 35mm.online investigation
 
-Checked October 27, 2026. Public metadata collection is feasible. No production adapter or SQLite import has been added. The recommended first scope is features, documentaries and animation: 921 unique catalogue entries verified across every live listing page.
+Implemented October 27, 2026. The production adapter checked all 921 catalogue entries and imported 920 standalone movies; one series container was explicitly excluded. See `providers/35mm/README.md` for repeatable collection/import commands. Initial research findings follow the completion report below.
+
+## Completed export and import
+
+- All 21 live catalogue pages reconciled: 359 feature-section entries, 361 documentaries and 201 animations. `God’s Little Republic - series` (CMS 182085) is a series container, not a standalone movie, and is listed in the export's exclusions. Its episodes were not expanded.
+- Full validated JSON/CSV: `data/35mm_movies.json` and `.csv`; inventory: `data/35mm_catalogue.json`. Source totals reconcile as 920 records plus one exclusion, with zero unresolved errors.
+- Detail coverage among 920 imported movies: production year 920; director 903; production country 913; runtime 917; synopsis 918; artwork 920; audio languages 475; subtitles 591; cast 403; genre/category labels 919. Seven missing countries are stored as `unknown`.
+- First Haircut (CMS 8907) has blank English titles in both listing and detail content. Official SEO metadata supplies its title and matching canonical URL. The generic fallback retains this evidence; no title was inferred from its slug.
+- A pre-import SQLite backup is saved in `data/`. First import inserted 920; repeat import inserted zero. Stored metadata matched the export, integrity was `ok`, and foreign-key checks returned no errors. Existing providers and all 538 MUBI offers were preserved; no regional offers were inferred for 35mm.
+- The running app API serves 920 entries for provider `35mm`, bringing the overall catalogue to 8,111. All 51 tests passed. See `data/35mm_import_report.json` for verification and coverage.
 
 ## Verified inventory
 
@@ -60,4 +69,4 @@ No login, payment or video playback was performed. Initial metadata import shoul
 
 Build one provider adapter using the shared validator/importer. Discover the three category filters, enumerate and reconcile all 21 current listing pages, deduplicate stable CMS IDs, then fetch each canonical asset page. Record explicit scope, source timestamps, raw metadata and exclusion reasons. Support cached retries, bounded concurrency/backoff, changing-total detection and non-importable trial/incomplete exports. Back up SQLite before a validated full import, repeat it to verify no duplicate inserts, and check integrity and app results. Keep additional programme categories outside this initial scope until reviewed.
 
-Ignored local evidence and reproducible probes are under `data/35mm-research/`, including `catalogue-reconciled.json`, the sitemap, category data, six raw detail responses and public terms. Full per-title metadata coverage across the 921 entries has not yet been measured.
+Ignored local research evidence and reproducible probes are under `data/35mm-research/`, including `catalogue-reconciled.json`, the sitemap, category data, six raw detail responses and public terms. Production export coverage is recorded in the completion report above.
