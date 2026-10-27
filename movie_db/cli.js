@@ -5,11 +5,12 @@ import { spawnSync } from 'node:child_process';
 import { providers } from './providers/index.js';
 import { openDatabase, importMovies } from './core/database.js';
 import { validate } from './core/validate.js';
+import { enrich } from './enrichment/run.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
 try {
   const [command, providerId, ...options] = process.argv.slice(2);
-  if (!['collect', 'validate', 'import'].includes(command) || !providerId) throw new Error('Usage: node cli.js collect|validate|import PROVIDER [--input FILE] [--db FILE] [--canonical]');
+  if (!['collect', 'validate', 'import', 'enrich'].includes(command) || !providerId) throw new Error('Usage: node cli.js collect|validate|import|enrich PROVIDER [options]');
   function option(name, fallback) {
     const index = options.indexOf(name);
     if (index < 0) return fallback;
@@ -19,7 +20,8 @@ try {
   const adapter = providers[providerId];
   const canonical = options.includes('--canonical');
   if (!adapter && !canonical) throw new Error(`Unknown provider: ${providerId}`);
-  if (command === 'collect') {
+  if (command === 'enrich') { await enrich(providerId,options,root); }
+  else if (command === 'collect') {
     if (!adapter) throw new Error('Collection requires a registered provider adapter');
     if (adapter.collect) { await adapter.collect(options); }
     else {

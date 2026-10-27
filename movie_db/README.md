@@ -1,6 +1,6 @@
 # Movie catalogue pipeline
 
-Requires Node.js 22.13+ (built-in SQLite) and PowerShell 7 for Klassiki collection. No npm dependencies. This project is isolated from the existing art reference app.
+Requires Node.js 22.16+ (built-in SQLite and backups) and PowerShell 7 for Klassiki collection. No npm dependencies. This project is isolated from the existing art reference app.
 
 Generated exports and SQLite databases under `data/` are local files excluded from Git. After a fresh checkout, run collection and then import to recreate them.
 
@@ -26,6 +26,17 @@ node --test
 ```
 
 The original export_klassiki.ps1 and enrich_klassiki.ps1 remain compatibility wrappers. Collect regenerates CSV/JSON; import updates SQLite separately. List collection alone resets detail fields, so always run enrichment afterward.
+
+## Enrich missing movie metadata
+
+Shared enrichment works independently of provider collectors. Preview missing production countries using Wikidata, then apply verified matches:
+
+```powershell
+node cli.js enrich bfi_classics --fields country
+node cli.js enrich bfi_classics --fields country --apply
+```
+
+Use another provider ID to run the same enrichment for its missing values. Existing fields are preserved, uncertain matches stay unknown, and source evidence is retained separately from provider exports. Applying changes creates a SQLite backup. See [the enrichment workflow](enrichment/README.md) for matching rules, reports, caching, and adding more fields or sources.
 
 ## Add a provider
 
