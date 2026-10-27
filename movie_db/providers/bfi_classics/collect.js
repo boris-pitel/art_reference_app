@@ -7,6 +7,7 @@ import {traverse,parseFilm,sameHost} from './parse.js';
 import {validate} from '../../core/validate.js';
 import {createBfiReleases} from '../../enrichment/bfi-releases.js';
 import {enrichExport} from '../../enrichment/core.js';
+import {createBfiFilms} from '../../enrichment/bfi-films.js';
 const root='https://www.bfiplayerclassics.com',data=resolve(dirname(fileURLToPath(import.meta.url)),'../../data');
 async function save(path,value){await writeFile(path+'.tmp',JSON.stringify(value,null,2)+'\n');await rename(path+'.tmp',path);}
 let cooldown=0;
@@ -17,7 +18,7 @@ async function get(url){let last;for(let attempt=0;attempt<4;attempt++){try{
  await delay(150);return await r.text();
  }catch(error){last=error;if(error.stop)break;if(attempt<3)await delay(1000*2**attempt);}}throw last;}
 export async function collect(options=[]){
- let limit=null,refresh=false;for(let i=0;i<options.length;i++){if(options[i]==='--limit'){limit=Number(options[++i]);if(!Number.isInteger(limit)||limit<1)throw new Error('Invalid trial limit');}else if(options[i]==='--refresh')refresh=true;else throw new Error('Unknown option '+options[i]);}
+ let limit=null,refresh=false,filmRecords=false;for(let i=0;i<options.length;i++){if(options[i]==='--limit'){limit=Number(options[++i]);if(!Number.isInteger(limit)||limit<1)throw new Error('Invalid trial limit');}else if(options[i]==='--refresh')refresh=true;else if(options[i]==='--enrich-film-records')filmRecords=true;else throw new Error('Unknown option '+options[i]);}
  await mkdir(resolve(data,'bfi-classics-cache'),{recursive:true});let catalogue;
  if(!refresh){try{const c=JSON.parse(await readFile(resolve(data,'bfi_classics_catalogue.json'),'utf8'));if(c.complete&&Date.now()-Date.parse(c.collectedAt)<3600000)catalogue=c;}catch{}}
  if(!catalogue){
@@ -55,6 +56,8 @@ export async function collect(options=[]){
  await Promise.all([worker(),worker()]);let valid=records.filter(Boolean),enrichment;
  try{const result=await enrichExport(valid,createBfiReleases(resolve(data,'enrichment-cache/bfi_releases')));valid=result.records;enrichment={source:'bfi_releases',matched:result.matched,review:result.review,errors:result.errors};}
  catch(error){enrichment={source:'bfi_releases',errors:1,error:error.message};console.error('Additional BFI metadata unavailable: '+error.message);}
+ if(filmRecords){try{const result=await enrichExport(valid,createBfiFilms(resolve(data,'enrichment-cache/bfi_films')));valid=result.records;enrichment.filmRecords={source:'bfi_films',matched:result.matched,review:result.review,errors:result.errors};}
+ catch(error){enrichment.filmRecords={source:'bfi_films',errors:1,error:error.message};console.error('BFI film record enrichment unavailable: '+error.message);}}
  if(valid.length)validate(valid,{id:'bfi_classics'});
  const payload={providerId:'bfi_classics',scope:catalogue.scope,catalogueCollectedAt:catalogue.collectedAt,expectedTotal:all.length,complete:!limit&&!errors.length&&valid.length===all.length,records:valid,errors,enrichment};
  const output=resolve(data,limit?'bfi_classics_sample.json':payload.complete?'bfi_classics_movies.json':'bfi_classics_incomplete.json');await save(output,payload);

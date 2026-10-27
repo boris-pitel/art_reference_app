@@ -9,6 +9,7 @@ node movie_db/cli.js enrich bfi_classics --fields country
 node movie_db/cli.js enrich bfi_classics --fields country --apply
 node movie_db/cli.js enrich kino --fields country --apply
 node movie_db/cli.js enrich bfi_classics --source bfi_releases --fields country --apply
+node movie_db/cli.js enrich bfi_classics --source bfi_films --fields country --apply
 ```
 
 `--source wikidata` is the default. `--limit 8` creates a sample report; `--db PATH` selects another database. Applying a nonempty plan first makes a timestamped SQLite backup beside the database. Existing values are preserved, including if they change while enrichment is running. Provider reimports that omit the field retain enriched values. An explicit later provider value takes precedence through the normal importer.
@@ -28,6 +29,16 @@ The `bfi_releases` adapter enumerates the published BFI film-release programme t
 Matches require the same normalized full title (allowing a trailing restoration label), all listed directors, and a compatible date. Production dates allow a one-year difference. A documented restoration can instead match the catalogue year to the release page's publication year; original production dates remain in the saved evidence. Neither path changes the stored movie year. Unknown country wording, multiple candidates and incomplete matches stay unresolved.
 
 BFI Player Classics collection runs this source automatically before writing JSON/CSV. Extra metadata is recorded in `rawSource.enrichment.bfi_releases`. If the extra source fails, the streaming catalogue still exports and the envelope's `enrichment` status records the error. The standalone enrichment command can apply the same source to missing fields for any imported provider, saving database provenance and a backup. API responses are cached for 24 hours. The programme identifier is a source configuration constant in `bfi-releases.js` derived from the official page's public state.
+
+## General BFI film records
+
+The `bfi_films` adapter searches the public CMS film index (`/api/films`, linked from the public API resource index), follows bounded result pagination, and reads each candidate's `/film/UUID/slug` page. Only structured `componentState.film.productionCountries` supplies country values. The page's UUID and canonical film URL must agree with the discovered record. No synopsis, filming location, citizenship, or streaming region is used as a substitute.
+
+Matches require a unique normalized full title (or an explicit title alias from that record's official BFI Player link), all listed directors, and a source year within one year of the provider year when available. A missing provider year can be accepted with a unique exact title/alias and all directors; the report explicitly records that the provider year was absent. Source year is retained as evidence, not written over the catalogue year. Ambiguous records, incompatible dates, missing countries, and source errors remain unchanged.
+
+Title discovery initially uses the full provider title, with a pre-colon title fallback if no result is found. Other spelling/punctuation differences may still prevent discovery; this is conservative coverage, not a claim to search every BFI record perfectly. API responses and film HTML are cached for seven days. Country names are preserved as BFI supplies them, including constituent-country labels.
+
+The same adapter works for any imported provider through `enrich PROVIDER --source bfi_films --fields country`. For a fresh BFI Player Classics export, opt into its additional per-film requests with `node movie_db/cli.js collect bfi_classics --enrich-film-records`. This runs after the standard release-page enrichment, preserving filled fields and saving general-record evidence under `rawSource.enrichment.bfi_films`. JSON/CSV exports and the SQLite enrichment reports remain separate outputs; collecting does not automatically import.
 
 To add another field, register its fixed database column and validator in `core.js`, and return that field from the source adapter's `values`. To add a source, implement the lookup adapter contract (row, match status, source identity/URL, values, evidence) and register its factory in `run.js`. No provider collector changes are required. Test matching, missing-value protection, transaction rollback and provenance before use.
 

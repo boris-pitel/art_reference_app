@@ -5,7 +5,8 @@ import {openDatabase} from '../core/database.js';
 import {fields,missing,planEnrichment,applyEnrichment} from './core.js';
 import {createWikidata} from './wikidata.js';
 import {createBfiReleases} from './bfi-releases.js';
-const sources={wikidata:createWikidata,bfi_releases:createBfiReleases};
+import {createBfiFilms} from './bfi-films.js';
+const sources={wikidata:createWikidata,bfi_releases:createBfiReleases,bfi_films:createBfiFilms};
 
 export async function enrich(providerId,options,root){
  let source='wikidata',requested=['country'],apply=false,limit=null,database=resolve(root,'data/movies.sqlite');

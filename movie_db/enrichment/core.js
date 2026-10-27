@@ -4,7 +4,7 @@ export const missing=value=>value==null||typeof value==='string'&&!value.trim();
 export async function enrichExport(records,adapter,requested=['country']){
  const rows=records.filter(row=>requested.some(field=>missing(row[field]))).map(row=>({...row,id:row.providerMovieId}));
  if(!rows.length)return {records,matched:0,review:0,errors:0};
- const results=await adapter.lookup(rows);
+ const results=await adapter.lookup(rows,(done,total)=>{if(done%20===0||done===total)console.log(`${adapter.id} export enrichment: ${done}/${total}`);});
  const plan=planEnrichment(results,requested),byId=new Map(plan.map(p=>[p.row.id,p]));
  return {records:records.map(row=>{
   const match=byId.get(row.providerMovieId);if(!match||!Object.keys(match.updates).length)return row;
