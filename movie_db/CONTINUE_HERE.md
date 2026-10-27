@@ -19,10 +19,10 @@ Open http://127.0.0.1:4318/. Keep the terminal open; Ctrl+C stops the server. Fi
 - Search now covers all stored movie/provider/availability fields, ignoring case and accents. Ordering includes release year and catalogue check date, each in both directions. Check date is not the first-added date.
 - Shared validation and transactional SQLite importer, plus independent Klassiki and Criterion collectors.
 - Database: `data/movies.sqlite`, schema version 2.
-- Imported 186 Klassiki, 3,041 Criterion, 554 Kino, and 549 MUBI entries (4,330 provider-specific movie records). Cross-provider identities and same-title provider IDs are intentionally not automatically merged.
+- Imported 186 Klassiki, 3,041 Criterion, 554 Kino, 549 MUBI, and 232 BFI Player Classics entries (4,562 provider-specific movie records). Cross-provider identities and same-title provider IDs are intentionally not automatically merged.
 - Criterion: 3,031 detail pages parsed; 10 HTTP-404 detail pages retained as clearly labelled catalogue-only entries with official search links.
 - Unknown regions/subtitles are not inferred. MUBI records 538 observed live US subscription offers; eleven upcoming films receive no current offer. Other providers' regions remain unverified. Nine MUBI series/episode entries were excluded from the movie import.
-- Twenty-four tests passed. Repeat imports added zero duplicates; integrity and foreign-key checks passed.
+- Twenty-seven tests passed. Repeat imports added zero duplicates; integrity and foreign-key checks passed.
 - MUBI refresh uses public Browse page metadata with observed-country verification (US only). See `providers/mubi/README.md`. Trial/full collection, validation and import are CLI commands.
 - Kino discovery uses a browser DOM snapshot of all ten official All Films pages. Detail enrichment and import are CLI commands; see `providers/kino/README.md`. Refresh discovery in the browser before collecting again (snapshot freshness limit: 24 hours).
 - Code belongs to the existing art_reference_app Git repository, under `movie_db/` only. Other app changes are unrelated.
@@ -37,7 +37,7 @@ Open http://127.0.0.1:4318/. Keep the terminal open; Ctrl+C stops the server. Fi
 
 ## Next decisions
 
-User deferred UK BFI Player; do not implement it for now. Investigating the separate US BFI Player Classics service is the current candidate. See `BFI_CLASSICS_RESEARCH.md`: public metadata access works, but complete enumeration and conflicting free/subscription messaging need resolution before import.
+User deferred UK BFI Player; do not implement it for now. BFI Player Classics is imported separately: 232 unique videos across 34 public collections, including nested collections. See `providers/bfi_classics/README.md`. Geographic access and pricing remain unverified; no availability offers were inferred.
 
 Continue one provider at a time. The user has not selected another provider yet. Options include reviewing source duplicates/missing details, researching title-specific regional availability, improving the browsing app, or choosing another provider from the saved shortlist. Ask the user which direction they want; do not start another full import automatically.
 
