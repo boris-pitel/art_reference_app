@@ -10,6 +10,12 @@ export function claims(entity,property){
 }
 export function names(entity){return [...Object.values(entity.labels||{}).map(v=>v.value),...Object.values(entity.aliases||{}).flat().map(v=>v.value),...claims(entity,'P1476').map(v=>v.text)].filter(Boolean);}
 export const normalize=text=>String(text||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+export function selectInspectedMatch(row,candidates){
+ const directors=String(row.director||'').split(/,|\s+&\s+/).map(normalize).filter(Boolean);
+ if(!row.year||!directors.length)return null;
+ const matches=candidates.filter(c=>c.names.some(n=>normalize(n)===normalize(row.title))&&c.years.includes(row.year)&&directors.every(d=>c.directors.some(x=>x.names.some(n=>normalize(n)===d))));
+ return matches.length===1?matches[0]:null;
+}
 export function selectMatch(row,candidates,entities){
  const directors=String(row.director||'').split(/,|\s+&\s+/).map(normalize).filter(Boolean);
  if(!row.year||!directors.length)return {status:'needs-review',reason:'Missing year or director for verification'};
@@ -47,7 +53,7 @@ export function createWikidata(cacheDirectory){
   for(let i=0;i<unique.length;i+=50){const result=await request({action:'wbgetentities',ids:unique.slice(i,i+50).join('|'),props,languages:'en',languagefallback:'1'});Object.assign(entities,result.entities);}
   return entities;
  }
- return {id:'wikidata',async inspectFilms(rows,progress=()=>{}){
+ const adapter={id:'wikidata',async inspectFilms(rows,progress=()=>{}){
   const searches=[];
   for(const row of rows){
    const title=row.title.replace(/\s+volume\s+\d+$/i,'').replace(/\s+/g,' ').replace(/"/g,'').trim();
@@ -67,12 +73,12 @@ export function createWikidata(cacheDirectory){
  },async lookup(rows,progress=()=>{}){
   const searches=new Map(),errors=new Map();let cursor=0,done=0;
   async function worker(){while(cursor<rows.length){const row=rows[cursor++];try{
-   const result=await request({action:'wbsearchentities',search:row.title,language:'en',type:'item',limit:'10',maxlag:'5'});searches.set(row.id,(result.search||[]).map(s=>s.id));
+   const result=await request({action:'wbsearchentities',search:row.title.replace(/\s+/g,' ').trim(),language:'en',type:'item',limit:'10',maxlag:'5'});searches.set(row.id,(result.search||[]).map(s=>s.id));
   }catch(e){errors.set(row.id,e.message);}progress(++done,rows.length);}}
   await Promise.all([worker(),worker()]);
   const candidates=await getEntities([...searches.values()].flat());
   const linked=await getEntities(Object.values(candidates).flatMap(e=>['P57','P495'].flatMap(p=>claims(e,p).map(v=>v.id))),'labels|aliases');
-  return rows.map(row=>{
+  const results=rows.map(row=>{
    if(errors.has(row.id))return {row,status:'error',reason:errors.get(row.id)};
    const list=(searches.get(row.id)||[]).map(id=>candidates[id]).filter(Boolean);
    const match=selectMatch(row,list,linked);
@@ -83,5 +89,18 @@ export function createWikidata(cacheDirectory){
     values:{country:countries.length&&countries.every(c=>c.name)?[...new Set(countries.map(c=>c.name))].join(' / '):null},
     evidence:{title:row.title,year:row.year,director:row.director,countryEntities:countries,revision:entity.lastrevid}};
   });
+  const unresolved=results.filter(r=>r.status==='needs-review').map(r=>r.row);
+  if(unresolved.length){
+   const extra=await adapter.inspectFilms(unresolved,(done,total)=>{if(done%20===0||done===total)console.log(`Wikidata film-focused fallback: ${done}/${total}`);});
+   for(const search of extra){
+    const result=results.find(r=>r.row.id===search.movieId);if(search.error){result.fallbackError=search.error;continue;}
+    const c=selectInspectedMatch(result.row,search.candidates);
+    if(!c||!c.countries.length||c.countries.some(country=>!country.label))continue;
+    Object.assign(result,{status:'matched',reason:'Unique exact title, release year and all listed directors from film-focused search',sourceId:c.id,sourceUrl:c.url,
+     values:{country:[...new Set(c.countries.map(country=>country.label))].join(' / ')},evidence:{title:result.row.title,year:result.row.year,director:result.row.director,countryEntities:c.countries,discoveryQuery:search.query}});
+   }
+  }
+  return results;
  }};
+ return adapter;
 }

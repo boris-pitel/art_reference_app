@@ -1,3 +1,4 @@
+import {normalizeMetadata} from './metadata.js';
 const optionalText = ['director', 'country', 'cast', 'languageSubtitles', 'subtitles', 'description', 'detailsStatus'];
 function url(value, field) {
   try { if (!['https:', 'http:'].includes(new URL(value).protocol)) throw new Error(); }
@@ -47,6 +48,6 @@ export function validate(records, provider) {
       offers.add(key);
       return { ...offer };
     });
-    return row;
+    return normalizeMetadata(row);
   });
 }

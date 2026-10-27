@@ -46,6 +46,14 @@ Run `node movie_db/enrichment/audit-unresolved.js bfi_classics` from the reposit
 
 Audit categories identify the first actionable blocker and may overlap with additional faults on the same entry. Wikidata's diagnostic full-text search inspects up to 20 hits; BFI title variants are also bounded. Missing or rejected candidates do not establish that a film or its country is absent from the reference database. The audit does not silently substitute a series, remake, or differently credited film.
 
+## Reviewed text repairs and improved discovery
+
+Wikidata enrichment now uses that film-focused search as a fallback when the primary title search cannot verify a match. It accepts only a unique normalized full title/alias, exact release year, and every listed director. Country still requires explicit country-of-origin claims with resolved labels. This changes discovery, not the matching threshold. Conflicting years, incomplete identities and TV-volume/series substitutions remain unresolved.
+
+Shared validation normalizes repeated display spaces and repairs Latin-1/UTF-8 mojibake only when decoding succeeds and round-trips exactly. Legitimate accented names are retained. Reviewed spelling corrections live in `core/reviewed-corrections.json` and require the specified provider, listing ID, title, year and original value. They apply to subsequent imports; BFI collection also saves normalized text and evidence in its JSON/CSV, avoiding reintroduction from cached source text.
+
+To preview repairs to an existing provider database, run `node movie_db/enrichment/repair-metadata.js bfi_classics`; add `--apply` to back up SQLite and apply them transactionally. The optional `metadata_corrections` table and `data/bfi_classics_metadata_repairs.json` retain before/after values, source links and reasons. Country enrichment remains a separate `enrich` command with its own backup and provenance.
+
 To add another field, register its fixed database column and validator in `core.js`, and return that field from the source adapter's `values`. To add a source, implement the lookup adapter contract (row, match status, source identity/URL, values, evidence) and register its factory in `run.js`. No provider collector changes are required. Test matching, missing-value protection, transaction rollback and provenance before use.
 
 Sources: https://www.wikidata.org/wiki/Help:Data_access and https://www.wikidata.org/w/api.php?action=help&modules=wbgetentities

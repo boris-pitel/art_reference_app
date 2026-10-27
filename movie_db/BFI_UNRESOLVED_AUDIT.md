@@ -1,5 +1,7 @@
 # Unresolved BFI country audit
 
+Historical snapshot before the subsequent approved fixes on October 27, 2026. Seven entries below have since received countries: Bully, The Three Musketeers, Elite Squad, Terminus, The Weight of Water, The Little Thief, and The Angelic Conversation. Current coverage is 175/232, with 57 unresolved. The original findings below are retained as evidence; current changes and backups are recorded in the metadata-repair and Wikidata enrichment reports.
+
 Reviewed 64 entries. No database values were changed.
 Checked: 2026-10-27T17:17:58.835Z
 
