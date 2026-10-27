@@ -18,3 +18,5 @@ Kino Film Collection implemented October 27, 2026: normal browser discovery veri
 MUBI implemented October 27, 2026: US Browse snapshot reconciles 558 source entries, with 549 standalone films imported and nine series/episodes excluded. 538 live US subscription offers are recorded; eleven films are marked upcoming. Other countries remain untested. See `MUBI_RESEARCH.md` and `providers/mubi/README.md`.
 
 Before implementation, verify current catalogue access, coverage, and regional availability. No collector feasibility has yet been established for these candidates.
+
+BFI Player checked October 27, 2026. Its public search source and pagination work without login. Live-window filtered index counts: 524 subscription, 1,814 rental, 8,217 free records (not necessarily feature films). Recommend subscription first. UK site only; BFI Player Classics is a separate uninvestigated service. See `BFI_RESEARCH.md`. No BFI records imported.
