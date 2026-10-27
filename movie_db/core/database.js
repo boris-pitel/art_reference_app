@@ -56,11 +56,11 @@ export function importMovies(db, provider, input) {
       if (existing) {
         movieId = existing.movie_id;
         db.prepare(`UPDATE movies SET title=?, year=COALESCE(?,year), director=COALESCE(?,director),
-          country=COALESCE(?,country),cast_text=COALESCE(?,cast_text),language_subtitles=COALESCE(?,language_subtitles),
+          country=COALESCE(?,country,'unknown'),cast_text=COALESCE(?,cast_text),language_subtitles=COALESCE(?,language_subtitles),
           runtime_minutes=COALESCE(?,runtime_minutes),poster_url=COALESCE(?,poster_url),description=COALESCE(?,description) WHERE id=?`).run(...values, movieId);
         updated++;
       } else {
-        movieId = db.prepare('INSERT INTO movies (title,year,director,country,cast_text,language_subtitles,runtime_minutes,poster_url,description) VALUES (?,?,?,?,?,?,?,?,?)').run(...values).lastInsertRowid;
+        movieId = db.prepare('INSERT INTO movies (title,year,director,country,cast_text,language_subtitles,runtime_minutes,poster_url,description) VALUES (?,?,?,?,?,?,?,?,?)').run(...values.map((value,index)=>index===3?(value??'unknown'):value)).lastInsertRowid;
         inserted++;
       }
       db.prepare(`UPDATE movies SET duration_seconds=COALESCE(?,duration_seconds), genres_json=COALESCE(?,genres_json),

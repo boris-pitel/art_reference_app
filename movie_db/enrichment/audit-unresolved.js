@@ -9,7 +9,7 @@ const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'),data=resolve(ro
 const providerId=process.argv[2]||'bfi_classics';
 if(!/^[a-z_]+$/.test(providerId))throw new Error('Invalid provider ID');
 const db=new DatabaseSync(resolve(data,'movies.sqlite'),{readOnly:true});
-const rows=db.prepare('SELECT m.*,p.provider_movie_id,p.watch_url FROM movies m JOIN provider_movies p ON p.movie_id=m.id WHERE p.provider_id=? AND (m.country IS NULL OR TRIM(m.country)=?) ORDER BY m.id').all(providerId,'');db.close();
+const rows=db.prepare("SELECT m.*,p.provider_movie_id,p.watch_url FROM movies m JOIN provider_movies p ON p.movie_id=m.id WHERE p.provider_id=? AND (m.country IS NULL OR TRIM(m.country)='' OR LOWER(TRIM(m.country))='unknown') ORDER BY m.id").all(providerId);db.close();
 const wiki=JSON.parse(await readFile(resolve(data,`${providerId}_enrichment_wikidata.json`),'utf8'));
 const bfi=JSON.parse(await readFile(resolve(data,`${providerId}_enrichment_bfi_films.json`),'utf8'));
 const entities={};

@@ -1,7 +1,8 @@
-import { searchText, compareMovies } from './catalogue.js';
+import { searchText, compareMovies, countryName } from './catalogue.js';
 const $ = id => document.getElementById(id);
+document.querySelector('.tools').insertBefore($('director-filter').content.cloneNode(true),$('provider').parentElement);
 let catalogue = [], detailRequest = 0, visibleLimit = 48;
-const controls = ['search','provider','country','year','sort'];
+const controls = ['search','director','provider','country','year','sort'];
 function el(tag, text, className) { const node = document.createElement(tag); if (text != null) node.textContent = text; if (className) node.className = className; return node; }
 function safeUrl(value) { try { const url = new URL(value); return ['https:','http:'].includes(url.protocol) ? url.href : null; } catch { return null; } }
 function image(url, title) {
@@ -19,7 +20,8 @@ async function load() {
     const data = await json('/api/catalogue'); catalogue = data.movies;
     for (const id of ['provider','country','year']) $(id).length = 1;
     data.providers.forEach(p => option($('provider'),p.id,p.name));
-    [...new Set(catalogue.map(m => m.country).filter(Boolean))].sort().forEach(c => option($('country'),c));
+    [...new Set(catalogue.map(m => countryName(m.country)).filter(c=>c!=='unknown'))].sort().forEach(c => option($('country'),c));
+    option($('country'),'unknown');
     [...new Set(catalogue.map(m => m.year).filter(Boolean))].sort((a,b) => b-a).forEach(y => option($('year'),String(y)));
     $('collection-count').textContent = catalogue.length;
     const params = new URLSearchParams(location.search);
@@ -31,16 +33,17 @@ async function load() {
 function render(more = false) {
   if (more !== true) visibleLimit = 48;
   const query = searchText($('search').value.trim());
-  const rows = catalogue.filter(m => (!query || (m.search_text || searchText(m)).includes(query)) && (!$('provider').value || m.providers.some(p => p.id === $('provider').value)) && (!$('country').value || m.country === $('country').value) && (!$('year').value || String(m.year) === $('year').value));
+  const director = searchText($('director').value.trim());
+  const rows = catalogue.filter(m => (!query || (m.search_text || searchText(m)).includes(query)) && (!director || searchText(m.director).includes(director)) && (!$('provider').value || m.providers.some(p => p.id === $('provider').value)) && (!$('country').value || countryName(m.country) === $('country').value) && (!$('year').value || String(m.year) === $('year').value));
   rows.sort((a,b) => compareMovies(a,b,$('sort').value));
   $('results').textContent = `${rows.length} ${rows.length === 1 ? 'film' : 'films'}${rows.length !== catalogue.length ? ` of ${catalogue.length}` : ' in the collection'}`;
   $('provider-label').textContent = '/ ' + ($('provider').selectedOptions[0]?.textContent || 'All providers');
-  $('reset').hidden = !query && !$('provider').value && !$('country').value && !$('year').value && $('sort').value === 'title';
+  $('reset').hidden = !query && !director && !$('provider').value && !$('country').value && !$('year').value && $('sort').value === 'title';
   $('empty').hidden = rows.length !== 0; $('grid').replaceChildren();
   for (const movie of rows.slice(0, visibleLimit)) {
     const card = el('button',null,'card'); card.type = 'button'; card.setAttribute('aria-label',`View ${movie.title}`);
     const art = image(movie.poster_url,movie.title); art.append(el('span',movie.providers.map(p => p.name).join(' · '),'badge'));
-    card.append(art,el('h3',movie.title),el('div',[movie.year,movie.country].filter(Boolean).join(' · ') || 'Details to be confirmed','card-meta'),el('p',movie.director || 'Director not listed','card-director'));
+    card.append(art,el('h3',movie.title),el('div',[movie.year,countryName(movie.country)].filter(Boolean).join(' · '),'card-meta'),el('p',movie.director || 'Director not listed','card-director'));
     card.onclick = () => showDetails(movie.id); $('grid').append(card);
   }
   $('load-more').hidden = rows.length <= visibleLimit;
@@ -61,7 +64,7 @@ async function showDetails(id) {
     const title = el('h2',movie.title); title.id = 'detail-title';
     const seconds = movie.duration_seconds;
     const runtime = seconds ? [seconds >= 60 ? `${Math.floor(seconds / 60)} min` : null, seconds % 60 ? `${seconds % 60} sec` : null].filter(Boolean).join(' ') : movie.runtime_minutes ? movie.runtime_minutes + ' min' : null;
-    body.append(el('p','FROM THE COLLECTION','detail-kicker'),title,el('div',[movie.year,movie.country,runtime].filter(Boolean).join(' · '),'detail-meta'));
+    body.append(el('p','FROM THE COLLECTION','detail-kicker'),title,el('div',[movie.year,countryName(movie.country),runtime].filter(Boolean).join(' · '),'detail-meta'));
     const facts = el('dl');
     const genres = JSON.parse(movie.genres_json || '[]');
     const languages = JSON.parse(movie.spoken_languages_json || '[]');
@@ -82,7 +85,7 @@ async function showDetails(id) {
 }
 $('close').onclick = () => $('details').close();
 $('details').addEventListener('click',event => { if (event.target === $('details')) { const box = $('details').getBoundingClientRect(); if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) $('details').close(); } });
-controls.forEach(id => $(id).addEventListener(id === 'search' ? 'input' : 'change',render));
+controls.forEach(id => $(id).addEventListener(['search','director'].includes(id) ? 'input' : 'change',render));
 $('reset').onclick = reset; $('empty-reset').onclick = reset; $('retry').onclick = load;
 $('load-more').onclick = () => { visibleLimit += 48; render(true); };
 load();

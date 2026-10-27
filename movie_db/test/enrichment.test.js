@@ -50,3 +50,12 @@ test('enrichment rechecks missing values at write time and rolls back on invalid
   assert.equal(db.prepare('SELECT country FROM movies').get().country,null);
  }finally{db.close();}
 });
+test('unknown country remains eligible for enrichment and cannot overwrite a known country on import',()=>{
+ const {db,provider,movie}=database();try{
+  assert.equal(db.prepare('SELECT country FROM movies').get().country,'unknown');
+  const plan=planEnrichment([{...matched,row:{...row,country:'unknown'}}],['country']);
+  assert.equal(applyEnrichment(db,plan,'wikidata'),1);
+  importMovies(db,provider,[{...movie,country:'unknown'}]);
+  assert.equal(db.prepare('SELECT country FROM movies').get().country,'France');
+ }finally{db.close();}
+});

@@ -1,3 +1,4 @@
+export const countryName=value=>value?.trim()&&value.trim().toLowerCase()!=='unknown'?value.trim():'unknown';
 export function searchText(value) {
   const flatten = item => item == null ? '' : typeof item === 'object' ? Object.values(item).map(flatten).join(' ') : String(item);
   return flatten(value).normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase();

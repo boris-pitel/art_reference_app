@@ -21,6 +21,7 @@ export function validate(records, provider) {
       if (row[field] != null && typeof row[field] !== 'string') fail(`Invalid ${field}`);
       row[field] = row[field]?.trim() || null;
     }
+    if(row.country?.toLowerCase()==='unknown')row.country=null;
     for (const field of ['genres', 'spokenLanguages']) {
       if (row[field] == null) row[field] = null;
       else if (!Array.isArray(row[field]) || row[field].some(value => typeof value !== 'string' || !value.trim())) fail(`Invalid ${field}`);

@@ -52,6 +52,8 @@ Wikidata enrichment now uses that film-focused search as a fallback when the pri
 
 Shared validation normalizes repeated display spaces and repairs Latin-1/UTF-8 mojibake only when decoding succeeds and round-trips exactly. Legitimate accented names are retained. Reviewed spelling corrections live in `core/reviewed-corrections.json` and require the specified provider, listing ID, title, year and original value. They apply to subsequent imports; BFI collection also saves normalized text and evidence in its JSON/CSV, avoiding reintroduction from cached source text.
 
+Stored country `unknown` is a missing-value marker and remains eligible for enrichment and unresolved audits. It never overwrites a known country during provider import. New missing-country rows use this marker; raw provider exports may still use null when the source provides no value.
+
 To preview repairs to an existing provider database, run `node movie_db/enrichment/repair-metadata.js bfi_classics`; add `--apply` to back up SQLite and apply them transactionally. The optional `metadata_corrections` table and `data/bfi_classics_metadata_repairs.json` retain before/after values, source links and reasons. Country enrichment remains a separate `enrich` command with its own backup and provenance.
 
 To add another field, register its fixed database column and validator in `core.js`, and return that field from the source adapter's `values`. To add a source, implement the lookup adapter contract (row, match status, source identity/URL, values, evidence) and register its factory in `run.js`. No provider collector changes are required. Test matching, missing-value protection, transaction rollback and provenance before use.

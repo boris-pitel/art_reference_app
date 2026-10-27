@@ -10,6 +10,8 @@ Start the local browsing app with `npm start` from this directory, then open htt
 
 The app supports poster browsing, search across all stored movie, provider, and availability fields, provider/production-country/year filters, sorting by title, release year or catalogue check date, and film details with provider watch links. Filter selections are saved in the URL. Images and optional fonts load from their external hosts; catalogue data remains local. Missing images have title fallbacks. Regional availability is shown only when verified offers exist.
 
+A separate director search supports partial, case/accent-insensitive names and combines with the other filters. Missing production countries display as `unknown`, which is available in the country dropdown. Stored `unknown` values remain eligible for future enrichment.
+
 From this directory:
 
 ```powershell

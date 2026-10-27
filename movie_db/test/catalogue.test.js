@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { searchText, compareMovies } from '../public/catalogue.js';
+import { searchText, compareMovies, countryName } from '../public/catalogue.js';
 test('search covers nested details, numbers, providers and accents', () => {
   const text = searchText({title:'Movie',year:1975,cast:'Marisa Berenson',description:'A trickster in high society',genres:['Historical'],languages:['Français'],providers:[{name:'Criterion Channel'}],missing:null});
   for (const word of ['berenson','trickster','historical','francais','criterion','1975']) assert.ok(text.includes(searchText(word)),word);
@@ -12,4 +12,8 @@ test('release years and check dates sort independently with unknown values last'
     const sorted=[...rows].sort((a,b)=>compareMovies(a,b,order));
     assert.equal(sorted[0].title,first); assert.equal(sorted.at(-1).title,'Unknown');
   }
+});
+test('country filtering groups missing and explicit unknown values without changing known countries',()=>{
+ for(const value of [null,undefined,'','  ','unknown',' Unknown '])assert.equal(countryName(value),'unknown');
+ assert.equal(countryName('France / Italy'),'France / Italy');
 });
