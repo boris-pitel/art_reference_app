@@ -79,6 +79,8 @@ Unknown optional values use null. Offers must contain only verified observations
 
 ## Storage
 
+IZZY film categories support `node cli.js collect izzy`, `node cli.js validate izzy`, and `node cli.js import izzy`. See [the IZZY workflow](providers/izzy/README.md) for collection/extra handling and source metadata limits. Country is unknown unless explicitly supplied or later enriched through a verified match.
+
 35mm.online supports `node cli.js collect 35mm`, `node cli.js validate 35mm`, and `node cli.js import 35mm`. See [the 35mm workflow](providers/35mm/README.md) for the feature/documentary/animation scope, cached retries, exclusions and official title fallback. Other programme and audio categories are not collected.
 
 DAFilms Americas uses the same shared import pipeline:

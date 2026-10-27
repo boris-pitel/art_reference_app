@@ -1,5 +1,7 @@
 # Providers to investigate
 
+Additional Israeli and Portuguese candidates researched October 27, 2026: IZZY, Israel Film Center Stream, Israel Film Archive, Filmin Portugal, RTP Play and Cinemateca Digital / Portal Félix. IZZY was subsequently selected and implemented: 433 film entries imported, including one multipart work; no production countries were inferred. See `IZZY_RESEARCH.md`. Filmin Portugal is next suggested, not implemented. See `ISRAEL_PORTUGAL_CANDIDATES.md` for sources and access/subtitle limitations.
+
 Saved October 27, 2026. User requested retaining this shortlist of streaming services similar to Klassiki. These are research candidates, not approved imports or verified integrations. Continue one provider at a time.
 
 | Provider | Website | Focus |
