@@ -7,7 +7,8 @@ Saved October 27, 2026. User requested retaining this shortlist of streaming ser
 | Criterion Channel | https://www.criterionchannel.com/ | Classic and contemporary world cinema, retrospectives, interviews |
 | MUBI | https://mubi.com/ | Curated international and auteur cinema; country-specific catalogues |
 | Kino Film Collection | https://kinofilmcollection.com/ | International independent films, documentaries, restored classics |
-| BFI Player | https://player.bfi.org.uk/ | Classic, independent, and international cinema |
+| BFI Player (UK) — deferred | https://player.bfi.org.uk/ | Omit for now at the user's request |
+| BFI Player Classics (US) | https://www.bfiplayerclassics.com/ | British and world cinema; investigating as a separate provider |
 | DAFilms | https://dafilms.com/ | Festival documentaries and director-led filmmaking |
 | 35mm.online | https://35mm.online/en/ | Restored Polish cinema, documentaries, animation |
 
@@ -20,3 +21,5 @@ MUBI implemented October 27, 2026: US Browse snapshot reconciles 558 source entr
 Before implementation, verify current catalogue access, coverage, and regional availability. No collector feasibility has yet been established for these candidates.
 
 BFI Player checked October 27, 2026. Its public search source and pagination work without login. Live-window filtered index counts: 524 subscription, 1,814 rental, 8,217 free records (not necessarily feature films). Recommend subscription first. UK site only; BFI Player Classics is a separate uninvestigated service. See `BFI_RESEARCH.md`. No BFI records imported.
+
+User subsequently deferred the UK BFI Player service. Do not implement/import it unless asked again. BFI Player Classics (US) investigated separately; public metadata access works, but full catalogue enumeration and the current free/subscription access model remain unverified. See `BFI_CLASSICS_RESEARCH.md`.

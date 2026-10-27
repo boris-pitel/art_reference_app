@@ -37,6 +37,8 @@ Open http://127.0.0.1:4318/. Keep the terminal open; Ctrl+C stops the server. Fi
 
 ## Next decisions
 
+User deferred UK BFI Player; do not implement it for now. Investigating the separate US BFI Player Classics service is the current candidate. See `BFI_CLASSICS_RESEARCH.md`: public metadata access works, but complete enumeration and conflicting free/subscription messaging need resolution before import.
+
 Continue one provider at a time. The user has not selected another provider yet. Options include reviewing source duplicates/missing details, researching title-specific regional availability, improving the browsing app, or choosing another provider from the saved shortlist. Ask the user which direction they want; do not start another full import automatically.
 
 No refresh is needed just to use the existing app. Run `node --test` for tests. Use the README's collect/validate/import commands when intentionally updating provider data.
