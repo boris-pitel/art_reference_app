@@ -5,7 +5,7 @@ export function openDatabase(path) {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
   const version = db.prepare('PRAGMA user_version').get().user_version;
-  if (version > 1) { db.close(); throw new Error('Database schema is newer than this application'); }
+  if (version > 2) { db.close(); throw new Error('Database schema is newer than this application'); }
   if (version === 0) db.exec(`
     BEGIN;
     CREATE TABLE providers (id TEXT PRIMARY KEY, name TEXT NOT NULL, website TEXT NOT NULL);
@@ -27,6 +27,15 @@ export function openDatabase(path) {
     );
     CREATE INDEX provider_movies_movie ON provider_movies(movie_id);
     PRAGMA user_version=1;
+    COMMIT;
+  `);
+  if (version < 2) db.exec(`
+    BEGIN;
+    ALTER TABLE movies ADD COLUMN duration_seconds INTEGER;
+    ALTER TABLE movies ADD COLUMN genres_json TEXT;
+    ALTER TABLE movies ADD COLUMN spoken_languages_json TEXT;
+    ALTER TABLE movies ADD COLUMN subtitles TEXT;
+    PRAGMA user_version=2;
     COMMIT;
   `);
   return db;
@@ -54,6 +63,10 @@ export function importMovies(db, provider, input) {
         movieId = db.prepare('INSERT INTO movies (title,year,director,country,cast_text,language_subtitles,runtime_minutes,poster_url,description) VALUES (?,?,?,?,?,?,?,?,?)').run(...values).lastInsertRowid;
         inserted++;
       }
+      db.prepare(`UPDATE movies SET duration_seconds=COALESCE(?,duration_seconds), genres_json=COALESCE(?,genres_json),
+        spoken_languages_json=COALESCE(?,spoken_languages_json), subtitles=COALESCE(?,subtitles) WHERE id=?`)
+        .run(row.durationSeconds, row.genres == null ? null : JSON.stringify(row.genres),
+          row.spokenLanguages == null ? null : JSON.stringify(row.spokenLanguages), row.subtitles, movieId);
       db.prepare(`INSERT INTO provider_movies(provider_id,provider_movie_id,movie_id,watch_url,source_url,checked_at,details_status)
         VALUES (?,?,?,?,?,?,?) ON CONFLICT(provider_id,provider_movie_id) DO UPDATE SET
         watch_url=excluded.watch_url,source_url=excluded.source_url,checked_at=excluded.checked_at,details_status=excluded.details_status`)

@@ -1,4 +1,4 @@
-const optionalText = ['director', 'country', 'cast', 'languageSubtitles', 'description', 'detailsStatus'];
+const optionalText = ['director', 'country', 'cast', 'languageSubtitles', 'subtitles', 'description', 'detailsStatus'];
 function url(value, field) {
   try { if (!['https:', 'http:'].includes(new URL(value).protocol)) throw new Error(); }
   catch { throw new Error(`Invalid ${field}`); }
@@ -20,7 +20,12 @@ export function validate(records, provider) {
       if (row[field] != null && typeof row[field] !== 'string') fail(`Invalid ${field}`);
       row[field] = row[field]?.trim() || null;
     }
-    for (const [field, min, max] of [['year', 1800, 2200], ['runtimeMinutes', 1, 10000]]) {
+    for (const field of ['genres', 'spokenLanguages']) {
+      if (row[field] == null) row[field] = null;
+      else if (!Array.isArray(row[field]) || row[field].some(value => typeof value !== 'string' || !value.trim())) fail(`Invalid ${field}`);
+      else row[field] = [...new Set(row[field].map(value => value.trim()))];
+    }
+    for (const [field, min, max] of [['year', 1800, 2200], ['runtimeMinutes', 1, 10000], ['durationSeconds', 1, 600000]]) {
       if (row[field] == null || row[field] === '') row[field] = null;
       else {
         row[field] = Number(row[field]);

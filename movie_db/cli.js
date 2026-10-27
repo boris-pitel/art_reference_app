@@ -21,16 +21,20 @@ try {
   if (!adapter && !canonical) throw new Error(`Unknown provider: ${providerId}`);
   if (command === 'collect') {
     if (!adapter) throw new Error('Collection requires a registered provider adapter');
+    if (adapter.collect) { await adapter.collect(options); }
+    else {
     for (const script of ['collect.ps1', 'enrich.ps1']) {
       const result = spawnSync('pwsh', ['-NoProfile', '-File', resolve(root, 'providers', providerId, script)], { stdio: 'inherit' });
       if (result.error || result.status !== 0) throw result.error || new Error(`${script} failed`);
+    }
     }
   } else {
     const input = option('--input', adapter ? resolve(root, adapter.inputFile) : null);
     if (!input) throw new Error('--input is required for an unregistered canonical provider');
     const raw = JSON.parse(readFileSync(input, 'utf8').replace(/^\uFEFF/, ''));
     const provider = adapter?.provider || { id: providerId, name: providerId, website: '' };
-    const rows = canonical ? raw : raw.map(adapter.normalize);
+    const records = !canonical && adapter.readExport ? adapter.readExport(raw, { forImport: command === 'import' }) : raw;
+    const rows = canonical ? records : records.map(adapter.normalize);
     validate(rows, provider);
     if (command === 'validate') console.log(`Valid: ${rows.length} ${providerId} records`);
     else {

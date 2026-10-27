@@ -6,6 +6,10 @@ Generated exports and SQLite databases under `data/` are local files excluded fr
 
 ## Run
 
+Start the local browsing app with `npm start` from this directory, then open http://127.0.0.1:4318. Stop it with Ctrl+C. Set `PORT` to use a different port. The app reads the existing SQLite database without modifying it and listens only on this computer. It needs no npm install.
+
+The app supports poster browsing, title/director search, provider/production-country/year filters, sorting, and film details with provider watch links. Filter selections are saved in the URL. Images and optional fonts load from their external hosts; catalogue data remains local. Missing images have title fallbacks. Regional availability is shown only when verified offers exist.
+
 From this directory:
 
 ```powershell
@@ -66,7 +70,25 @@ Tables: providers, movies, provider_movies, availability. Provider listings are 
 
 Cross-provider matching is not automatic: matching titles and years can refer to different works. A later shared external ID or reviewed match can link provider listings to the same movie. Duplicate prevention currently applies within each provider.
 
-Schema version 1 uses SQLite user_version. Future schema changes belong in migrations in core/database.js. Collection and normalized records are independent of storage. Moving to PostgreSQL requires a new storage implementation, schema migration, and data transfer, rather than only a connection-string change.
+Schema version 2 uses SQLite user_version. Existing version 1 databases migrate automatically when opened by the importer, preserving records and adding exact duration seconds, genres, spoken languages, and separate subtitle information. Future schema changes belong in migrations in core/database.js. Collection and normalized records are independent of storage. Moving to PostgreSQL requires a new storage implementation, schema migration, and data transfer, rather than only a connection-string change.
+
+## Criterion Channel
+
+```powershell
+# Trial: traverse the catalogue and enrich 12 titles spread across it.
+node cli.js collect criterion --limit 12
+node cli.js validate criterion --input data/criterion_sample.json
+# Full public catalogue and details; checkpoints allow interrupted runs to resume.
+node cli.js collect criterion
+node cli.js validate criterion
+node cli.js import criterion
+```
+
+Full exports are `data/criterion_movies.json` (an envelope containing records, completeness and source metadata) and `data/criterion_movies.csv`. Trial exports are separate and cannot be imported. Failures write `data/criterion_incomplete.json` without replacing the last successful export. Per-film checkpoints in `data/criterion-cache/` are reused for 24 hours; add `--refresh` to fetch details again. The catalogue is freshly fetched each run. Four concurrent detail workers use timeouts, bounded retries/backoff and a short request delay.
+
+The collector checks pagination loops, duplicate IDs, changing totals, count discrepancies and detail identity. ID-only provider URLs redirect to canonical slugs; multipart works use Criterion's series routes. Public JSON-LD supplies synopsis, original year, directors, cast, exact duration, genres, production countries, languages and artwork. Raw metadata stays in JSON exports. A catalogue entry whose detail page returns HTTP 404 retains only catalogue metadata, has `catalogue_only` detail status, and links to official provider search rather than a broken film page. Completeness means every catalogue entry is represented; `detailCount` and `catalogueOnlyCount` separately report enrichment coverage. Other errors prevent publishing a complete export. Subtitles and regional offers remain unknown unless directly established; spoken language is not treated as subtitle evidence. Data is from the default catalogue observed on the local network, not a verified US/Canada availability inventory.
+
+The website's public endpoints can change and are not a supported developer API. The collector does not log in, download films or access paid content. Shared film identities across providers are not automatically merged. Large catalogues render in batches of 48 with a Show more button; search and filters still cover every imported film.
 
 ## Klassiki snapshot
 

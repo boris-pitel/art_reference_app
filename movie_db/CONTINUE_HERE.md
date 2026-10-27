@@ -1,0 +1,39 @@
+# Continue this project
+
+Last saved: October 27, 2026 (America/New_York).
+
+## Start the app
+
+Double-click `start-app.cmd`, or run:
+
+```powershell
+cd C:\Development\art_reference_app\movie_db
+npm start
+```
+
+Open http://127.0.0.1:4318/. Keep the terminal open; Ctrl+C stops the server. Files and database persist after the server stops or the computer restarts. This is a local app, not a hosted site or an automatically starting Windows service.
+
+## Current state
+
+- Buildless browser app with poster cards, title/director search, provider/production-country/year filters, sorting, movie details and external provider links.
+- Shared validation and transactional SQLite importer, plus independent Klassiki and Criterion collectors.
+- Database: `data/movies.sqlite`, schema version 2.
+- Imported 186 Klassiki and 3,041 Criterion entries (3,227 provider-specific movie records). Cross-provider identities and same-title provider IDs are intentionally not automatically merged.
+- Criterion: 3,031 detail pages parsed; 10 HTTP-404 detail pages retained as clearly labelled catalogue-only entries with official search links.
+- Unknown regions/subtitles are not inferred. Availability table is empty.
+- Thirteen tests passed. Repeat import added zero duplicates; integrity and foreign-key checks passed.
+- Code belongs to the existing art_reference_app Git repository, under `movie_db/` only. Other app changes are unrelated.
+- Generated data is saved locally under ignored `data/`; it is not included in Git. A pre-Criterion SQLite backup also exists there. No remote/cloud backup or push has been performed.
+
+## Useful references
+
+- `README.md`: usage, data contract, collection/import commands and limitations.
+- `PROVIDER_CANDIDATES.md`: saved shortlist (Criterion, MUBI, Kino Film Collection, BFI Player, DAFilms, 35mm.online).
+- `CRITERION_RESEARCH.md`: verified source behavior, coverage and follow-up research.
+- `data/criterion_import_report.json`: current metadata coverage and missing-page list.
+
+## Next decisions
+
+Continue one provider at a time. The user has not selected another provider yet. Options include reviewing source duplicates/missing details, researching title-specific regional availability, improving the browsing app, or choosing another provider from the saved shortlist. Ask the user which direction they want; do not start another full import automatically.
+
+No refresh is needed just to use the existing app. Run `node --test` for tests. Use the README's collect/validate/import commands when intentionally updating provider data.

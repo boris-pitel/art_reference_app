@@ -1,0 +1,16 @@
+# Providers to investigate
+
+Saved October 27, 2026. User requested retaining this shortlist of streaming services similar to Klassiki. These are research candidates, not approved imports or verified integrations. Continue one provider at a time.
+
+| Provider | Website | Focus |
+| --- | --- | --- |
+| Criterion Channel | https://www.criterionchannel.com/ | Classic and contemporary world cinema, retrospectives, interviews |
+| MUBI | https://mubi.com/ | Curated international and auteur cinema; country-specific catalogues |
+| Kino Film Collection | https://kinofilmcollection.com/ | International independent films, documentaries, restored classics |
+| BFI Player | https://player.bfi.org.uk/ | Classic, independent, and international cinema |
+| DAFilms | https://dafilms.com/ | Festival documentaries and director-led filmmaking |
+| 35mm.online | https://35mm.online/en/ | Restored Polish cinema, documentaries, animation |
+
+Criterion Channel implemented October 27, 2026: 3,041 catalogue entries imported, including 3,031 with detailed metadata and 10 explicitly marked catalogue-only. See `CRITERION_RESEARCH.md` for coverage, verification, and remaining regional research. 35mm.online remains a candidate for a tighter Eastern European focus.
+
+Before implementation, verify current catalogue access, coverage, and regional availability. No collector feasibility has yet been established for these candidates.
