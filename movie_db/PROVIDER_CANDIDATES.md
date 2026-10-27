@@ -13,6 +13,6 @@ Saved October 27, 2026. User requested retaining this shortlist of streaming ser
 
 Criterion Channel implemented October 27, 2026: 3,041 catalogue entries imported, including 3,031 with detailed metadata and 10 explicitly marked catalogue-only. See `CRITERION_RESEARCH.md` for coverage, verification, and remaining regional research. 35mm.online remains a candidate for a tighter Eastern European focus.
 
-Kino Film Collection investigated October 27, 2026. Public viewing pages provide useful metadata, but complete enumeration needs more investigation: marketing/search requests returned HTTP 403 locally and published API pagination requires authentication. See `KINO_RESEARCH.md`. No Kino import has been performed.
+Kino Film Collection implemented October 27, 2026: normal browser discovery verified all ten catalogue pages, and 554 films were enriched and imported. Refreshing discovery requires a browser snapshot; direct marketing requests remain blocked and API pagination requires authentication. See `KINO_RESEARCH.md` and `providers/kino/README.md`.
 
 Before implementation, verify current catalogue access, coverage, and regional availability. No collector feasibility has yet been established for these candidates.

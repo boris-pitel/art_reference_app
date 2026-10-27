@@ -1,6 +1,17 @@
 # Kino Film Collection investigation
 
-Investigated October 27, 2026. Research only; no Kino collector or import has been performed.
+Investigated and implemented October 27, 2026. Initial research notes below are retained as context.
+
+## Verified implementation result
+
+- Normal browser access succeeded through the viewing site's SEARCH link. The official All Films pagination yielded 554 unique watch URLs across ten pages (nine pages of 60, final page of 14), with no further next-page link.
+- All 554 public detail pages were collected and imported. One rate-limited request succeeded on a checkpointed retry. The collector now uses two workers with retry/backoff and a shared cooldown for HTTP 429.
+- Coverage: 554 descriptions, years, directors, production countries, genre values, language/subtitle notes and artwork links; 550 exact main-film durations; 549 cast/featured-subject values; 345 explicit English subtitle/intertitle values. Other fields remain unknown rather than inferred.
+- Second import inserted zero duplicates. Database now contains 3,781 provider-specific movie records: 186 Klassiki, 3,041 Criterion, 554 Kino. Integrity and foreign-key checks pass.
+- Nineteen tests pass. Browser verification confirmed the Kino filter, all-fields search, and Gerhard Richter Painting details (97 min 39 sec).
+- Refreshing Kino discovery requires a fresh browser DOM snapshot. Enrichment/import are reusable CLI commands; see providers/kino/README.md. No marketing-site challenge was bypassed or authenticated API credentials replayed.
+- Regional availability remains unverified. Cross-provider movie matching is still separate work.
+- Local exports: data/kino_catalogue.json, data/kino_movies.json, data/kino_movies.csv, data/kino_import_report.json. Pre-import database backup retained under data/.
 
 ## Findings
 
@@ -23,11 +34,10 @@ Investigated October 27, 2026. Research only; no Kino collector or import has be
 5. Treat production country separately from availability. Do not infer US/Canada offers from the service footprint; investigate title-level region evidence independently.
 6. Preserve multiple provider listings per film. Automatic cross-provider title merging remains a separate, unresolved task.
 
-## Next work
+## Follow-up work
 
-- Test normal browser access to the official All Films pages.
-- Verify a complete catalogue count and dependable enumeration path.
-- Check metadata coverage across several public film pages and main-film/runtime selection.
-- Implement and test a small collector only after that access path is established.
+- Investigate a supported feed or API for fully unattended catalogue discovery.
+- Review the four unknown main-film durations and any source-identity changes.
+- Establish title-level regional evidence separately from production country.
 
-Local inspection snapshots are under ignored `data/kino-research/`. No movie database rows were changed by this investigation.
+Local inspection snapshots are under ignored `data/kino-research/`.

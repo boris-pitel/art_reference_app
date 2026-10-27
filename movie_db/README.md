@@ -92,6 +92,8 @@ The website's public endpoints can change and are not a supported developer API.
 
 ## Klassiki snapshot
 
+Kino is supported through a verified browser catalogue snapshot followed by public detail enrichment. See [the Kino workflow](providers/kino/README.md) for discovery/export, trial and full import commands. Browser discovery is required when refreshing its catalogue; the CLI does not bypass marketing-site access restrictions.
+
 Source: https://klassiki.online/library/. Initial export: 186 titles with descriptions/poster URLs; 180 with structured year/director/country. Six entries link to shared short-film collections. Description preserves the public overview and credits. Blanks mean no confidently parsed value. Runtime comes only from explicit description text, never bonus video durations. Country means production origin, not streaming territory.
 
 Public catalogue membership does not guarantee current playability. Regional availability remains unverified, so Klassiki currently creates no availability rows. Generic site notices are not title-specific evidence. Legacy VHX watch links are preserved; enrichment uses the current public films hostname. No videos or subscriber-only content are collected. Enrichment failures are recorded in data/enrichment_errors.json.
