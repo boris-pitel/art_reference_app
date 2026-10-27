@@ -13,6 +13,8 @@ Researched October 27, 2026 at the user's request. The user subsequently selecte
 
 ## Suggested priority
 
+Filmin Portugal subsequently investigated October 27, 2026: public browser pages advertise 2,026 films and 408 shorts; three detail samples passed shared validation. Full enumeration remains outstanding. Direct collection returned 403, so browser discovery and detail snapshots are currently required. No production exporter/import yet. See `FILMIN_RESEARCH.md`.
+
 IZZY is a strong first Israeli candidate because of its international focus, public catalogue and stated English subtitle support. Israel Film Center Stream is also promising for US viewing and a film-centred catalogue. For Portugal, Filmin best matches the curated-cinema theme; Cinemateca is particularly relevant for restoration/heritage, while RTP Play is useful for free film availability but has a mixed and changing catalogue. These are research priorities, not proven importer feasibility.
 
 ## Official sources
