@@ -10,7 +10,7 @@ Saved October 27, 2026. User requested retaining this shortlist of streaming ser
 | BFI Player (UK) — deferred | https://player.bfi.org.uk/ | Omit for now at the user's request |
 | BFI Player Classics (US) — imported | https://www.bfiplayerclassics.com/ | 232 entries imported; a separate provider from UK BFI Player |
 | DAFilms Americas — imported | https://americas.dafilms.com/ | 2,629 catalogue entries imported; country-specific playback remains unverified |
-| 35mm.online | https://35mm.online/en/ | Restored Polish cinema, documentaries, animation |
+| 35mm.online — investigated | https://35mm.online/en/ | 921 feature/documentary/animation entries reconciled; detail samples validated, import pending |
 
 Criterion Channel implemented October 27, 2026: 3,041 catalogue entries imported, including 3,031 with detailed metadata and 10 explicitly marked catalogue-only. See `CRITERION_RESEARCH.md` for coverage, verification, and remaining regional research. 35mm.online remains a candidate for a tighter Eastern European focus.
 
@@ -26,4 +26,6 @@ User subsequently deferred the UK BFI Player service. Do not implement/import it
 
 Subsequent BFI Player Classics implementation imported 232 unique entries from 34 collections, including nested collections. The current database has verified production-country values for 175 and `unknown` for 57. Playback regions/access model remain unverified; this is separate from production-country metadata.
 
-DAFilms Americas implemented October 27, 2026: all 132 catalogue pages reconciled to 2,629 unique entries, exported with public details and imported into SQLite. Countries are known for 2,620 entries; nine remain `unknown`. Labelled HTML avoids malformed JSON-LD and upload-date confusion. Territory and account registration affect access, so no country-specific availability offers were inferred. See `DAFILMS_RESEARCH.md` and `providers/dafilms/README.md`. 35mm.online remains the next uninvestigated shortlist candidate.
+DAFilms Americas implemented October 27, 2026: all 132 catalogue pages reconciled to 2,629 unique entries, exported with public details and imported into SQLite. Countries are known for 2,620 entries; nine remain `unknown`. Labelled HTML avoids malformed JSON-LD and upload-date confusion. Territory and account registration affect access, so no country-specific availability offers were inferred. See `DAFILMS_RESEARCH.md` and `providers/dafilms/README.md`.
+
+35mm.online investigated October 27, 2026: all 21 live listing pages across features (359), documentaries (361) and animation (201) reconcile to 921 unique CMS and playback IDs; their URL sets match the corresponding sitemap entries. Six detail samples passed shared validation. Public API metadata includes country, year, directors, cast, runtime, synopsis and language/subtitle evidence. Mixed audio/licensing/newsreel/children's/theatre categories require explicit scope; initial recommendation is the 921-entry film scope. Current terms include free and paid access with title-specific territorial restrictions. No provider adapter or SQLite import yet. See `35MM_RESEARCH.md`.
