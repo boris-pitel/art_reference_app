@@ -53,4 +53,12 @@ No subscription, signup, rental, video/trailer playback, country switching or VP
 3. Add a `filmin_pt` adapter that normalizes Portuguese labels, preserves provenance and imports only complete validated snapshots. Confirm stable identity before publishing the full export.
 4. Export JSON/CSV, back up SQLite, import transactionally, repeat the import to check duplicate prevention, then verify metadata and provider results in the app.
 
-The research is complete; production export/import and full inventory verification remain outstanding. No database movie/provider records changed during this investigation.
+## Implemented import (October 27, 2026)
+
+The complete browser inventory reconciles **2,026 films + 408 shorts = 2,434 unique canonical paths**. All were exported to JSON/CSV, validated and imported through the shared transactional adapter as `filmin_pt`. Series remain excluded. Canonical typed paths are listing IDs; slug changes require review.
+
+Detail retrieval has limits: direct HTTP requests return 403 and larger browser batches frequently timed out. Retained evidence comprises 126 browser/basic snapshots and 676 public indexed official detail snapshots. The remaining 1,632 are explicitly `catalogue_only` with retrieval failure evidence, rather than silently omitted. Public indexed source age is retained; cast/audio/subtitles are only included when actually exposed. Complete export means catalogue coverage, not complete detail metadata.
+
+All listings have explicit year, minute runtime, catalogue description and poster. Directors are present for 2,422, production countries for 801, genres for 799, cast for 74, audio languages for 69 and subtitles for 68. Missing countries (1,633) display as `unknown`. No playback offers inferred. Preserve all raw source evidence for later enrichment.
+
+SQLite was backed up to `data/movies.before-filmin-2026-10-27.sqlite`. First import inserted 2,434; repeat inserted zero. Metadata comparisons, integrity and foreign-key checks passed; existing availability remained 538 offers. Database total is 10,978 listings across nine providers. All 60 tests passed. See `providers/filmin_pt/README.md` for the saved-snapshot collection contract and CLI workflow, and ignored `data/filmin_pt_import_report.json` for verification.

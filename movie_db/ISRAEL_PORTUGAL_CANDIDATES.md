@@ -1,6 +1,6 @@
 # Israeli and Portuguese provider candidates
 
-Researched October 27, 2026 at the user's request. The user subsequently selected IZZY first; its adapter exported/imported 433 film entries. See `IZZY_RESEARCH.md`. Remaining candidates below are a shortlist, not approved or implemented imports. Filmin Portugal is next suggested. Continue one provider at a time; verify full inventory, metadata and title-specific rights before implementation.
+Researched October 27, 2026 at the user's request. IZZY is imported with 433 entries, and Filmin Portugal with 2,434 films/shorts. See `IZZY_RESEARCH.md` and `FILMIN_RESEARCH.md`. Other candidates below remain a shortlist. Continue one provider at a time; catalogue metadata does not establish title-specific playback rights.
 
 | Candidate | Focus | Verified access/subtitle notes |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ Researched October 27, 2026 at the user's request. The user subsequently selecte
 
 ## Suggested priority
 
-Filmin Portugal subsequently investigated October 27, 2026: public browser pages advertise 2,026 films and 408 shorts; three detail samples passed shared validation. Full enumeration remains outstanding. Direct collection returned 403, so browser discovery and detail snapshots are currently required. No production exporter/import yet. See `FILMIN_RESEARCH.md`.
+Filmin Portugal implemented October 27, 2026: full browser enumeration reconciled 2,026 films and 408 shorts. All 2,434 listings are exported/imported. Details are partial: 126 browser/basic snapshots, 676 indexed official pages, 1,632 catalogue-only records; countries known for 801. Direct HTTP collection returns 403. The adapter preserves provenance and missing-detail statuses, with no inferred playback offers. See `FILMIN_RESEARCH.md` and `providers/filmin_pt/README.md`.
 
 IZZY is a strong first Israeli candidate because of its international focus, public catalogue and stated English subtitle support. Israel Film Center Stream is also promising for US viewing and a film-centred catalogue. For Portugal, Filmin best matches the curated-cinema theme; Cinemateca is particularly relevant for restoration/heritage, while RTP Play is useful for free film availability but has a mixed and changing catalogue. These are research priorities, not proven importer feasibility.
 
