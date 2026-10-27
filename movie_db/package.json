@@ -1,0 +1,7 @@
+{
+  "name": "movie-catalogue",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": { "test": "node --test", "import:klassiki": "node cli.js import klassiki" }
+}

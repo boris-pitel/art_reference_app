@@ -1,0 +1,5 @@
+# Generated provider snapshots and local databases; recreate with the CLI.
+/data/
+node_modules/
+*.sqlite-wal
+*.sqlite-shm
