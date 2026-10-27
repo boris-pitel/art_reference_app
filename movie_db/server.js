@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { searchText } from './public/catalogue.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
 export function createApp(databasePath = resolve(root, 'data/movies.sqlite')) {
@@ -16,14 +17,26 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite')) {
       if (req.method !== 'GET') return send(405, { error: 'Method not allowed' });
       const url = new URL(req.url, 'http://localhost');
       if (url.pathname === '/api/catalogue') {
-        const movies = db.prepare(`SELECT id,title,year,director,country,poster_url FROM movies ORDER BY title COLLATE NOCASE`).all();
-        const listings = db.prepare(`SELECT pm.movie_id,p.id,p.name FROM provider_movies pm JOIN providers p ON p.id=pm.provider_id`).all();
-        const byMovie = new Map();
-        for (const { movie_id, id, name } of listings) {
-          if (!byMovie.has(movie_id)) byMovie.set(movie_id, []);
-          byMovie.get(movie_id).push({ id, name });
+        const movies = db.prepare(`SELECT * FROM movies ORDER BY title COLLATE NOCASE`).all();
+        const listings = db.prepare(`SELECT pm.*,p.id AS provider_key,p.name,p.website FROM provider_movies pm JOIN providers p ON p.id=pm.provider_id`).all();
+        const offers = db.prepare('SELECT * FROM availability').all();
+        const byListing = new Map();
+        for (const offer of offers) {
+          if (!byListing.has(offer.provider_movie_id)) byListing.set(offer.provider_movie_id, []);
+          byListing.get(offer.provider_movie_id).push(offer);
         }
-        for (const movie of movies) movie.providers = byMovie.get(movie.id) || [];
+        const byMovie = new Map();
+        for (const listing of listings) {
+          const { movie_id } = listing;
+          if (!byMovie.has(movie_id)) byMovie.set(movie_id, []);
+          byMovie.get(movie_id).push({ ...listing, offers: byListing.get(listing.id) || [] });
+        }
+        for (const movie of movies) {
+          const linked = byMovie.get(movie.id) || [];
+          movie.search_text = searchText({ movie, listings: linked });
+          movie.checked_at = linked.map(p => p.checked_at).sort().at(-1) || null;
+          movie.providers = linked.map(p => ({ id: p.provider_key, name: p.name }));
+        }
         return send(200, { movies, providers: db.prepare('SELECT * FROM providers ORDER BY name').all() });
       }
       if (/^\/api\/movies\/\d+$/.test(url.pathname)) {
@@ -34,7 +47,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite')) {
         for (const listing of movie.listings) listing.offers = db.prepare('SELECT country_code,access_type,url FROM availability WHERE provider_movie_id=?').all(listing.id);
         return send(200, movie);
       }
-      const files = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
+      const files = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/catalogue.js': ['catalogue.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
       if (!files[url.pathname]) return send(404, { error: 'Not found' });
       const [file, type] = files[url.pathname];
       return send(200, await readFile(resolve(root, 'public', file)), `${type}; charset=utf-8`);

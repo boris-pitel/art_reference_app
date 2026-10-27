@@ -24,6 +24,8 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     const catalogue = await (await fetch(base+'/api/catalogue')).json();
     assert.equal(catalogue.movies.length,1);
     assert.equal(catalogue.movies[0].providers[0].name,'Test provider');
+    for (const word of ['description','drama','french','test provider']) assert.ok(catalogue.movies[0].search_text.includes(word));
+    assert.equal(catalogue.movies[0].checked_at,'2026-10-27T00:00:00Z');
     const details = await (await fetch(base+'/api/movies/'+catalogue.movies[0].id)).json();
     assert.equal(details.description,'Film description');
     assert.equal(details.duration_seconds,65);

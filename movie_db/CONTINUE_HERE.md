@@ -16,6 +16,7 @@ Open http://127.0.0.1:4318/. Keep the terminal open; Ctrl+C stops the server. Fi
 ## Current state
 
 - Buildless browser app with poster cards, title/director search, provider/production-country/year filters, sorting, movie details and external provider links.
+- Search now covers all stored movie/provider/availability fields, ignoring case and accents. Ordering includes release year and catalogue check date, each in both directions. Check date is not the first-added date.
 - Shared validation and transactional SQLite importer, plus independent Klassiki and Criterion collectors.
 - Database: `data/movies.sqlite`, schema version 2.
 - Imported 186 Klassiki and 3,041 Criterion entries (3,227 provider-specific movie records). Cross-provider identities and same-title provider IDs are intentionally not automatically merged.

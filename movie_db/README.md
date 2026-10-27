@@ -8,7 +8,7 @@ Generated exports and SQLite databases under `data/` are local files excluded fr
 
 Start the local browsing app with `npm start` from this directory, then open http://127.0.0.1:4318. Stop it with Ctrl+C. Set `PORT` to use a different port. The app reads the existing SQLite database without modifying it and listens only on this computer. It needs no npm install.
 
-The app supports poster browsing, title/director search, provider/production-country/year filters, sorting, and film details with provider watch links. Filter selections are saved in the URL. Images and optional fonts load from their external hosts; catalogue data remains local. Missing images have title fallbacks. Regional availability is shown only when verified offers exist.
+The app supports poster browsing, search across all stored movie, provider, and availability fields, provider/production-country/year filters, sorting by title, release year or catalogue check date, and film details with provider watch links. Filter selections are saved in the URL. Images and optional fonts load from their external hosts; catalogue data remains local. Missing images have title fallbacks. Regional availability is shown only when verified offers exist.
 
 From this directory:
 

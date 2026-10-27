@@ -1,3 +1,4 @@
+import { searchText, compareMovies } from './catalogue.js';
 const $ = id => document.getElementById(id);
 let catalogue = [], detailRequest = 0, visibleLimit = 48;
 const controls = ['search','provider','country','year','sort'];
@@ -29,9 +30,9 @@ async function load() {
 }
 function render(more = false) {
   if (more !== true) visibleLimit = 48;
-  const query = $('search').value.trim().toLocaleLowerCase();
-  const rows = catalogue.filter(m => (!query || `${m.title} ${m.director || ''}`.toLocaleLowerCase().includes(query)) && (!$('provider').value || m.providers.some(p => p.id === $('provider').value)) && (!$('country').value || m.country === $('country').value) && (!$('year').value || String(m.year) === $('year').value));
-  rows.sort((a,b) => $('sort').value === 'title' ? a.title.localeCompare(b.title) : (a.year == null) - (b.year == null) || ($('sort').value === 'newest' ? (b.year||0)-(a.year||0) : (a.year||0)-(b.year||0)) || a.title.localeCompare(b.title));
+  const query = searchText($('search').value.trim());
+  const rows = catalogue.filter(m => (!query || (m.search_text || searchText(m)).includes(query)) && (!$('provider').value || m.providers.some(p => p.id === $('provider').value)) && (!$('country').value || m.country === $('country').value) && (!$('year').value || String(m.year) === $('year').value));
+  rows.sort((a,b) => compareMovies(a,b,$('sort').value));
   $('results').textContent = `${rows.length} ${rows.length === 1 ? 'film' : 'films'}${rows.length !== catalogue.length ? ` of ${catalogue.length}` : ' in the collection'}`;
   $('provider-label').textContent = '/ ' + ($('provider').selectedOptions[0]?.textContent || 'All providers');
   $('reset').hidden = !query && !$('provider').value && !$('country').value && !$('year').value && $('sort').value === 'title';
