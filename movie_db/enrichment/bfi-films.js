@@ -52,7 +52,21 @@ export function createBfiFilms(cacheDirectory){
   }
   return [...found.values()];
  }
- return {id:'bfi_films',async lookup(rows,progress=()=>{}){
+ return {id:'bfi_films',async inspect(row,terms){
+  const queries=[],found=new Map();
+  for(const term of [...new Set(terms)].filter(Boolean)){
+   const results=await search(term);queries.push({term,count:results.length});for(const result of results)found.set(result.id,result);
+  }
+  const keys=new Set(terms.map(normalize));
+  const candidates=[];
+  for(const candidate of found.values()){
+   if(!keys.has(normalize(candidate.title)))continue;
+   if(!/^[a-f0-9-]{36}$/.test(candidate.id))throw new Error('Invalid BFI film ID');
+   const slug=candidate.title.normalize('NFKD').replace(/[^-a-z0-9\s]/gi,'').trim().replace(/[-\s]+/g,'-').toLowerCase();
+   candidates.push(parseFilmRecord(await get(`${root}/film/${candidate.id}/${slug}`),candidate.id));
+  }
+  return {queries,indexCandidates:[...found.values()],candidates};
+ },async lookup(rows,progress=()=>{}){
   const results=[];
   for(const row of rows){try{
    const title=row.title.trim();let found=await search(title);

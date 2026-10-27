@@ -40,6 +40,12 @@ Title discovery initially uses the full provider title, with a pre-colon title f
 
 The same adapter works for any imported provider through `enrich PROVIDER --source bfi_films --fields country`. For a fresh BFI Player Classics export, opt into its additional per-film requests with `node movie_db/cli.js collect bfi_classics --enrich-film-records`. This runs after the standard release-page enrichment, preserving filled fields and saving general-record evidence under `rawSource.enrichment.bfi_films`. JSON/CSV exports and the SQLite enrichment reports remain separate outputs; collecting does not automatically import.
 
+## Audit unresolved records
+
+Run `node movie_db/enrichment/audit-unresolved.js bfi_classics` from the repository root after the Wikidata and BFI film enrichment reports exist. The audit reads current missing-country records without changing the database, reconstructs original Wikidata checks from cached entities, expands BFI title variants, and performs director-bearing full-text Wikidata searches. It saves per-entry faults, source candidates, year/director comparisons, search result counts/caps, and next actions to `data/bfi_classics_unresolved_audit.{json,csv,md}`. The readable snapshot `BFI_UNRESOLVED_AUDIT.md` records the October 27 review.
+
+Audit categories identify the first actionable blocker and may overlap with additional faults on the same entry. Wikidata's diagnostic full-text search inspects up to 20 hits; BFI title variants are also bounded. Missing or rejected candidates do not establish that a film or its country is absent from the reference database. The audit does not silently substitute a series, remake, or differently credited film.
+
 To add another field, register its fixed database column and validator in `core.js`, and return that field from the source adapter's `values`. To add a source, implement the lookup adapter contract (row, match status, source identity/URL, values, evidence) and register its factory in `run.js`. No provider collector changes are required. Test matching, missing-value protection, transaction rollback and provenance before use.
 
 Sources: https://www.wikidata.org/wiki/Help:Data_access and https://www.wikidata.org/w/api.php?action=help&modules=wbgetentities

@@ -47,7 +47,24 @@ export function createWikidata(cacheDirectory){
   for(let i=0;i<unique.length;i+=50){const result=await request({action:'wbgetentities',ids:unique.slice(i,i+50).join('|'),props,languages:'en',languagefallback:'1'});Object.assign(entities,result.entities);}
   return entities;
  }
- return {id:'wikidata',async lookup(rows,progress=()=>{}){
+ return {id:'wikidata',async inspectFilms(rows,progress=()=>{}){
+  const searches=[];
+  for(const row of rows){
+   const title=row.title.replace(/\s+volume\s+\d+$/i,'').replace(/\s+/g,' ').replace(/"/g,'').trim();
+   const query=`"${title}" haswbstatement:P57`;
+   try{const result=await request({action:'query',list:'search',srsearch:query,srnamespace:'0',srlimit:'20',maxlag:'5'});
+    searches.push({row,query,totalHits:result.query?.searchinfo?.totalhits,ids:(result.query?.search||[]).map(r=>r.title)});
+   }catch(error){searches.push({row,query,error:error.message,ids:[]});}
+   progress(searches.length,rows.length);
+  }
+  const candidates=await getEntities(searches.flatMap(s=>s.ids));
+  const linked=await getEntities(Object.values(candidates).flatMap(e=>['P57','P495'].flatMap(p=>claims(e,p).map(v=>v.id))),'labels|aliases');
+  return searches.map(s=>({movieId:s.row.id,query:s.query,totalHits:s.totalHits,error:s.error,candidates:s.ids.map(id=>{
+   const e=candidates[id]||{};
+   return {id,url:`https://www.wikidata.org/wiki/${id}`,names:names(e),years:[...new Set(claims(e,'P577').filter(v=>v.precision>=9).map(v=>Number(v.time?.match(/^\+(\d{4})/)?.[1])).filter(Boolean))],
+    directors:claims(e,'P57').map(v=>({id:v.id,names:names(linked[v.id]||{})})),countries:claims(e,'P495').map(v=>({id:v.id,label:linked[v.id]?.labels?.en?.value||null}))};
+  })}));
+ },async lookup(rows,progress=()=>{}){
   const searches=new Map(),errors=new Map();let cursor=0,done=0;
   async function worker(){while(cursor<rows.length){const row=rows[cursor++];try{
    const result=await request({action:'wbsearchentities',search:row.title,language:'en',type:'item',limit:'10',maxlag:'5'});searches.set(row.id,(result.search||[]).map(s=>s.id));
