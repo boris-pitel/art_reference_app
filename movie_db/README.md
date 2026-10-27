@@ -79,6 +79,16 @@ Unknown optional values use null. Offers must contain only verified observations
 
 ## Storage
 
+DAFilms Americas uses the same shared import pipeline:
+
+```powershell
+node cli.js collect dafilms
+node cli.js validate dafilms
+node cli.js import dafilms
+```
+
+See [the DAFilms workflow](providers/dafilms/README.md) for full pagination checks, resumable HTML caching, JSON/CSV exports and trial options. Americas catalogue membership is retained separately from unverified country-specific playback rights.
+
 Tables: providers, movies, provider_movies, availability. Provider listings are unique by provider ID and provider movie ID. Reimports update existing records; older snapshots are skipped. Missing optional metadata preserves stored values. Validation runs before writes; a transaction rolls back the whole import on failure. Records absent from subsequent batches are retained rather than marked unavailable.
 
 Cross-provider matching is not automatic: matching titles and years can refer to different works. A later shared external ID or reviewed match can link provider listings to the same movie. Duplicate prevention currently applies within each provider.

@@ -1,12 +1,21 @@
 # DAFilms investigation
 
-Checked October 27, 2026. Public catalogue access and a five-film metadata trial work. No DAFilms provider adapter is registered and no DAFilms rows have been imported into SQLite.
+Checked and implemented October 27, 2026. The reusable Americas adapter exported and imported all 2,629 unique catalogue entries from 132 pages. The notes below retain the initial research findings; final verification is recorded here and in `data/dafilms_import_report.json`.
+
+## Completed export and import
+
+- Explicit discovery scope: `https://americas.dafilms.com/film?oa=1`. All 132 pages were checked: 131 contained 20 entries and the final page contained nine; no repeated IDs were found.
+- All 2,629 canonical detail pages parsed successfully. Thirteen use an alternate inline heading; both layouts are supported and tested. Catalogue entries include masterclasses and other programmes as well as films.
+- Coverage: year 2,626; director 2,625; production country 2,620; runtime 2,628; synopsis 2,624; artwork 2,629; audio 2,255; subtitles 2,066; cast 252. No labelled genres were found. Missing countries are stored as `unknown` (nine entries); other missing fields remain null.
+- Complete validated exports: `data/dafilms_movies.json` and `.csv`; inventory: `data/dafilms_catalogue.json`. Raw facts and source scope remain in JSON. Local HTML caches permit retries without downloading everything again.
+- SQLite was backed up before import. First import inserted 2,629; repeat import inserted zero. Imported metadata matched the export, integrity was `ok`, and foreign-key checks returned no errors. Existing 538 MUBI offers were preserved; DAFilms has zero verified country-specific offers.
+- The running app API returns the provider and all 2,629 entries; total catalogue size is 7,191. See `providers/dafilms/README.md` for repeatable collection, validation and import commands.
 
 ## Scope and catalogue discovery
 
 - Official global site: https://dafilms.com/. A local request to its homepage redirected to https://americas.dafilms.com/, while https://dafilms.com/film stayed on the global host. The importer must select a scope explicitly rather than rely on that redirect.
 - Recommended first scope: https://americas.dafilms.com/film. Its public catalogue exposes ordinary next-page links (`?page=N`) and stable numeric film IDs in `/film/ID-slug` URLs. Metadata can be collected without login.
-- The Americas catalogue currently advertises 132 pages. Pages 1, 2, 3 and 132 were fetched. Its first and second pages contained 20 entries each; the last contained nine. This suggests roughly 2,600 entries, but **no complete unique-ID inventory or exact film total has been verified**. All pages must be traversed and reconciled before publishing a complete export.
+- Initial sampling covered pages 1, 2, 3 and 132. Subsequent full traversal verified the complete 2,629-entry inventory, as recorded above.
 - Global catalogue pagination advertises 54 pages. Naive extraction found 52 distinct film links on its first page, 50 on page two and 47 on the last page. Some links may belong to additional modules; do not infer a total or treat every page-wide film link as a main catalogue item. The Americas listing's structured ItemList is cleaner in the sampled pages.
 - The first three Americas pages did not include two extra IDs seen on the global first page. This alone does not establish territory exclusions: different ordering or promotional modules could account for them.
 

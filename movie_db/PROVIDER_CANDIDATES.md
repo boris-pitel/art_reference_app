@@ -9,7 +9,7 @@ Saved October 27, 2026. User requested retaining this shortlist of streaming ser
 | Kino Film Collection | https://kinofilmcollection.com/ | International independent films, documentaries, restored classics |
 | BFI Player (UK) — deferred | https://player.bfi.org.uk/ | Omit for now at the user's request |
 | BFI Player Classics (US) — imported | https://www.bfiplayerclassics.com/ | 232 entries imported; a separate provider from UK BFI Player |
-| DAFilms — investigated | https://dafilms.com/ | Public catalogue/details accessible; recommend an explicitly scoped Americas collector next |
+| DAFilms Americas — imported | https://americas.dafilms.com/ | 2,629 catalogue entries imported; country-specific playback remains unverified |
 | 35mm.online | https://35mm.online/en/ | Restored Polish cinema, documentaries, animation |
 
 Criterion Channel implemented October 27, 2026: 3,041 catalogue entries imported, including 3,031 with detailed metadata and 10 explicitly marked catalogue-only. See `CRITERION_RESEARCH.md` for coverage, verification, and remaining regional research. 35mm.online remains a candidate for a tighter Eastern European focus.
@@ -26,4 +26,4 @@ User subsequently deferred the UK BFI Player service. Do not implement/import it
 
 Subsequent BFI Player Classics implementation imported 232 unique entries from 34 collections, including nested collections. The current database has verified production-country values for 175 and `unknown` for 57. Playback regions/access model remain unverified; this is separate from production-country metadata.
 
-DAFilms investigated October 27, 2026: public SSR catalogue pagination and film metadata are accessible without login. The Americas catalogue advertises 132 pages; full enumeration has not been performed. A five-film research export passed shared validation, with country/year/director/runtime present for all samples. JSON-LD defects require labelled-HTML parsing fallbacks. Territory and account registration affect access, so no country-specific availability offers were inferred. See `DAFILMS_RESEARCH.md`. No DAFilms provider or catalogue is imported yet. 35mm.online remains the next uninvestigated shortlist candidate.
+DAFilms Americas implemented October 27, 2026: all 132 catalogue pages reconciled to 2,629 unique entries, exported with public details and imported into SQLite. Countries are known for 2,620 entries; nine remain `unknown`. Labelled HTML avoids malformed JSON-LD and upload-date confusion. Territory and account registration affect access, so no country-specific availability offers were inferred. See `DAFILMS_RESEARCH.md` and `providers/dafilms/README.md`. 35mm.online remains the next uninvestigated shortlist candidate.

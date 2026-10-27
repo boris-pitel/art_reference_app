@@ -3,4 +3,5 @@ import * as criterion from './criterion/index.js';
 import * as kino from './kino/index.js';
 import * as mubi from './mubi/index.js';
 import * as bfi_classics from './bfi_classics/index.js';
-export const providers = { klassiki, criterion, kino, mubi, bfi_classics };
+import * as dafilms from './dafilms/index.js';
+export const providers = { klassiki, criterion, kino, mubi, bfi_classics, dafilms };
