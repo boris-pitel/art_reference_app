@@ -70,7 +70,8 @@ async function showDetails(id) {
     for (const listing of movie.listings) {
       const box = el('div',null,'watch-box'); const info = el('div');
       const catalogueOnly = listing.details_status?.startsWith('catalogue_only');
-      info.append(el('strong',listing.name),el('p',catalogueOnly ? 'Listed in the catalogue; the film detail page is unavailable. Search the provider for access.' : listing.offers.length ? listing.offers.map(o => `${o.country_code} · ${o.access_type}`).join(' / ') : 'Regional availability has not been verified.'));
+      info.append(el('strong',listing.name),el('p',catalogueOnly ? 'Listed in the catalogue; the film detail page is unavailable. Search the provider for access.' : listing.details_status === 'upcoming' ? 'Coming soon in the US. Not currently available through the subscription catalogue.' : listing.details_status === 'no_current_subscription_offer' ? 'No current US subscription offer was confirmed in this catalogue snapshot.' : listing.offers.length ? listing.offers.map(o => `${o.country_code} · ${o.access_type}`).join(' / ') : 'Regional availability has not been verified.'));
+      if (listing.offers.length) info.append(el('p',`Availability snapshot: ${new Date(listing.checked_at).toLocaleDateString()}. Check the provider for current access.`));
       box.append(info);
       const url = safeUrl(listing.watch_url);
       if (url) { const link = el('a',`${catalogueOnly ? 'Find' : 'View'} on ${listing.name} ↗`,'watch-link'); link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer'; box.append(link); }

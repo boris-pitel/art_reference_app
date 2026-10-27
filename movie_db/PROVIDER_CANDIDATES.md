@@ -15,4 +15,6 @@ Criterion Channel implemented October 27, 2026: 3,041 catalogue entries imported
 
 Kino Film Collection implemented October 27, 2026: normal browser discovery verified all ten catalogue pages, and 554 films were enriched and imported. Refreshing discovery requires a browser snapshot; direct marketing requests remain blocked and API pagination requires authentication. See `KINO_RESEARCH.md` and `providers/kino/README.md`.
 
+MUBI implemented October 27, 2026: US Browse snapshot reconciles 558 source entries, with 549 standalone films imported and nine series/episodes excluded. 538 live US subscription offers are recorded; eleven films are marked upcoming. Other countries remain untested. See `MUBI_RESEARCH.md` and `providers/mubi/README.md`.
+
 Before implementation, verify current catalogue access, coverage, and regional availability. No collector feasibility has yet been established for these candidates.

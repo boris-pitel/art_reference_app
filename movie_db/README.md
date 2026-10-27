@@ -92,6 +92,8 @@ The website's public endpoints can change and are not a supported developer API.
 
 ## Klassiki snapshot
 
+MUBI US collection is supported with `node cli.js collect mubi`, `node cli.js validate mubi`, and `node cli.js import mubi`. See [the MUBI workflow](providers/mubi/README.md) for trials, source-region checks, upcoming films and availability evidence. Other MUBI countries are not collected yet.
+
 Kino is supported through a verified browser catalogue snapshot followed by public detail enrichment. See [the Kino workflow](providers/kino/README.md) for discovery/export, trial and full import commands. Browser discovery is required when refreshing its catalogue; the CLI does not bypass marketing-site access restrictions.
 
 Source: https://klassiki.online/library/. Initial export: 186 titles with descriptions/poster URLs; 180 with structured year/director/country. Six entries link to shared short-film collections. Description preserves the public overview and credits. Blanks mean no confidently parsed value. Runtime comes only from explicit description text, never bonus video durations. Country means production origin, not streaming territory.
