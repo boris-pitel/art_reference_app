@@ -1,6 +1,7 @@
 import { searchText, compareMovies, countryName, movieGenres } from './catalogue.js';
 const $ = id => document.getElementById(id);
 document.querySelector('.tools').insertBefore($('director-filter').content.cloneNode(true),$('provider').parentElement);
+let directors = [], hintIndex = -1;
 let catalogue = [], detailRequest = 0, visibleLimit = 48;
 const controls = ['search','director','provider','type','genre','country','year','sort'];
 function el(tag, text, className) { const node = document.createElement(tag); if (text != null) node.textContent = text; if (className) node.className = className; return node; }
@@ -18,6 +19,7 @@ async function load() {
   $('results').textContent = 'Loading your collection…';
   try {
     const data = await json('/api/catalogue'); catalogue = data.movies;
+    directors = [...new Set(catalogue.map(m => m.director?.trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
     for (const id of ['provider','genre','country','year']) $(id).length = 1;
     data.providers.forEach(p => option($('provider'),p.id,p.name));
     [...new Set(catalogue.flatMap(movieGenres))].sort((a,b)=>a.localeCompare(b)).forEach(g=>option($('genre'),g));
@@ -54,7 +56,7 @@ function render(more = false) {
   const params = new URLSearchParams(); controls.forEach(id => { if ($(id).value && !(id === 'sort' && $(id).value === 'title')) params.set(id,$(id).value); });
   history.replaceState(null,'',location.pathname + (params.size ? '?' + params : ''));
 }
-function reset() { controls.forEach(id => $(id).value = id === 'sort' ? 'title' : ''); render(); }
+function reset() { closeDirectorHints(); controls.forEach(id => $(id).value = id === 'sort' ? 'title' : ''); render(); }
 async function showDetails(id) {
   const request = ++detailRequest;
   $('detail-content').replaceChildren(el('p','Loading movie details…','detail-loading'));
@@ -92,3 +94,41 @@ controls.forEach(id => $(id).addEventListener(['search','director'].includes(id)
 $('reset').onclick = reset; $('empty-reset').onclick = reset; $('retry').onclick = load;
 $('load-more').onclick = () => { visibleLimit += 48; render(true); };
 load();
+
+function closeDirectorHints() {
+  $('director-hints').hidden = true;
+  $('director').setAttribute('aria-expanded','false');
+  $('director').removeAttribute('aria-activedescendant');
+  hintIndex = -1;
+}
+function showDirectorHints() {
+  const query = searchText($('director').value.trim());
+  closeDirectorHints();
+  const list = $('director-hints'); list.replaceChildren();
+  if (!query) return;
+  const matches = directors.filter(name => searchText(name).includes(query)).sort((a,b) => Number(!searchText(a).startsWith(query))-Number(!searchText(b).startsWith(query)) || a.localeCompare(b)).slice(0,8);
+  matches.forEach((name,index) => {
+    const item = el('span',name,'director-hint'); item.id = 'director-hint-' + index;
+    item.setAttribute('role','option'); item.setAttribute('aria-selected','false');
+    item.onmousedown = event => event.preventDefault();
+    item.onclick = () => { $('director').value = name; closeDirectorHints(); render(); $('director').focus(); };
+    list.append(item);
+  });
+  list.hidden = !matches.length;
+  $('director').setAttribute('aria-expanded',String(!!matches.length));
+}
+$('director').addEventListener('input',showDirectorHints);
+$('director').addEventListener('focus',showDirectorHints);
+$('director').addEventListener('blur',closeDirectorHints);
+$('director').addEventListener('keydown',event => {
+  if (event.key === 'Escape') { if (!$('director-hints').hidden) { event.preventDefault(); event.stopPropagation(); closeDirectorHints(); } return; }
+  if (['ArrowDown','ArrowUp'].includes(event.key)) {
+    event.preventDefault(); if ($('director-hints').hidden) showDirectorHints();
+    const items = [...$('director-hints').children]; if (!items.length) return;
+    hintIndex = (hintIndex + (event.key === 'ArrowDown' ? 1 : hintIndex < 0 ? 0 : -1) + items.length) % items.length;
+    items.forEach((item,index) => item.setAttribute('aria-selected',String(index === hintIndex)));
+    $('director').setAttribute('aria-activedescendant',items[hintIndex].id);
+  } else if (event.key === 'Enter' && !$('director-hints').hidden && hintIndex >= 0) {
+    event.preventDefault(); $('director-hints').children[hintIndex].click(); closeDirectorHints();
+  }
+});
