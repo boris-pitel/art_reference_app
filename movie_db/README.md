@@ -42,6 +42,8 @@ Use another provider ID to run the same enrichment for its missing values. Exist
 
 ## Add a provider
 
+ARROW supports `node cli.js collect arrow`, `node cli.js validate arrow`, and `node cli.js import arrow`. Discovery requires fresh browser index snapshots; paginated collection traversal and detail retrieval then use public HTML with resumable caching. See [the ARROW workflow](providers/arrow/README.md) for snapshots, film/extra/series exclusions, complete-export guards and regional limits. Filmin Portugal's separate saved-snapshot workflow is documented in [its adapter README](providers/filmin_pt/README.md).
+
 Provider-specific work lives under providers/klassiki/. Shared validation and database import live under core/. The adapter registry is providers/index.js.
 
 Add a provider folder with index.js exporting provider (id, name, website), inputFile, and normalize(rawRecord). Register it in providers/index.js. To use CLI collection, add collect.ps1 and enrich.ps1 to that folder. These scripts implement the provider's own site/API access. Database and import code need no changes.
