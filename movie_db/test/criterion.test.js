@@ -64,11 +64,12 @@ test('version 1 databases migrate without losing existing movies', () => {
   let db;
   try {
     db = openDatabase(path);
-    for (const column of ['duration_seconds','genres_json','spoken_languages_json','subtitles']) db.exec(`ALTER TABLE movies DROP COLUMN ${column}`);
+    for (const column of ['duration_seconds','genres_json','spoken_languages_json','subtitles','content_type','season_count']) db.exec(`ALTER TABLE movies DROP COLUMN ${column}`);
     db.exec("INSERT INTO movies(title,year) VALUES('Existing Klassiki film',1924); PRAGMA user_version=1");
     db.close(); db = openDatabase(path);
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version,2);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version,3);
     const existing = db.prepare('SELECT * FROM movies').get();
     assert.equal(existing.title,'Existing Klassiki film'); assert.equal(existing.duration_seconds,null);
+    assert.equal(existing.content_type,'film'); assert.equal(existing.season_count,null);
   } finally { db?.close(); rmSync(folder,{recursive:true,force:true}); }
 });

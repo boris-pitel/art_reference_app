@@ -42,6 +42,8 @@ Use another provider ID to run the same enrichment for its missing values. Exist
 
 ## Add a provider
 
+MHz Choice Nordic Noir supports `node cli.js collect mhz_choice`, `validate mhz_choice`, and `import mhz_choice`. This scoped collection includes series as explicitly approved by the user; each series appears once, with season count and no episode-derived runtime. Schema 3 adds optional `contentType` (`film`/`series`) and `seasonCount`; older records default to film, and sparse refreshes preserve existing values. Cards/details label the type, with a dedicated Type filter. See [the MHz Choice workflow](providers/mhz_choice/README.md).
+
 ARROW supports `node cli.js collect arrow`, `node cli.js validate arrow`, and `node cli.js import arrow`. Discovery requires fresh browser index snapshots; paginated collection traversal and detail retrieval then use public HTML with resumable caching. See [the ARROW workflow](providers/arrow/README.md) for snapshots, film/extra/series exclusions, complete-export guards and regional limits. Filmin Portugal's separate saved-snapshot workflow is documented in [its adapter README](providers/filmin_pt/README.md).
 
 Provider-specific work lives under providers/klassiki/. Shared validation and database import live under core/. The adapter registry is providers/index.js.

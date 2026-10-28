@@ -49,3 +49,14 @@ test('availability uses explicit offers, never production country', () => {
   assert.throws(()=>importMovies(db,provider,[movie({offers:[{countryCode:'USA',accessType:'subscription',url:'https://example.com'}]})]),/countryCode/);
  } finally { db.close(); }
 });
+
+test('series type and season count persist across sparse refreshes; legacy records default to film',()=>{
+ const db=openDatabase(':memory:');try{
+  importMovies(db,provider,[movie({contentType:'series',seasonCount:3,runtimeMinutes:null})]);
+  importMovies(db,provider,[movie({director:null})]);
+  const series=db.prepare('SELECT * FROM movies').get();assert.equal(series.content_type,'series');assert.equal(series.season_count,3);assert.equal(series.runtime_minutes,null);
+  importMovies(db,provider,[movie({providerMovieId:'2'})]);assert.equal(db.prepare('SELECT content_type FROM movies WHERE id=2').get().content_type,'film');
+  assert.throws(()=>importMovies(db,provider,[movie({contentType:'episode'})]),/contentType/);
+  assert.throws(()=>importMovies(db,provider,[movie({contentType:'film',seasonCount:2})]),/seasonCount/);
+ }finally{db.close();}
+});

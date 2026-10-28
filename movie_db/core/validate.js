@@ -11,6 +11,8 @@ export function validate(records, provider) {
     const row = { ...input };
     function fail(message) { throw new Error(`Record ${index + 1}: ${message}`); }
     if (row.providerId !== provider.id) fail('providerId does not match selected provider');
+    if (row.contentType != null && !['film','series'].includes(row.contentType)) fail('Invalid contentType');
+    if (row.seasonCount != null && (!Number.isInteger(row.seasonCount) || row.seasonCount < 1 || row.seasonCount > 1000 || row.contentType !== 'series')) fail('Invalid seasonCount');
     for (const field of ['providerMovieId', 'title', 'watchUrl', 'sourceUrl', 'checkedAt']) {
       if (typeof row[field] !== 'string' || !row[field].trim()) fail(`Missing ${field}`);
       row[field] = row[field].trim();
