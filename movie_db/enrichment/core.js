@@ -1,6 +1,6 @@
 // Add fields here, independently of streaming-provider collectors.
-export const fields={country:{column:'country',valid:value=>typeof value==='string'&&!!value.trim()}};
-export const missing=value=>value==null||typeof value==='string'&&(!value.trim()||value.trim().toLowerCase()==='unknown');
+export const fields={country:{column:'country',valid:value=>typeof value==='string'&&!!value.trim()},description:{column:'description',valid:value=>typeof value==='string'&&!!value.trim()},genres:{column:'genres_json',valid:value=>Array.isArray(value)&&value.length>0&&value.every(v=>typeof v==='string'&&!!v.trim()),serialize:JSON.stringify}};
+export const missing=value=>value==null||Array.isArray(value)&&value.length===0||value==='[]'||typeof value==='string'&&(!value.trim()||value.trim().toLowerCase()==='unknown');
 export async function enrichExport(records,adapter,requested=['country']){
  const rows=records.filter(row=>requested.some(field=>missing(row[field]))).map(row=>({...row,id:row.providerMovieId}));
  if(!rows.length)return {records,matched:0,review:0,errors:0};
@@ -15,7 +15,7 @@ export async function enrichExport(records,adapter,requested=['country']){
 export function planEnrichment(results,requested){
  for(const field of requested)if(!Object.hasOwn(fields,field))throw new Error(`Unsupported enrichment field: ${field}`);
  return results.map(result=>{
-  const updates={};if(result.status==='matched')for(const field of requested){const value=result.values?.[field];if(missing(result.row[fields[field].column])&&!missing(value)&&fields[field].valid(value))updates[field]=value;}
+  const updates={};if(result.status==='matched')for(const field of requested){const value=result.values?.[field];if(missing(result.row[fields[field].column]??result.row[field])&&!missing(value)&&fields[field].valid(value))updates[field]=value;}
   return {...result,updates};
  });
 }
@@ -31,7 +31,7 @@ export function applyEnrichment(db,plan,source,checkedAt=new Date().toISOString(
    if(result.status!=='matched')continue;
    for(const [field,value] of Object.entries(result.updates)){
     const spec=Object.hasOwn(fields,field)?fields[field]:null;if(!spec||!spec.valid(value))throw new Error('Invalid enrichment update');
-    const changed=db.prepare(`UPDATE movies SET ${spec.column}=? WHERE id=? AND (${spec.column} IS NULL OR TRIM(${spec.column})='' OR LOWER(TRIM(${spec.column}))='unknown')`).run(value,result.row.id).changes;
+    const changed=db.prepare(`UPDATE movies SET ${spec.column}=? WHERE id=? AND (${spec.column} IS NULL OR TRIM(${spec.column})='' OR LOWER(TRIM(${spec.column}))='unknown' ${field==='genres'?`OR TRIM(${spec.column})='[]'`:''})`).run(spec.serialize?spec.serialize(value):value,result.row.id).changes;
     if(!changed)continue;
     db.prepare(`INSERT INTO metadata_enrichment VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(movie_id,field) DO UPDATE SET
      source=excluded.source,source_id=excluded.source_id,source_url=excluded.source_url,value_json=excluded.value_json,evidence_json=excluded.evidence_json,checked_at=excluded.checked_at`)

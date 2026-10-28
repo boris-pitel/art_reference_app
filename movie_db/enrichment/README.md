@@ -59,3 +59,11 @@ To preview repairs to an existing provider database, run `node movie_db/enrichme
 To add another field, register its fixed database column and validator in `core.js`, and return that field from the source adapter's `values`. To add a source, implement the lookup adapter contract (row, match status, source identity/URL, values, evidence) and register its factory in `run.js`. No provider collector changes are required. Test matching, missing-value protection, transaction rollback and provenance before use.
 
 Sources: https://www.wikidata.org/wiki/Help:Data_access and https://www.wikidata.org/w/api.php?action=help&modules=wbgetentities
+# Genre and plot backfill
+
+From `movie_db`, run `node enrichment/collect-backfill.js` to cache public Klassiki genre archives and retry missing provider descriptions. Then run `node enrichment/backfill.js` to preview, or append `--apply` to update SQLite after an automatic backup. No credentials are required. Cached source responses are reused; remove selected files under `data/backfill/pages` when a fresh retrieval is needed.
+
+The reusable enrichment core supports `country`, `genres` (JSON arrays), and `description`. Existing country lookup adapters still supply country only. Backfill uses explicit IZZY documentary membership, reviewed ARROW genre collections including nested main features, Klassiki archive memberships matched by exact watch path, and reviewed source-linked descriptions. It also copies missing values between providers only when normalized title, year, director and content type match and all populated candidate values agree. It does not merge films across providers.
+
+Existing populated fields are protected at write time. Every added field has source evidence in `metadata_enrichment`. Reports, source caches, unresolved titles and timestamped SQLite backups are under ignored `data/backfill` and `data`. They remain local, outside Git. `reviewed-metadata.json` contains source-linked paraphrases checked against provider ID, title and year; add future reviewed exceptions there rather than embedding them in a collector. Missing values remain unresolved when source pages are inaccessible, omit the field, or cannot be matched safely. Source reimports preserve missing optional fields but can replace enrichment when the provider supplies a populated value.
+

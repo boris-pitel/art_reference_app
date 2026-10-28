@@ -3,11 +3,32 @@ import assert from 'node:assert/strict';
 import {openDatabase,importMovies} from '../core/database.js';
 import {selectMatch,claims} from '../enrichment/wikidata.js';
 import {planEnrichment,applyEnrichment} from '../enrichment/core.js';
+import {catalogueMatches} from '../enrichment/backfill.js';
 const claim=value=>({rank:'normal',mainsnak:{datavalue:{value}}});
 const row={id:1,title:'A Film',year:1974,director:'René Director',country:null};
 const director={labels:{en:{value:'Rene Director'}}};
 const entity={id:'Q1',labels:{en:{value:'A Film'}},claims:{P577:[claim({time:'+1974-01-01T00:00:00Z',precision:9})],P57:[claim({id:'Q2'})]}};
 const matched={row,status:'matched',sourceId:'Q1',sourceUrl:'https://www.wikidata.org/wiki/Q1',values:{country:'France'},evidence:{year:1974}};
+test('genre arrays and plots fill only missing fields and retain provenance',()=>{
+ const {db}=database();try{
+ const current=db.prepare('SELECT * FROM movies').get();
+ const result={...matched,row:current,values:{genres:['Drama'],description:'A verified synopsis.'}};
+ const plan=planEnrichment([result],['genres','description']);
+ assert.equal(applyEnrichment(db,plan,'test'),2);
+ assert.deepEqual(JSON.parse(db.prepare('SELECT genres_json FROM movies').get().genres_json),['Drama']);
+ assert.equal(applyEnrichment(db,plan,'test'),0);
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM metadata_enrichment').get().n,2);
+ assert.deepEqual(planEnrichment([{...result,row:{genres:['Comedy'],description:'Existing'}}],['genres','description'])[0].updates,{});
+ }finally{db.close();}
+});
+test('cross-provider enrichment requires complete identity and unanimous source values',()=>{
+ const target={id:1,title:'Film',year:2001,director:'Director',provider_id:'a',genres_json:null,description:null};
+ const source={...target,id:2,provider_id:'b',provider_movie_id:'x',source_url:'https://example.com/film',genres_json:'["Drama"]',description:'Plot'};
+ assert.equal(catalogueMatches([target,source]).length,2);
+ assert.equal(catalogueMatches([{...target,director:null},source]).length,0);
+ assert.equal(catalogueMatches([target,{...source,year:2002}]).length,0);
+ assert.equal(catalogueMatches([target,source,{...source,id:3,provider_id:'c',genres_json:'["Comedy"]',description:'Other'}]).filter(r=>r.row.id===1).length,0);
+});
 function database(){
  const db=openDatabase(':memory:');
  const provider={id:'first',name:'First',website:'https://example.com'};
