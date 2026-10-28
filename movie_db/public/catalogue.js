@@ -13,3 +13,7 @@ export function compareMovies(a, b, order) {
   }
   return (a.year == null) - (b.year == null) || (order === 'newest' ? (b.year || 0) - (a.year || 0) : (a.year || 0) - (b.year || 0)) || title();
 }
+
+export function movieGenres(movie) {
+  try { const values = JSON.parse(movie.genres_json || "[]"); return Array.isArray(values) ? values.filter(v => typeof v === "string" && v.trim()) : []; } catch { return []; }
+}

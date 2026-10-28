@@ -4,3 +4,5 @@
 .load-more{text-align:center;margin-top:35px}.load-more button{padding:12px 24px;color:var(--accent);background:var(--panel);border:1px solid var(--line);border-radius:5px}
 .card{align-self:start}
 .tools{flex-wrap:wrap}.tools .search{min-width:210px}.tools .director-search input{padding:0;font-size:12px;letter-spacing:normal}
+
+.card-genres{font-size:11px;color:var(--accent);line-height:1.6;margin:7px 0 0;overflow-wrap:anywhere}.tools{flex-wrap:wrap}.search{flex-basis:100%;border-right:0;border-bottom:1px solid var(--line)}

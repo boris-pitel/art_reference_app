@@ -1,8 +1,8 @@
-import { searchText, compareMovies, countryName } from './catalogue.js';
+import { searchText, compareMovies, countryName, movieGenres } from './catalogue.js';
 const $ = id => document.getElementById(id);
 document.querySelector('.tools').insertBefore($('director-filter').content.cloneNode(true),$('provider').parentElement);
 let catalogue = [], detailRequest = 0, visibleLimit = 48;
-const controls = ['search','director','provider','type','country','year','sort'];
+const controls = ['search','director','provider','type','genre','country','year','sort'];
 function el(tag, text, className) { const node = document.createElement(tag); if (text != null) node.textContent = text; if (className) node.className = className; return node; }
 function safeUrl(value) { try { const url = new URL(value); return ['https:','http:'].includes(url.protocol) ? url.href : null; } catch { return null; } }
 function image(url, title) {
@@ -18,8 +18,10 @@ async function load() {
   $('results').textContent = 'Loading your collection…';
   try {
     const data = await json('/api/catalogue'); catalogue = data.movies;
-    for (const id of ['provider','country','year']) $(id).length = 1;
+    for (const id of ['provider','genre','country','year']) $(id).length = 1;
     data.providers.forEach(p => option($('provider'),p.id,p.name));
+    [...new Set(catalogue.flatMap(movieGenres))].sort((a,b)=>a.localeCompare(b)).forEach(g=>option($('genre'),g));
+    option($('genre'),'unknown','Unknown / not listed');
     [...new Set(catalogue.map(m => countryName(m.country)).filter(c=>c!=='unknown'))].sort().forEach(c => option($('country'),c));
     option($('country'),'unknown');
     [...new Set(catalogue.map(m => m.year).filter(Boolean))].sort((a,b) => b-a).forEach(y => option($('year'),String(y)));
@@ -34,16 +36,17 @@ function render(more = false) {
   if (more !== true) visibleLimit = 48;
   const query = searchText($('search').value.trim());
   const director = searchText($('director').value.trim());
-  const rows = catalogue.filter(m => (!query || (m.search_text || searchText(m)).includes(query)) && (!director || searchText(m.director).includes(director)) && (!$('provider').value || m.providers.some(p => p.id === $('provider').value)) && (!$('type').value || (m.content_type || 'film') === $('type').value) && (!$('country').value || countryName(m.country) === $('country').value) && (!$('year').value || String(m.year) === $('year').value));
+  const rows = catalogue.filter(m => (!query || (m.search_text || searchText(m)).includes(query)) && (!director || searchText(m.director).includes(director)) && (!$('provider').value || m.providers.some(p => p.id === $('provider').value)) && (!$('type').value || (m.content_type || 'film') === $('type').value) && (!$('genre').value || ($('genre').value === 'unknown' ? !movieGenres(m).length : movieGenres(m).includes($('genre').value))) && (!$('country').value || countryName(m.country) === $('country').value) && (!$('year').value || String(m.year) === $('year').value));
   rows.sort((a,b) => compareMovies(a,b,$('sort').value));
   $('results').textContent = `${rows.length} ${rows.length === 1 ? 'title' : 'titles'}${rows.length !== catalogue.length ? ` of ${catalogue.length}` : ' in the collection'}`;
   $('provider-label').textContent = '/ ' + ($('provider').selectedOptions[0]?.textContent || 'All providers');
-  $('reset').hidden = !query && !director && !$('provider').value && !$('type').value && !$('country').value && !$('year').value && $('sort').value === 'title';
+  $('reset').hidden = !query && !director && !$('provider').value && !$('type').value && !$('genre').value && !$('country').value && !$('year').value && $('sort').value === 'title';
   $('empty').hidden = rows.length !== 0; $('grid').replaceChildren();
   for (const movie of rows.slice(0, visibleLimit)) {
     const card = el('button',null,'card'); card.type = 'button'; card.setAttribute('aria-label',`View ${movie.title}`);
     const art = image(movie.poster_url,movie.title); art.append(el('span',movie.providers.map(p => p.name).join(' · '),'badge'));
     card.append(art,el('h3',movie.title),el('div',[movie.content_type === 'series' ? 'Series' : 'Film',movie.year,countryName(movie.country)].filter(Boolean).join(' · '),'card-meta'),el('p',movie.director || 'Director not listed','card-director'));
+    card.append(el('p',`Genre: ${movieGenres(movie).join(' · ') || 'Not listed'}`,'card-genres'));
     card.onclick = () => showDetails(movie.id); $('grid').append(card);
   }
   $('load-more').hidden = rows.length <= visibleLimit;
@@ -66,9 +69,9 @@ async function showDetails(id) {
     const runtime = seconds ? [seconds >= 60 ? `${Math.floor(seconds / 60)} min` : null, seconds % 60 ? `${seconds % 60} sec` : null].filter(Boolean).join(' ') : movie.runtime_minutes ? movie.runtime_minutes + ' min' : null;
     body.append(el('p','FROM THE COLLECTION','detail-kicker'),title,el('div',[movie.content_type === 'series' ? 'Series' : 'Film',movie.year,countryName(movie.country),movie.season_count ? `${movie.season_count} ${movie.season_count === 1 ? 'season' : 'seasons'}` : null,runtime].filter(Boolean).join(' · '),'detail-meta'));
     const facts = el('dl');
-    const genres = JSON.parse(movie.genres_json || '[]');
+    const genres = movieGenres(movie);
     const languages = JSON.parse(movie.spoken_languages_json || '[]');
-    for (const [label,value] of [['Director',movie.director],['Genres',genres.join(', ')],['Cast',movie.cast_text],['Spoken languages',languages.join(', ')],['Subtitles',movie.subtitles],['Language / subtitles',movie.language_subtitles]]) if (value) facts.append(el('dt',label),el('dd',value));
+    for (const [label,value] of [['Director',movie.director],['Genres',genres.join(', ') || 'Not listed'],['Cast',movie.cast_text],['Spoken languages',languages.join(', ')],['Subtitles',movie.subtitles],['Language / subtitles',movie.language_subtitles]]) if (value) facts.append(el('dt',label),el('dd',value));
     body.append(el('p',movie.description || 'A description is not available for this film.','description'),facts);
     for (const listing of movie.listings) {
       const box = el('div',null,'watch-box'); const info = el('div');
