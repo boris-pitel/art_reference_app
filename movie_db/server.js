@@ -7,15 +7,26 @@ import { searchText } from './public/catalogue.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
 export function createApp(databasePath = resolve(root, 'data/movies.sqlite')) {
-  const db = new DatabaseSync(databasePath, { readOnly: true });
+  const db = new DatabaseSync(databasePath);
+  db.exec('PRAGMA foreign_keys=ON; CREATE TABLE IF NOT EXISTS watchlist (movie_id INTEGER PRIMARY KEY REFERENCES movies(id) ON DELETE CASCADE, added_at TEXT NOT NULL)');
   const server = createServer(async (req, res) => {
     const send = (status, data, type = 'application/json; charset=utf-8') => {
       res.writeHead(status, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' });
       res.end(type.startsWith('application/json') ? JSON.stringify(data) : data);
     };
     try {
-      if (req.method !== 'GET') return send(405, { error: 'Method not allowed' });
       const url = new URL(req.url, 'http://localhost');
+      if (url.pathname === '/api/watchlist' && req.method === 'GET') return send(200, { items: db.prepare('SELECT * FROM watchlist ORDER BY added_at DESC,movie_id').all() });
+      if (/^\/api\/watchlist\/\d+$/.test(url.pathname) && ['PUT','DELETE'].includes(req.method)) {
+        const host = req.headers.host;
+        if (!host || (req.headers.origin && req.headers.origin !== 'http://' + host) || req.headers['sec-fetch-site'] === 'cross-site' || req.headers['content-type'] !== 'application/json') return send(403,{error:'Only same-origin JSON requests are allowed'});
+        const id = Number(url.pathname.split('/').pop());
+        if (!Number.isSafeInteger(id) || !db.prepare('SELECT id FROM movies WHERE id=?').get(id)) return send(404,{error:'Movie not found'});
+        if (req.method === 'PUT') db.prepare('INSERT OR IGNORE INTO watchlist (movie_id,added_at) VALUES (?,?)').run(id,new Date().toISOString());
+        else db.prepare('DELETE FROM watchlist WHERE movie_id=?').run(id);
+        return send(200,{saved:req.method==='PUT',movieId:id});
+      }
+      if (req.method !== 'GET') return send(405, { error: 'Method not allowed' });
       if (url.pathname === '/api/catalogue') {
         const movies = db.prepare(`SELECT * FROM movies ORDER BY title COLLATE NOCASE`).all();
         const listings = db.prepare(`SELECT pm.*,p.id AS provider_key,p.name,p.website FROM provider_movies pm JOIN providers p ON p.id=pm.provider_id`).all();

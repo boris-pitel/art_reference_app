@@ -6,9 +6,9 @@ Generated exports and SQLite databases under `data/` are local files excluded fr
 
 ## Run
 
-Start the local browsing app with `npm start` from this directory, then open http://127.0.0.1:4318. Stop it with Ctrl+C. Set `PORT` to use a different port. The app reads the existing SQLite database without modifying it and listens only on this computer. It needs no npm install.
+Start the local browsing app with `npm start` from this directory, then open http://127.0.0.1:4318. Stop it with Ctrl+C. Set `PORT` to use a different port. The app reads the catalogue and saves your To Watch selections in the same SQLite database. It listens only on this computer. It needs no npm install.
 
-The app supports poster browsing, search across all stored movie, provider, and availability fields, provider/production-country/year filters, sorting by title, release year or catalogue check date, and film details with provider watch links. Filter selections are saved in the URL. Images and optional fonts load from their external hosts; catalogue data remains local. Missing images have title fallbacks. Regional availability is shown only when verified offers exist.
+The app supports poster browsing, search across all stored movie, provider, and availability fields, provider/production-country/year filters, sorting by title, release year or catalogue check date, and film details with provider watch links. Filter selections are saved in the URL. Use the List selector to switch between All titles and To Watch. Add or remove titles with the To Watch button on a card or in its details; the list count updates immediately. The list works with all other filters and sorting, prevents duplicate entries, and survives browser/app restarts. Selections belong to this local app (no separate user accounts), remain separate from provider metadata, and are included when backing up `data/movies.sqlite`. Images and optional fonts load from their external hosts; catalogue data remains local. Missing images have title fallbacks. Regional availability is shown only when verified offers exist.
 
 A separate director search supports partial, case/accent-insensitive names and combines with the other filters. Missing production countries display as `unknown`, which is available in the country dropdown. Stored `unknown` values remain eligible for future enrichment.
 

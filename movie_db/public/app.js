@@ -2,8 +2,9 @@ import { searchText, compareMovies, countryName, movieGenres } from './catalogue
 const $ = id => document.getElementById(id);
 document.querySelector('.tools').insertBefore($('director-filter').content.cloneNode(true),$('provider').parentElement);
 let directors = [], hintIndex = -1;
+let watchlist = new Set(), watchBusy = new Set();
 let catalogue = [], detailRequest = 0, visibleLimit = 48;
-const controls = ['search','director','provider','type','genre','country','year','sort'];
+const controls = ['search','director','list','provider','type','genre','country','year','sort'];
 function el(tag, text, className) { const node = document.createElement(tag); if (text != null) node.textContent = text; if (className) node.className = className; return node; }
 function safeUrl(value) { try { const url = new URL(value); return ['https:','http:'].includes(url.protocol) ? url.href : null; } catch { return null; } }
 function image(url, title) {
@@ -18,7 +19,8 @@ async function load() {
   $('error').hidden = true;
   $('results').textContent = 'Loading your collection…';
   try {
-    const data = await json('/api/catalogue'); catalogue = data.movies;
+    const [data,saved] = await Promise.all([json('/api/catalogue'),json('/api/watchlist')]); catalogue = data.movies;
+    watchlist = new Set(saved.items.map(item=>item.movie_id));
     directors = [...new Set(catalogue.map(m => m.director?.trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
     for (const id of ['provider','genre','country','year']) $(id).length = 1;
     data.providers.forEach(p => option($('provider'),p.id,p.name));
@@ -38,18 +40,21 @@ function render(more = false) {
   if (more !== true) visibleLimit = 48;
   const query = searchText($('search').value.trim());
   const director = searchText($('director').value.trim());
-  const rows = catalogue.filter(m => (!query || (m.search_text || searchText(m)).includes(query)) && (!director || searchText(m.director).includes(director)) && (!$('provider').value || m.providers.some(p => p.id === $('provider').value)) && (!$('type').value || (m.content_type || 'film') === $('type').value) && (!$('genre').value || ($('genre').value === 'unknown' ? !movieGenres(m).length : movieGenres(m).includes($('genre').value))) && (!$('country').value || countryName(m.country) === $('country').value) && (!$('year').value || String(m.year) === $('year').value));
+  const rows = catalogue.filter(m => (!$('list').value || watchlist.has(m.id)) && (!query || (m.search_text || searchText(m)).includes(query)) && (!director || searchText(m.director).includes(director)) && (!$('provider').value || m.providers.some(p => p.id === $('provider').value)) && (!$('type').value || (m.content_type || 'film') === $('type').value) && (!$('genre').value || ($('genre').value === 'unknown' ? !movieGenres(m).length : movieGenres(m).includes($('genre').value))) && (!$('country').value || countryName(m.country) === $('country').value) && (!$('year').value || String(m.year) === $('year').value));
   rows.sort((a,b) => compareMovies(a,b,$('sort').value));
   $('results').textContent = `${rows.length} ${rows.length === 1 ? 'title' : 'titles'}${rows.length !== catalogue.length ? ` of ${catalogue.length}` : ' in the collection'}`;
   $('provider-label').textContent = '/ ' + ($('provider').selectedOptions[0]?.textContent || 'All providers');
-  $('reset').hidden = !query && !director && !$('provider').value && !$('type').value && !$('genre').value && !$('country').value && !$('year').value && $('sort').value === 'title';
+  $('reset').hidden = !$('list').value && !query && !director && !$('provider').value && !$('type').value && !$('genre').value && !$('country').value && !$('year').value && $('sort').value === 'title';
+  $('list').options[1].textContent = `To Watch (${watchlist.size})`;
+  $('empty').querySelector('h3').textContent = $('list').value && !watchlist.size ? 'Your To Watch list is empty' : 'No titles found';
+  $('empty').querySelector('p').textContent = $('list').value && !watchlist.size ? 'Choose All titles and add something you want to watch.' : 'Try another title or change your filters.';
   $('empty').hidden = rows.length !== 0; $('grid').replaceChildren();
   for (const movie of rows.slice(0, visibleLimit)) {
     const card = el('button',null,'card'); card.type = 'button'; card.setAttribute('aria-label',`View ${movie.title}`);
     const art = image(movie.poster_url,movie.title); art.append(el('span',movie.providers.map(p => p.name).join(' · '),'badge'));
     card.append(art,el('h3',movie.title),el('div',[movie.content_type === 'series' ? 'Series' : 'Film',movie.year,countryName(movie.country)].filter(Boolean).join(' · '),'card-meta'),el('p',movie.director || 'Director not listed','card-director'));
     card.append(el('p',`Genre: ${movieGenres(movie).join(' · ') || 'Not listed'}`,'card-genres'));
-    card.onclick = () => showDetails(movie.id); $('grid').append(card);
+    card.onclick = () => showDetails(movie.id); const item = el('div',null,'catalogue-item'); item.append(card,watchButton(movie)); $('grid').append(item);
   }
   $('load-more').hidden = rows.length <= visibleLimit;
   $('load-more').textContent = `Show more titles (${Math.min(visibleLimit,rows.length)} of ${rows.length})`;
@@ -70,6 +75,7 @@ async function showDetails(id) {
     const seconds = movie.duration_seconds;
     const runtime = seconds ? [seconds >= 60 ? `${Math.floor(seconds / 60)} min` : null, seconds % 60 ? `${seconds % 60} sec` : null].filter(Boolean).join(' ') : movie.runtime_minutes ? movie.runtime_minutes + ' min' : null;
     body.append(el('p','FROM THE COLLECTION','detail-kicker'),title,el('div',[movie.content_type === 'series' ? 'Series' : 'Film',movie.year,countryName(movie.country),movie.season_count ? `${movie.season_count} ${movie.season_count === 1 ? 'season' : 'seasons'}` : null,runtime].filter(Boolean).join(' · '),'detail-meta'));
+    body.append(watchButton(movie));
     const facts = el('dl');
     const genres = movieGenres(movie);
     const languages = JSON.parse(movie.spoken_languages_json || '[]');
@@ -132,3 +138,34 @@ $('director').addEventListener('keydown',event => {
     event.preventDefault(); $('director-hints').children[hintIndex].click(); closeDirectorHints();
   }
 });
+
+function watchButton(movie) {
+  const button = el('button',null,'watchlist-button'); button.type = 'button';
+  button.dataset.movieId = movie.id;
+  button.dataset.movieTitle = movie.title;
+  updateWatchButton(button);
+  button.onclick = () => toggleWatch(movie.id,movie.title);
+  return button;
+}
+function updateWatchButton(button) {
+  const id = Number(button.dataset.movieId), saved = watchlist.has(id);
+  button.textContent = saved ? '✓ To Watch · Remove' : '+ To Watch';
+  button.setAttribute('aria-pressed',String(saved));
+  button.setAttribute('aria-label',(saved ? 'Remove ' : 'Add ') + button.dataset.movieTitle + (saved ? ' from To Watch' : ' to To Watch'));
+  button.disabled = watchBusy.has(id);
+}
+async function toggleWatch(id,title) {
+  if (watchBusy.has(id)) return;
+  watchBusy.add(id);
+  document.querySelectorAll('.watchlist-button').forEach(updateWatchButton);
+  try {
+    const saved = !watchlist.has(id);
+    const response = await fetch('/api/watchlist/' + id,{method:saved?'PUT':'DELETE',headers:{'Content-Type':'application/json'}});
+    if (!response.ok) throw new Error('Could not update To Watch. Please try again.');
+    if (saved) watchlist.add(id); else watchlist.delete(id);
+    $('watch-status').textContent = title + (saved ? ' added to To Watch.' : ' removed from To Watch.');
+    $('watch-status').hidden = false;
+    render(true);
+  } catch(error) { $('watch-status').textContent = error.message; $('watch-status').hidden = false; }
+  finally { watchBusy.delete(id); document.querySelectorAll('.watchlist-button').forEach(updateWatchButton); }
+}
