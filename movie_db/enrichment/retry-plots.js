@@ -51,7 +51,7 @@ export async function retryOne(row,adapter,review={},official=null){
   evidence:{...identity?.evidence,officialSourceVerified:true,method:'Reviewed paraphrase with title, date and filmmaker evidence on an official source',sourceTerms:official.terms,sourceUrl:official.url},attempts,checkedAt:official.checkedAt};
  return {...(identity??{row,status:'needs-review',checkedAt:new Date().toISOString()}),reason:identity?.reason??'No verified improvement after aliases, candidate search and official-source review',attempts};
 }
-async function officialPage(row,review){
+export async function officialPage(row,review){
  if(!review.official)return null;
  const url=new URL(review.official.url);if(url.protocol!=='https:')throw new Error('Official source must use HTTPS');
  const folder=resolve(root,'data/enrichment-cache/official-plots');await mkdir(folder,{recursive:true});

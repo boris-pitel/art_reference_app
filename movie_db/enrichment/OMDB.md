@@ -32,3 +32,15 @@ Official fallback summaries are reviewed paraphrases, not generated guesses. Bef
 `movie_external_ids` retains verified IMDb identities independently of plot availability. `movie_plots.imdb_id` becomes nullable for official-source records with no verified IMDb ID. The transactional migration preserves prior plots; existing OMDb plot IDs are retained in the identity table. Each applied batch has a SQLite backup. Original provider metadata is never changed. Repeat saves are idempotent and conflicting saved identities cause rollback.
 
 The UI credits official summaries to their actual source, while OMDb text retains its OMDb/license attribution. Official-source summaries do not inherit OMDb attribution or licensing. Reports list every attempt, failed identity check, source failure, recovered plot and still-unresolved title under `data/omdb/retry-*.json`.
+
+## Broader batches and the daily request allowance
+
+```powershell
+node enrichment/bulk-plots.js --apply --limit 500 --requests 500
+```
+
+Bulk selection prioritizes missing/short descriptions, shares work across providers, skips existing extended plots and unchanged previously attempted records, and uses the improved alias/candidate workflow. Official fallbacks still require configured reviewed sources; the batch does not invent summaries. Each finished title is applied transactionally and checkpointed, with a backup taken before the batch. Requests happen outside DB transactions. Reports are `data/omdb/bulk-*.json`; `bulk-progress.json` tracks title fingerprints so a later run resumes unattempted work. A changed title/year/director/type/description becomes eligible again. The next pending title is not marked complete if a request budget or service error interrupts it.
+
+All production OMDb adapters share the key-free ledger `data/enrichment-cache/omdb-usage.json`. It enforces at most 1,000 accounted requests in a rolling 24-hour window, which is conservative when the provider's reset timezone is unknown. The first initialization reserves 500 requests for earlier, untracked usage; that is an allowance reservation, not a measured usage count. Actual new requests are recorded before transmission (including failed requests), and cache hits do not consume requests. A file lock prevents concurrent workers from bypassing the counter. Restarting does not reset usage. The per-batch request budget is separate and includes title, ID and candidate-search calls. Service limits can still stop a run if the same API key is used outside this app; the ledger cannot observe external usage. Never delete/reset the ledger to bypass a provider limit.
+
+The bulk command saves completed titles even when a later request reaches the local or provider allowance. It stops rather than scheduling or automatically restarting another batch. Existing title descriptions, provider metadata, availability and watchlist records are preserved.

@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {DatabaseSync,backup} from 'node:sqlite';
 import {loadEnvFile} from 'node:process';
 import {directorNames,directorKey} from '../public/catalogue.js';
+import {createDailyBudget} from './request-budget.js';
 const root=fileURLToPath(new URL('..',import.meta.url));
 // NFKD does not decompose letters such as Polish ł; handle standard Latin transliterations.
 const normalize=value=>directorKey(String(value??'').replace(/[łŁ]/g,'l').replace(/[øØ]/g,'o').replace(/[đĐðÐ]/g,'d').replace(/ß/g,'ss').replace(/[æÆ]/g,'ae').replace(/[œŒ]/g,'oe'));
@@ -57,11 +58,15 @@ export function savePlots(db,results){
  }db.exec('COMMIT');return added;
  }catch(error){db.exec('ROLLBACK');throw error;}
 }
-export function createOmdb(cachePath,key,fetcher=fetch){
+export function createOmdb(cachePath,key,fetcher=fetch,options={}){
  if(!key||key==='PASTE_YOUR_KEY_HERE')throw new Error('Configure OMDB_API_KEY in movie_db/.env');
+ let requests=0;
+ const dailyBudget=options.dailyBudget??(fetcher===fetch?createDailyBudget(resolve(cachePath,'..','omdb-usage.json')):null);
  async function request(params){
   const file=resolve(cachePath,createHash('sha256').update(JSON.stringify(params)).digest('hex')+'.json');
   try{return JSON.parse(await readFile(file,'utf8'));}catch(e){if(e.code!=='ENOENT')throw new Error('Unreadable OMDb cache');}
+  if(requests>=(options.maxRequests??Infinity)){const error=new Error('Batch request budget reached');error.code='REQUEST_BUDGET';throw error;}
+  dailyBudget?.consume();requests++;options.onRequest?.(requests);
   const url=new URL('https://www.omdbapi.com/');url.search=new URLSearchParams({...params,apikey:key});
   let response;try{response=await fetcher(url,{signal:AbortSignal.timeout(30000)});}catch{throw new Error('OMDb connection failed; retry to resume');}
   if(!response.ok)throw new Error(`OMDb HTTP ${response.status}; key and request URL omitted`);
@@ -69,7 +74,7 @@ export function createOmdb(cachePath,key,fetcher=fetch){
   if(/api key|limit|activate/i.test(data.Error??''))throw new Error('OMDb authentication or daily request limit requires attention');
   const cached={data,checkedAt:new Date().toISOString()};await mkdir(cachePath,{recursive:true});await writeFile(file,JSON.stringify(cached,null,2));return cached;
  }
- return {request,lookup(row,options={}){
+ return {request,get requests(){return requests;},get allowance(){return dailyBudget?.snapshot()??null;},lookup(row,options={}){
   const id=options.imdbId??(!options.title?row.verifiedImdbId:null);
   return request(id?{i:id,plot:'full'}:{t:options.title??row.title,...(options.withoutYear?{}:{y:String(row.year)}),type:row.content_type==='series'?'series':'movie',plot:'full'});
  },search(title){return request({s:title,plot:'full'});}};
