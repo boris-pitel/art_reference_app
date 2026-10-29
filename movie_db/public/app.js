@@ -1,7 +1,7 @@
-import { searchText, compareMovies, countryName, movieGenres } from './catalogue.js';
+import { searchText, compareMovies, countryName, movieGenres, genreName, directorKey, directorIndex, displayDirectors, matchesDirector } from './catalogue.js';
 const $ = id => document.getElementById(id);
 document.querySelector('.tools').insertBefore($('director-filter').content.cloneNode(true),$('provider').parentElement);
-let directors = [], hintIndex = -1;
+let directors = [], hintIndex = -1, directorLabels = new Map();
 let watchlist = new Set(), watchBusy = new Set();
 let catalogue = [], detailRequest = 0, visibleLimit = 48;
 const controls = ['search','director','list','provider','type','genre','country','year','sort'];
@@ -21,7 +21,9 @@ async function load() {
   try {
     const [data,saved] = await Promise.all([json('/api/catalogue'),json('/api/watchlist')]); catalogue = data.movies;
     watchlist = new Set(saved.items.map(item=>item.movie_id));
-    directors = [...new Set(catalogue.map(m => m.director?.trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+    directorLabels = directorIndex(catalogue);
+    directors = [...directorLabels.values()].sort((a,b)=>a.localeCompare(b));
+    catalogue.forEach(movie=>{ movie.search_text = searchText([movie.search_text || searchText(movie),movieGenres(movie),displayDirectors(movie,directorLabels)]); });
     for (const id of ['provider','genre','country','year']) $(id).length = 1;
     data.providers.forEach(p => option($('provider'),p.id,p.name));
     [...new Set(catalogue.flatMap(movieGenres))].sort((a,b)=>a.localeCompare(b)).forEach(g=>option($('genre'),g));
@@ -31,7 +33,7 @@ async function load() {
     [...new Set(catalogue.map(m => m.year).filter(Boolean))].sort((a,b) => b-a).forEach(y => option($('year'),String(y)));
     $('collection-count').textContent = catalogue.length;
     const params = new URLSearchParams(location.search);
-    controls.forEach(id => { if (params.has(id)) $(id).value = params.get(id); });
+    controls.forEach(id => { if (params.has(id)) $(id).value = id === 'genre' && params.get(id) !== 'unknown' ? genreName(params.get(id)) : params.get(id); });
     if (!$('sort').value) $('sort').value = 'title';
     render();
   } catch (error) { $('error').hidden = false; $('error-message').textContent = error.message; $('results').textContent = 'Collection unavailable'; }
@@ -40,7 +42,7 @@ function render(more = false) {
   if (more !== true) visibleLimit = 48;
   const query = searchText($('search').value.trim());
   const director = searchText($('director').value.trim());
-  const rows = catalogue.filter(m => (!$('list').value || watchlist.has(m.id)) && (!query || (m.search_text || searchText(m)).includes(query)) && (!director || searchText(m.director).includes(director)) && (!$('provider').value || m.providers.some(p => p.id === $('provider').value)) && (!$('type').value || (m.content_type || 'film') === $('type').value) && (!$('genre').value || ($('genre').value === 'unknown' ? !movieGenres(m).length : movieGenres(m).includes($('genre').value))) && (!$('country').value || countryName(m.country) === $('country').value) && (!$('year').value || String(m.year) === $('year').value));
+  const rows = catalogue.filter(m => (!$('list').value || watchlist.has(m.id)) && (!query || (m.search_text || searchText(m)).includes(query)) && (!director || matchesDirector(m,director,directorLabels)) && (!$('provider').value || m.providers.some(p => p.id === $('provider').value)) && (!$('type').value || (m.content_type || 'film') === $('type').value) && (!$('genre').value || ($('genre').value === 'unknown' ? !movieGenres(m).length : movieGenres(m).includes($('genre').value))) && (!$('country').value || countryName(m.country) === $('country').value) && (!$('year').value || String(m.year) === $('year').value));
   rows.sort((a,b) => compareMovies(a,b,$('sort').value));
   $('results').textContent = `${rows.length} ${rows.length === 1 ? 'title' : 'titles'}${rows.length !== catalogue.length ? ` of ${catalogue.length}` : ' in the collection'}`;
   $('provider-label').textContent = '/ ' + ($('provider').selectedOptions[0]?.textContent || 'All providers');
@@ -52,7 +54,7 @@ function render(more = false) {
   for (const movie of rows.slice(0, visibleLimit)) {
     const card = el('button',null,'card'); card.type = 'button'; card.setAttribute('aria-label',`View ${movie.title}`);
     const art = image(movie.poster_url,movie.title); art.append(el('span',movie.providers.map(p => p.name).join(' · '),'badge'));
-    card.append(art,el('h3',movie.title),el('div',[movie.content_type === 'series' ? 'Series' : 'Film',movie.year,countryName(movie.country)].filter(Boolean).join(' · '),'card-meta'),el('p',movie.director || 'Director not listed','card-director'));
+    card.append(art,el('h3',movie.title),el('div',[movie.content_type === 'series' ? 'Series' : 'Film',movie.year,countryName(movie.country)].filter(Boolean).join(' · '),'card-meta'),el('p',displayDirectors(movie,directorLabels).join(', ') || 'Director not listed','card-director'));
     card.append(el('p',`Genre: ${movieGenres(movie).join(' · ') || 'Not listed'}`,'card-genres'));
     card.onclick = () => showDetails(movie.id); const item = el('div',null,'catalogue-item'); item.append(card,watchButton(movie)); $('grid').append(item);
   }
@@ -79,7 +81,7 @@ async function showDetails(id) {
     const facts = el('dl');
     const genres = movieGenres(movie);
     const languages = JSON.parse(movie.spoken_languages_json || '[]');
-    for (const [label,value] of [['Director',movie.director],['Genres',genres.join(', ') || 'Not listed'],['Cast',movie.cast_text],['Spoken languages',languages.join(', ')],['Subtitles',movie.subtitles],['Language / subtitles',movie.language_subtitles]]) if (value) facts.append(el('dt',label),el('dd',value));
+    for (const [label,value] of [['Director',displayDirectors(movie,directorLabels).join(', ')],['Genres',genres.join(', ') || 'Not listed'],['Cast',movie.cast_text],['Spoken languages',languages.join(', ')],['Subtitles',movie.subtitles],['Language / subtitles',movie.language_subtitles]]) if (value) facts.append(el('dt',label),el('dd',value));
     body.append(el('p',movie.description || 'A description is not available for this film.','description'),facts);
     for (const listing of movie.listings) {
       const box = el('div',null,'watch-box'); const info = el('div');
@@ -112,7 +114,7 @@ function showDirectorHints() {
   closeDirectorHints();
   const list = $('director-hints'); list.replaceChildren();
   if (!query) return;
-  const matches = directors.filter(name => searchText(name).includes(query)).sort((a,b) => Number(!searchText(a).startsWith(query))-Number(!searchText(b).startsWith(query)) || a.localeCompare(b)).slice(0,8);
+  const matches = directors.filter(name => searchText(name).includes(query) || directorKey(name).includes(directorKey(query))).sort((a,b) => Number(!searchText(a).startsWith(query))-Number(!searchText(b).startsWith(query)) || a.localeCompare(b)).slice(0,8);
   matches.forEach((name,index) => {
     const item = el('span',name,'director-hint'); item.id = 'director-hint-' + index;
     item.setAttribute('role','option'); item.setAttribute('aria-selected','false');

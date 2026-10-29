@@ -15,5 +15,49 @@ export function compareMovies(a, b, order) {
 }
 
 export function movieGenres(movie) {
-  try { const values = JSON.parse(movie.genres_json || "[]"); return Array.isArray(values) ? values.filter(v => typeof v === "string" && v.trim()) : []; } catch { return []; }
+  try { const values = JSON.parse(movie.genres_json || "[]"); return Array.isArray(values) ? [...new Set(values.filter(v => typeof v === "string").flatMap(v=>v.split(",")).map(genreName).filter(Boolean))] : []; } catch { return []; }
+}
+
+// Display/search normalization only: raw provider metadata remains unchanged.
+const genreAliases = {
+  'acao':'Action','aventura':'Adventure','animacao':'Animation','animated movie':'Animation','animated series':'Animation',
+  'comedia':'Comedy','comedia romantica':'Romantic Comedy','documentario':'Documentary','documentario musical':'Music Documentary',
+  'erotica':'Erotic','erotico':'Erotic','fantastico':'Fantasy','ficcao cientifica':'Science Fiction','sci fi':'Science Fiction','sci-fi':'Science Fiction','science fiction':'Science Fiction',
+  'cinema classico':'Classics','classic':'Classics','classics':'Classics','guerra':'War','military/war':'War','terror':'Horror',
+  'policial':'Crime','infantil':"Children's",'kids and family':'Family',"children's":"Children's",'short films':'Short','shorts':'Short','sport':'Sports',
+  'lgbt':'LGBTQ+','lgbtq':'LGBTQ+','lgbtq+':'LGBTQ+','spiritual':'Faith and Spirituality','biopic':'Biography',
+  'faith and spirituality':'Faith and Spirituality','coming of age':'Coming of Age','historical':'History','concerto':'Concert','feature film':null,'full length film':null,'film noir':'Film Noir','avant-garde':'Avant-Garde','tv movie':'TV Movie','three':null
+};
+export function genreName(value) {
+  const label=value.trim().replace(/_/g,' ').replace(/\s+/g,' '),key=searchText(label);
+  if(Object.hasOwn(genreAliases,key))return genreAliases[key];
+  return label.toLowerCase().replace(/(^|[\s/-])\p{L}/gu,letter=>letter.toUpperCase());
+}
+export const directorKey=value=>searchText(value).replace(/[^\p{L}\p{N}]/gu,'');
+const jointDirectors={
+ 'Joel & Ethan Coen':['Joel Coen','Ethan Coen'],
+ 'Jean-Pierre e Luc Dardenne':['Jean-Pierre Dardenne','Luc Dardenne'],
+ 'Paolo e Vittorio Taviani':['Paolo Taviani','Vittorio Taviani'],
+ "Damiano e Fabio D'Innocenzo":["Damiano D'Innocenzo","Fabio D'Innocenzo"],
+ 'Michael e Peter Spierig':['Michael Spierig','Peter Spierig']
+};
+export function directorNames(value){
+ if(!value||/^(unknown|various)$/i.test(value.trim()))return [];
+ if(jointDirectors[value])return jointDirectors[value];
+ // Preserve explicit suffixes; punctuation inside a person's name is not a delimiter.
+ return [...new Set(value.split(/,\s+(?!(?:Jr\.|Sr\.|ml\.)(?:$|,))|\s+(?:and|&|e)\s+|;\s*/u).map(n=>n.trim().replace(/\s+/g,' ')).filter(Boolean))];
+}
+export function directorIndex(movies){
+ const groups=new Map();
+ for(const movie of movies)for(const name of directorNames(movie.director)){
+   const key=directorKey(name),variants=groups.get(key)??new Map();variants.set(name,(variants.get(name)??0)+1);groups.set(key,variants);
+ }
+ const preferred={'agnesvarda':'Agnès Varda','krzysztofkieslowski':'Krzysztof Kieślowski','hirokazukoreeda':'Hirokazu Kore-eda','dapennebaker':'D. A. Pennebaker'};
+ const result=new Map();for(const [key,variants] of groups){const ranked=[...variants].sort((a,b)=>b[1]-a[1]||b[0].normalize('NFD').length-b[0].length-(a[0].normalize('NFD').length-a[0].length)||a[0].localeCompare(b[0]));result.set(key,preferred[key]??ranked[0][0]);}return result;
+}
+export function displayDirectors(movie,index){return [...new Set(directorNames(movie.director).map(name=>index.get(directorKey(name))??name))];}
+export function matchesDirector(movie,query,index){
+ const names=displayDirectors(movie,index),key=directorKey(query);
+ if(index.has(key))return names.some(name=>directorKey(name)===key);
+ return names.some(name=>searchText(name).includes(searchText(query)))||searchText(movie.director).includes(searchText(query));
 }
