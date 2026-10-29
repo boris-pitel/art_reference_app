@@ -1,0 +1,120 @@
+[
+  {
+    "provider": "bfi_classics",
+    "expectedTitle": "Ring [Ringu]",
+    "expectedYear": 1998,
+    "aliases": [
+      "Ringu",
+      "Ring"
+    ],
+    "expectedDirector": "Hideo Nakata"
+  },
+  {
+    "expectedTitle": "The Marriage of Convenience",
+    "expectedYear": 1966,
+    "provider": "35mm",
+    "aliases": [
+      "Małżeństwo z rozsądku",
+      "Malzenstwo z rozsadku"
+    ],
+    "acceptedYears": [
+      1967
+    ],
+    "yearEvidence": "https://sfkadr.com/en/movies/284/the-marriage-of-convenience.html",
+    "official": {
+      "url": "https://sfkadr.com/en/movies/284/the-marriage-of-convenience.html",
+      "terms": [
+        "Marriage of Convenience",
+        "Stanisław Bareja",
+        "1967"
+      ],
+      "summary": "Joanna falls in love with Andrzej, a struggling painter. Her prosperous trader father initially objects, then sees the artist as a useful cover for undeclared income. Andrzej’s paintings suddenly begin selling at inflated prices, allowing the couple to plan a wedding whose financial purpose is very different from their own reasons for marrying."
+    },
+    "yearReviewedAt": "2026-10-28",
+    "expectedDirector": "Stanisław Bareja"
+  },
+  {
+    "expectedTitle": "Four Journeys into Mystic Time",
+    "expectedYear": 1978,
+    "provider": "criterion",
+    "official": {
+      "url": "https://www.lagofest.org/portfolio_page/four-journeys-into-mystic-time/?lang=en",
+      "terms": [
+        "Four Journeys into Mystic Time",
+        "Shirley Clarke",
+        "1978"
+      ],
+      "summary": "Shirley Clarke’s four-part dance-film cycle brings together Initiation, Trans, One Two Three and Mysterium. Movement and choreography are transformed through video techniques, visual abstraction and manipulation of the television image. The cycle extends Clarke’s earlier experiments with cinematic movement into the expressive possibilities of electronic images. This description concerns the complete cycle, rather than any one component."
+    },
+    "expectedDirector": "Shirley Clarke"
+  },
+  {
+    "expectedTitle": "Alone",
+    "expectedYear": 2017,
+    "provider": "dafilms",
+    "aliases": [
+      "Sama"
+    ],
+    "official": {
+      "url": "https://www.c-d-f.cz/filmovi-tvurci/otakar-faifr",
+      "terms": [
+        "Sama",
+        "Otakar Faifr",
+        "2017"
+      ],
+      "summary": "Elderly actress Luba Skořepová lives alone while trying to remain active in the theatre. She welcomes filmmakers into her apartment to record her everyday life and her determination to keep working as attention from others fades. Although the film includes material from her younger years, it concentrates on her present experience of isolation and her wish to draw attention to loneliness in old age."
+    },
+    "expectedDirector": "Faifr Otakar"
+  },
+  {
+    "expectedTitle": "Confidente",
+    "expectedYear": 2016,
+    "provider": "filmin_pt",
+    "lookupImdbId": "tt32809774",
+    "official": {
+      "url": "https://www.festival.curtas.pt/en/film/film-2016016/",
+      "terms": [
+        "Confidente",
+        "Karen Akerman",
+        "Miguel Seabra Lopes",
+        "2016"
+      ],
+      "summary": "Karen Akerman and Miguel Seabra Lopes construct an experimental portrait of a man from archival images. Fragments of past events, repeated sounds and obsessively recurring pictures are rearranged through surreal associations and techniques of cinematic deconstruction. Rather than presenting a conventional story, the film uses repetition and montage to explore the man’s psychological world."
+    },
+    "expectedDirector": "Karen Akerman, Miguel Seabra Lopes"
+  },
+  {
+    "expectedTitle": "Call into Silence",
+    "expectedYear": 1965,
+    "provider": "dafilms",
+    "aliases": [
+      "Výzva do ticha"
+    ],
+    "expectedDirector": "Dušan Hanák"
+  },
+  {
+    "expectedTitle": "First Haircut",
+    "expectedYear": 1973,
+    "provider": "35mm",
+    "aliases": [
+      "Postrzyżyny",
+      "Postrzyzyny"
+    ],
+    "expectedDirector": "Piotr Szpakowicz"
+  },
+  {
+    "expectedTitle": "Undisclosed Recipients",
+    "expectedYear": 2015,
+    "provider": "filmin_pt",
+    "official": {
+      "url": "https://iffr.com/en/iffr/2016/films/undisclosed-recipients",
+      "terms": [
+        "Undisclosed Recipients",
+        "Sandro Aguilar",
+        "2015"
+      ],
+      "summary": "Beginning with observations of people attending Portugal’s Paredes de Coura music festival, Sandro Aguilar develops a suggestive study of physical and mental states. Alienation and atmosphere take precedence over a conventional narrative. The images explore the space around an encounter, framed by the moments before and after a second kiss."
+    },
+    "expectedDirector": "Sandro Aguilar"
+  }
+]

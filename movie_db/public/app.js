@@ -94,9 +94,11 @@ async function showDetails(id) {
     body.append(el('p',movie.description || 'A description is not available for this film.','description'),facts);
     for (const plot of movie.extendedPlots || []) {
       const expanded = el('details',null,'extended-plot'); expanded.append(el('summary','Extended plot — may contain spoilers'),el('p',plot.plot,'description'));
-      const credit = el('p',null,'plot-credit'); const source = el('a','OMDb'); source.href = 'https://www.omdbapi.com/'; source.target = '_blank'; source.rel = 'noopener noreferrer';
-      const license = el('a','CC BY-NC 4.0'); license.href = 'https://creativecommons.org/licenses/by-nc/4.0/'; license.target = '_blank'; license.rel = 'noopener noreferrer';
-      credit.append('Plot from ',source,' · ',license,` · Retrieved ${new Date(plot.checked_at).toLocaleDateString()}`); expanded.append(credit); body.append(expanded);
+      const credit = el('p',null,'plot-credit'), omdb = plot.source === 'omdb';
+      const source = el('a',omdb ? 'OMDb' : 'official source'); source.href = safeUrl(plot.source_url) || 'https://www.omdbapi.com/'; source.target = '_blank'; source.rel = 'noopener noreferrer';
+      credit.append(omdb ? 'Plot from ' : 'Summary based on ',source);
+      if (omdb) { const license = el('a','CC BY-NC 4.0'); license.href = 'https://creativecommons.org/licenses/by-nc/4.0/'; license.target = '_blank'; license.rel = 'noopener noreferrer'; credit.append(' · ',license); }
+      credit.append(` · Retrieved ${new Date(plot.checked_at).toLocaleDateString()}`); expanded.append(credit); body.append(expanded);
     }
     const permalink = el('a','Link to this details card ↗','details-permalink'); permalink.href = cardUrl.pathname + cardUrl.search; body.append(permalink);
     for (const listing of movie.listings) {
