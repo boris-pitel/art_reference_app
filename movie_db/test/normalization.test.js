@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {movieGenres,genreName,directorIndex,directorNames,displayDirectors,matchesDirector} from '../public/catalogue.js';
+import {movieGenres,genreName,directorIndex,directorNames,displayDirectors,matchesDirector,actorNames,actorIndex,displayActors,matchesActor} from '../public/catalogue.js';
+test('actor filters group typography, preserve suffixes, and use cast rather than director or plot',()=>{
+ const rows=[{cast_text:'Catherine Deneuve, Gérard Depardieu, Robert Downey Jr.'},{cast_text:'Gerard Depardieu; Catherine Deneuve'},{cast_text:null,director:'Catherine Deneuve',description:'Catherine Deneuve'}];
+ const index=actorIndex(rows);
+ assert.equal(index.size,3);
+ assert.deepEqual(actorNames(rows[0]),['Catherine Deneuve','Gérard Depardieu','Robert Downey Jr.']);
+ assert.deepEqual(displayActors(rows[1],index),['Gérard Depardieu','Catherine Deneuve']);
+ assert.ok(matchesActor(rows[0],'gerard',index));
+ assert.ok(matchesActor(rows[1],'Gérard Depardieu',index));
+ assert.equal(matchesActor(rows[2],'Catherine Deneuve',index),false);
+ assert.equal(matchesActor(rows[0],'Robert Downey Sr.',index),false);
+});
 test('genre variants share labels while distinct subgenres remain separate',()=>{
  assert.deepEqual(movieGenres({genres_json:JSON.stringify(['Erotic','erotica','Erótico','Erotic Horror'])}),['Erotic','Erotic Horror']);
  assert.deepEqual(movieGenres({genres_json:JSON.stringify(['sci_fi','Sci-Fi','Ficção Científica','Science Fiction'])}),['Science Fiction']);

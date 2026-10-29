@@ -1,10 +1,11 @@
-import { searchText, compareMovies, countryName, movieGenres, genreName, directorKey, directorIndex, displayDirectors, matchesDirector } from './catalogue.js';
+import { searchText, compareMovies, countryName, movieGenres, genreName, directorKey, directorIndex, displayDirectors, matchesDirector, actorIndex, displayActors, matchesActor } from './catalogue.js';
 const $ = id => document.getElementById(id);
 document.querySelector('.tools').insertBefore($('director-filter').content.cloneNode(true),$('provider').parentElement);
-let directors = [], hintIndex = -1, directorLabels = new Map();
+let directors = [], directorLabels = new Map(), actors = [], actorLabels = new Map();
+document.querySelector('.tools').insertBefore($('actor-filter').content.cloneNode(true),$('provider').parentElement);
 let watchlist = new Set(), watchBusy = new Set();
 let catalogue = [], detailRequest = 0, visibleLimit = 48;
-const controls = ['search','director','list','provider','type','genre','country','year','sort'];
+const controls = ['search','director','actor','list','provider','type','genre','country','year','sort'];
 function el(tag, text, className) { const node = document.createElement(tag); if (text != null) node.textContent = text; if (className) node.className = className; return node; }
 function safeUrl(value) { try { const url = new URL(value); return ['https:','http:'].includes(url.protocol) ? url.href : null; } catch { return null; } }
 function image(url, title) {
@@ -22,8 +23,9 @@ async function load() {
     const [data,saved] = await Promise.all([json('/api/catalogue'),json('/api/watchlist')]); catalogue = data.movies;
     watchlist = new Set(saved.items.map(item=>item.movie_id));
     directorLabels = directorIndex(catalogue);
+    actorLabels = actorIndex(catalogue); actors = [...actorLabels.values()].sort((a,b)=>a.localeCompare(b));
     directors = [...directorLabels.values()].sort((a,b)=>a.localeCompare(b));
-    catalogue.forEach(movie=>{ movie.search_text = searchText([movie.search_text || searchText(movie),movieGenres(movie),displayDirectors(movie,directorLabels)]); });
+    catalogue.forEach(movie=>{ movie.search_text = searchText([movie.search_text || searchText(movie),movieGenres(movie),displayDirectors(movie,directorLabels),displayActors(movie,actorLabels)]); });
     for (const id of ['provider','genre','country','year']) $(id).length = 1;
     data.providers.forEach(p => option($('provider'),p.id,p.name));
     [...new Set(catalogue.flatMap(movieGenres))].sort((a,b)=>a.localeCompare(b)).forEach(g=>option($('genre'),g));
@@ -42,11 +44,12 @@ function render(more = false) {
   if (more !== true) visibleLimit = 48;
   const query = searchText($('search').value.trim());
   const director = searchText($('director').value.trim());
-  const rows = catalogue.filter(m => (!$('list').value || watchlist.has(m.id)) && (!query || (m.search_text || searchText(m)).includes(query)) && (!director || matchesDirector(m,director,directorLabels)) && (!$('provider').value || m.providers.some(p => p.id === $('provider').value)) && (!$('type').value || (m.content_type || 'film') === $('type').value) && (!$('genre').value || ($('genre').value === 'unknown' ? !movieGenres(m).length : movieGenres(m).includes($('genre').value))) && (!$('country').value || countryName(m.country) === $('country').value) && (!$('year').value || String(m.year) === $('year').value));
+  const actor = $('actor').value.trim();
+  const rows = catalogue.filter(m => (!actor || matchesActor(m,actor,actorLabels)) && (!$('list').value || watchlist.has(m.id)) && (!query || (m.search_text || searchText(m)).includes(query)) && (!director || matchesDirector(m,director,directorLabels)) && (!$('provider').value || m.providers.some(p => p.id === $('provider').value)) && (!$('type').value || (m.content_type || 'film') === $('type').value) && (!$('genre').value || ($('genre').value === 'unknown' ? !movieGenres(m).length : movieGenres(m).includes($('genre').value))) && (!$('country').value || countryName(m.country) === $('country').value) && (!$('year').value || String(m.year) === $('year').value));
   rows.sort((a,b) => compareMovies(a,b,$('sort').value));
   $('results').textContent = `${rows.length} ${rows.length === 1 ? 'title' : 'titles'}${rows.length !== catalogue.length ? ` of ${catalogue.length}` : ' in the collection'}`;
   $('provider-label').textContent = '/ ' + ($('provider').selectedOptions[0]?.textContent || 'All providers');
-  $('reset').hidden = !$('list').value && !query && !director && !$('provider').value && !$('type').value && !$('genre').value && !$('country').value && !$('year').value && $('sort').value === 'title';
+  $('reset').hidden = !$('list').value && !query && !director && !actor && !$('provider').value && !$('type').value && !$('genre').value && !$('country').value && !$('year').value && $('sort').value === 'title';
   $('list').options[1].textContent = `To Watch (${watchlist.size})`;
   $('empty').querySelector('h3').textContent = $('list').value && !watchlist.size ? 'Your To Watch list is empty' : 'No titles found';
   $('empty').querySelector('p').textContent = $('list').value && !watchlist.size ? 'Choose All titles and add something you want to watch.' : 'Try another title or change your filters.';
@@ -63,7 +66,7 @@ function render(more = false) {
   const params = new URLSearchParams(); controls.forEach(id => { if ($(id).value && !(id === 'sort' && $(id).value === 'title')) params.set(id,$(id).value); });
   history.replaceState(null,'',location.pathname + (params.size ? '?' + params : ''));
 }
-function reset() { closeDirectorHints(); controls.forEach(id => $(id).value = id === 'sort' ? 'title' : ''); render(); }
+function reset() { document.querySelectorAll('[role=listbox]').forEach(n=>n.hidden=true); document.querySelectorAll('[role=combobox]').forEach(n=>{n.setAttribute('aria-expanded','false');n.removeAttribute('aria-activedescendant');}); controls.forEach(id => $(id).value = id === 'sort' ? 'title' : ''); render(); }
 async function showDetails(id) {
   const request = ++detailRequest;
   $('detail-content').replaceChildren(el('p','Loading movie details…','detail-loading'));
@@ -81,7 +84,7 @@ async function showDetails(id) {
     const facts = el('dl');
     const genres = movieGenres(movie);
     const languages = JSON.parse(movie.spoken_languages_json || '[]');
-    for (const [label,value] of [['Director',displayDirectors(movie,directorLabels).join(', ')],['Genres',genres.join(', ') || 'Not listed'],['Cast',movie.cast_text],['Spoken languages',languages.join(', ')],['Subtitles',movie.subtitles],['Language / subtitles',movie.language_subtitles]]) if (value) facts.append(el('dt',label),el('dd',value));
+    for (const [label,value] of [['Director',displayDirectors(movie,directorLabels).join(', ')],['Genres',genres.join(', ') || 'Not listed'],['Cast',displayActors(movie,actorLabels).join(', ')],['Spoken languages',languages.join(', ')],['Subtitles',movie.subtitles],['Language / subtitles',movie.language_subtitles]]) if (value) facts.append(el('dt',label),el('dd',value));
     body.append(el('p',movie.description || 'A description is not available for this film.','description'),facts);
     for (const listing of movie.listings) {
       const box = el('div',null,'watch-box'); const info = el('div');
@@ -98,48 +101,37 @@ async function showDetails(id) {
 }
 $('close').onclick = () => $('details').close();
 $('details').addEventListener('click',event => { if (event.target === $('details')) { const box = $('details').getBoundingClientRect(); if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) $('details').close(); } });
-controls.forEach(id => $(id).addEventListener(['search','director'].includes(id) ? 'input' : 'change',render));
+controls.forEach(id => $(id).addEventListener(['search','director','actor'].includes(id) ? 'input' : 'change',render));
 $('reset').onclick = reset; $('empty-reset').onclick = reset; $('retry').onclick = load;
 $('load-more').onclick = () => { visibleLimit += 48; render(true); };
 load();
 
-function closeDirectorHints() {
-  $('director-hints').hidden = true;
-  $('director').setAttribute('aria-expanded','false');
-  $('director').removeAttribute('aria-activedescendant');
-  hintIndex = -1;
-}
-function showDirectorHints() {
-  const query = searchText($('director').value.trim());
-  closeDirectorHints();
-  const list = $('director-hints'); list.replaceChildren();
-  if (!query) return;
-  const matches = directors.filter(name => searchText(name).includes(query) || directorKey(name).includes(directorKey(query))).sort((a,b) => Number(!searchText(a).startsWith(query))-Number(!searchText(b).startsWith(query)) || a.localeCompare(b)).slice(0,8);
-  matches.forEach((name,index) => {
-    const item = el('span',name,'director-hint'); item.id = 'director-hint-' + index;
-    item.setAttribute('role','option'); item.setAttribute('aria-selected','false');
-    item.onmousedown = event => event.preventDefault();
-    item.onclick = () => { $('director').value = name; closeDirectorHints(); render(); $('director').focus(); };
-    list.append(item);
+
+function setupPeopleHints(field,getNames) {
+ let hintIndex=-1;
+ const input=$(field),list=$(field+'-hints');
+ function close(){list.hidden=true;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');hintIndex=-1;}
+ function show(){
+  const query=searchText(input.value.trim());close();list.replaceChildren();if(!query||!directorKey(query))return;
+  const matches=getNames().filter(name=>searchText(name).includes(query)||directorKey(name).includes(directorKey(query))).sort((a,b)=>Number(!searchText(a).startsWith(query))-Number(!searchText(b).startsWith(query))||a.localeCompare(b)).slice(0,8);
+  matches.forEach((name,index)=>{
+   const item=el('span',name,'director-hint');item.id=field+'-hint-'+index;item.setAttribute('role','option');item.setAttribute('aria-selected','false');
+   item.onmousedown=event=>event.preventDefault();item.onclick=()=>{input.value=name;close();render();input.focus();close();};list.append(item);
   });
-  list.hidden = !matches.length;
-  $('director').setAttribute('aria-expanded',String(!!matches.length));
+  list.hidden=!matches.length;input.setAttribute('aria-expanded',String(!!matches.length));
+ }
+ input.addEventListener('input',show);input.addEventListener('focus',show);input.addEventListener('blur',close);
+ input.addEventListener('keydown',event=>{
+  if(event.key==='Escape'){if(!list.hidden){event.preventDefault();event.stopPropagation();close();}return;}
+  if(['ArrowDown','ArrowUp'].includes(event.key)){
+   event.preventDefault();if(list.hidden)show();const items=[...list.children];if(!items.length)return;
+   hintIndex=(hintIndex+(event.key==='ArrowDown'?1:hintIndex<0?0:-1)+items.length)%items.length;
+   items.forEach((item,index)=>item.setAttribute('aria-selected',String(index===hintIndex)));input.setAttribute('aria-activedescendant',items[hintIndex].id);
+  }else if(event.key==='Enter'&&!list.hidden&&hintIndex>=0){event.preventDefault();list.children[hintIndex].click();}
+ });
 }
-$('director').addEventListener('input',showDirectorHints);
-$('director').addEventListener('focus',showDirectorHints);
-$('director').addEventListener('blur',closeDirectorHints);
-$('director').addEventListener('keydown',event => {
-  if (event.key === 'Escape') { if (!$('director-hints').hidden) { event.preventDefault(); event.stopPropagation(); closeDirectorHints(); } return; }
-  if (['ArrowDown','ArrowUp'].includes(event.key)) {
-    event.preventDefault(); if ($('director-hints').hidden) showDirectorHints();
-    const items = [...$('director-hints').children]; if (!items.length) return;
-    hintIndex = (hintIndex + (event.key === 'ArrowDown' ? 1 : hintIndex < 0 ? 0 : -1) + items.length) % items.length;
-    items.forEach((item,index) => item.setAttribute('aria-selected',String(index === hintIndex)));
-    $('director').setAttribute('aria-activedescendant',items[hintIndex].id);
-  } else if (event.key === 'Enter' && !$('director-hints').hidden && hintIndex >= 0) {
-    event.preventDefault(); $('director-hints').children[hintIndex].click(); closeDirectorHints();
-  }
-});
+setupPeopleHints('director',()=>directors);
+setupPeopleHints('actor',()=>actors);
 
 function watchButton(movie) {
   const button = el('button',null,'watchlist-button'); button.type = 'button';

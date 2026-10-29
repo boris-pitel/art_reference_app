@@ -47,12 +47,12 @@ export function directorNames(value){
  // Preserve explicit suffixes; punctuation inside a person's name is not a delimiter.
  return [...new Set(value.split(/,\s+(?!(?:Jr\.|Sr\.|ml\.)(?:$|,))|\s+(?:and|&|e)\s+|;\s*/u).map(n=>n.trim().replace(/\s+/g,' ')).filter(Boolean))];
 }
-export function directorIndex(movies){
+function peopleIndex(movies,namesFor,preferred={}){
  const groups=new Map();
- for(const movie of movies)for(const name of directorNames(movie.director)){
+ for(const movie of movies)for(const name of namesFor(movie)){
    const key=directorKey(name),variants=groups.get(key)??new Map();variants.set(name,(variants.get(name)??0)+1);groups.set(key,variants);
  }
- const preferred={'agnesvarda':'Agnès Varda','krzysztofkieslowski':'Krzysztof Kieślowski','hirokazukoreeda':'Hirokazu Kore-eda','dapennebaker':'D. A. Pennebaker'};
+
  const result=new Map();for(const [key,variants] of groups){const ranked=[...variants].sort((a,b)=>b[1]-a[1]||b[0].normalize('NFD').length-b[0].length-(a[0].normalize('NFD').length-a[0].length)||a[0].localeCompare(b[0]));result.set(key,preferred[key]??ranked[0][0]);}return result;
 }
 export function displayDirectors(movie,index){return [...new Set(directorNames(movie.director).map(name=>index.get(directorKey(name))??name))];}
@@ -60,4 +60,18 @@ export function matchesDirector(movie,query,index){
  const names=displayDirectors(movie,index),key=directorKey(query);
  if(index.has(key))return names.some(name=>directorKey(name)===key);
  return names.some(name=>searchText(name).includes(searchText(query)))||searchText(movie.director).includes(searchText(query));
+}
+
+export function directorIndex(movies){return peopleIndex(movies,m=>directorNames(m.director),{'agnesvarda':'Agnès Varda','krzysztofkieslowski':'Krzysztof Kieślowski','hirokazukoreeda':'Hirokazu Kore-eda','dapennebaker':'D. A. Pennebaker'});}
+export function actorNames(movie){
+ const value=movie.cast_text;
+ if(!value||/^(unknown|various)$/i.test(value.trim()))return [];
+ return [...new Set(value.split(/,\s+(?!(?:Jr\.|Sr\.)(?:$|,))|;\s*|\n+/u).map(n=>n.trim().replace(/\s+/g,' ')).filter(Boolean))];
+}
+export function actorIndex(movies){return peopleIndex(movies,actorNames);}
+export function displayActors(movie,index){return [...new Set(actorNames(movie).map(name=>index.get(directorKey(name))??name))];}
+export function matchesActor(movie,query,index){
+ const names=displayActors(movie,index),key=directorKey(query);
+ if(index.has(key))return names.some(name=>directorKey(name)===key);
+ return names.some(name=>searchText(name).includes(searchText(query))||directorKey(name).includes(key));
 }
