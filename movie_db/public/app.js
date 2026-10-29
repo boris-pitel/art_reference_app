@@ -4,7 +4,7 @@ document.querySelector('.tools').insertBefore($('director-filter').content.clone
 let directors = [], directorLabels = new Map(), actors = [], actorLabels = new Map();
 document.querySelector('.tools').insertBefore($('actor-filter').content.cloneNode(true),$('provider').parentElement);
 let watchlist = new Set(), watchBusy = new Set();
-let catalogue = [], detailRequest = 0, visibleLimit = 48;
+let catalogue = [], detailRequest = 0, visibleLimit = 48, openMovieId = null;
 const controls = ['search','director','actor','list','provider','type','genre','country','year','sort'];
 function el(tag, text, className) { const node = document.createElement(tag); if (text != null) node.textContent = text; if (className) node.className = className; return node; }
 function safeUrl(value) { try { const url = new URL(value); return ['https:','http:'].includes(url.protocol) ? url.href : null; } catch { return null; } }
@@ -38,6 +38,7 @@ async function load() {
     controls.forEach(id => { if (params.has(id)) $(id).value = id === 'genre' && params.get(id) !== 'unknown' ? genreName(params.get(id)) : params.get(id); });
     if (!$('sort').value) $('sort').value = 'title';
     render();
+    if (/^\d+$/.test(params.get('movie') || '')) showDetails(Number(params.get('movie')));
   } catch (error) { $('error').hidden = false; $('error-message').textContent = error.message; $('results').textContent = 'Collection unavailable'; }
 }
 function render(more = false) {
@@ -59,15 +60,20 @@ function render(more = false) {
     const art = image(movie.poster_url,movie.title); art.append(el('span',movie.providers.map(p => p.name).join(' · '),'badge'));
     card.append(art,el('h3',movie.title),el('div',[movie.content_type === 'series' ? 'Series' : 'Film',movie.year,countryName(movie.country)].filter(Boolean).join(' · '),'card-meta'),el('p',displayDirectors(movie,directorLabels).join(', ') || 'Director not listed','card-director'));
     card.append(el('p',`Genre: ${movieGenres(movie).join(' · ') || 'Not listed'}`,'card-genres'));
+    card.append(el('span','View full details ↗','view-details'));
     card.onclick = () => showDetails(movie.id); const item = el('div',null,'catalogue-item'); item.append(card,watchButton(movie)); $('grid').append(item);
   }
   $('load-more').hidden = rows.length <= visibleLimit;
   $('load-more').textContent = `Show more titles (${Math.min(visibleLimit,rows.length)} of ${rows.length})`;
   const params = new URLSearchParams(); controls.forEach(id => { if ($(id).value && !(id === 'sort' && $(id).value === 'title')) params.set(id,$(id).value); });
+  if (openMovieId != null) params.set('movie',String(openMovieId));
   history.replaceState(null,'',location.pathname + (params.size ? '?' + params : ''));
 }
 function reset() { document.querySelectorAll('[role=listbox]').forEach(n=>n.hidden=true); document.querySelectorAll('[role=combobox]').forEach(n=>{n.setAttribute('aria-expanded','false');n.removeAttribute('aria-activedescendant');}); controls.forEach(id => $(id).value = id === 'sort' ? 'title' : ''); render(); }
 async function showDetails(id) {
+  openMovieId = id;
+  const cardUrl = new URL(location.href); cardUrl.searchParams.set('movie',String(id));
+  history.replaceState(null,'',cardUrl.pathname + cardUrl.search);
   const request = ++detailRequest;
   $('detail-content').replaceChildren(el('p','Loading movie details…','detail-loading'));
   if (!$('details').open) $('details').showModal();
@@ -79,17 +85,19 @@ async function showDetails(id) {
     const title = el('h2',movie.title); title.id = 'detail-title';
     const seconds = movie.duration_seconds;
     const runtime = seconds ? [seconds >= 60 ? `${Math.floor(seconds / 60)} min` : null, seconds % 60 ? `${seconds % 60} sec` : null].filter(Boolean).join(' ') : movie.runtime_minutes ? movie.runtime_minutes + ' min' : null;
-    body.append(el('p','FROM THE COLLECTION','detail-kicker'),title,el('div',[movie.content_type === 'series' ? 'Series' : 'Film',movie.year,countryName(movie.country),movie.season_count ? `${movie.season_count} ${movie.season_count === 1 ? 'season' : 'seasons'}` : null,runtime].filter(Boolean).join(' · '),'detail-meta'));
+    body.append(el('p','FULL MOVIE DETAILS','detail-kicker'),title,el('div',[movie.content_type === 'series' ? 'Series' : 'Film',movie.year,countryName(movie.country),movie.season_count ? `${movie.season_count} ${movie.season_count === 1 ? 'season' : 'seasons'}` : null,runtime].filter(Boolean).join(' · '),'detail-meta'));
     body.append(watchButton(movie));
     const facts = el('dl');
     const genres = movieGenres(movie);
     const languages = JSON.parse(movie.spoken_languages_json || '[]');
-    for (const [label,value] of [['Director',displayDirectors(movie,directorLabels).join(', ')],['Genres',genres.join(', ') || 'Not listed'],['Cast',displayActors(movie,actorLabels).join(', ')],['Spoken languages',languages.join(', ')],['Subtitles',movie.subtitles],['Language / subtitles',movie.language_subtitles]]) if (value) facts.append(el('dt',label),el('dd',value));
+    for (const [label,value] of [['Type',movie.content_type === 'series' ? 'Series' : 'Film'],['Year',movie.year || 'Not listed'],['Production country',countryName(movie.country)],['Runtime',runtime || 'Not listed'],['Seasons',movie.season_count],['Director',displayDirectors(movie,directorLabels).join(', ') || 'Not listed'],['Genres',genres.join(', ') || 'Not listed'],['Cast',displayActors(movie,actorLabels).join(', ') || 'Not listed'],['Spoken languages',languages.join(', ')],['Subtitles',movie.subtitles],['Language / subtitles',movie.language_subtitles]]) if (value) facts.append(el('dt',label),el('dd',value));
     body.append(el('p',movie.description || 'A description is not available for this film.','description'),facts);
+    const permalink = el('a','Link to this details card ↗','details-permalink'); permalink.href = cardUrl.pathname + cardUrl.search; body.append(permalink);
     for (const listing of movie.listings) {
       const box = el('div',null,'watch-box'); const info = el('div');
       const catalogueOnly = listing.details_status?.startsWith('catalogue_only');
       info.append(el('strong',listing.name),el('p',catalogueOnly ? 'Listed in the catalogue; the film detail page is unavailable. Search the provider for access.' : listing.details_status === 'upcoming' ? 'Coming soon in the US. Not currently available through the subscription catalogue.' : listing.details_status === 'no_current_subscription_offer' ? 'No current US subscription offer was confirmed in this catalogue snapshot.' : listing.offers.length ? listing.offers.map(o => `${o.country_code} · ${o.access_type}`).join(' / ') : 'Regional availability has not been verified.'));
+      info.append(el('p',`Catalogue checked: ${listing.checked_at ? new Date(listing.checked_at).toLocaleDateString() : 'Not listed'}`));
       if (listing.offers.length) info.append(el('p',`Availability snapshot: ${new Date(listing.checked_at).toLocaleDateString()}. Check the provider for current access.`));
       box.append(info);
       const url = safeUrl(listing.watch_url);
@@ -100,6 +108,7 @@ async function showDetails(id) {
   } catch (error) { if (request === detailRequest) $('detail-content').replaceChildren(el('p',error.message,'detail-error')); }
 }
 $('close').onclick = () => $('details').close();
+$('details').addEventListener('close',()=>{ openMovieId = null; ++detailRequest; const url = new URL(location.href); url.searchParams.delete('movie'); history.replaceState(null,'',url.pathname + url.search); });
 $('details').addEventListener('click',event => { if (event.target === $('details')) { const box = $('details').getBoundingClientRect(); if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) $('details').close(); } });
 controls.forEach(id => $(id).addEventListener(['search','director','actor'].includes(id) ? 'input' : 'change',render));
 $('reset').onclick = reset; $('empty-reset').onclick = reset; $('retry').onclick = load;
