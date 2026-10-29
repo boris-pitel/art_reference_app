@@ -12,3 +12,5 @@
 .catalogue-item{min-width:0}.watchlist-button{margin-top:12px;padding:8px 12px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--text);font-size:11px}.watchlist-button[aria-pressed="true"]{color:var(--accent);border-color:var(--accent)}.watchlist-button:disabled{opacity:.5;cursor:wait}#watch-status{color:var(--accent);font-size:12px;margin:14px 0 0}
 
 .view-details{display:inline-block;color:var(--accent);font-size:11px;margin-top:10px;text-decoration:underline;text-underline-offset:3px}.details-permalink{display:inline-block;color:var(--accent);font-size:12px;margin:0 0 12px}
+
+.extended-plot{border:1px solid var(--line);border-radius:6px;padding:16px;margin:12px 0 24px}.extended-plot summary{cursor:pointer;color:var(--accent);font-size:13px}.extended-plot .description{margin:16px 0}.plot-credit{font-size:11px;color:var(--muted);line-height:1.7}

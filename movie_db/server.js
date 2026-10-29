@@ -29,6 +29,8 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite')) {
       if (req.method !== 'GET') return send(405, { error: 'Method not allowed' });
       if (url.pathname === '/api/catalogue') {
         const movies = db.prepare(`SELECT * FROM movies ORDER BY title COLLATE NOCASE`).all();
+        const plotRows = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='movie_plots'").get() ? db.prepare('SELECT movie_id,plot FROM movie_plots').all() : [];
+        const extraText = new Map(); for (const plot of plotRows) extraText.set(plot.movie_id,(extraText.get(plot.movie_id)||'') + ' ' + plot.plot);
         const listings = db.prepare(`SELECT pm.*,p.id AS provider_key,p.name,p.website FROM provider_movies pm JOIN providers p ON p.id=pm.provider_id`).all();
         const offers = db.prepare('SELECT * FROM availability').all();
         const byListing = new Map();
@@ -44,7 +46,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite')) {
         }
         for (const movie of movies) {
           const linked = byMovie.get(movie.id) || [];
-          movie.search_text = searchText({ movie, listings: linked });
+          movie.search_text = searchText({ movie, listings: linked, extendedPlot:extraText.get(movie.id) });
           movie.checked_at = linked.map(p => p.checked_at).sort().at(-1) || null;
           movie.providers = linked.map(p => ({ id: p.provider_key, name: p.name }));
         }
@@ -54,6 +56,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite')) {
         const id = Number(url.pathname.split('/').pop());
         const movie = db.prepare('SELECT * FROM movies WHERE id=?').get(id);
         if (!movie) return send(404, { error: 'Movie not found' });
+        movie.extendedPlots = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='movie_plots'").get() ? db.prepare('SELECT source,imdb_id,plot,source_url,checked_at FROM movie_plots WHERE movie_id=?').all(id) : [];
         movie.listings = db.prepare(`SELECT pm.*,p.name FROM provider_movies pm JOIN providers p ON p.id=pm.provider_id WHERE pm.movie_id=?`).all(id);
         for (const listing of movie.listings) listing.offers = db.prepare('SELECT country_code,access_type,url FROM availability WHERE provider_movie_id=?').all(listing.id);
         return send(200, movie);

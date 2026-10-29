@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { once } from 'node:events';
 import { openDatabase, importMovies } from '../core/database.js';
 import { createApp } from '../server.js';
+import {savePlots} from '../enrichment/omdb.js';
 
 test('read-only HTTP catalogue, details, missing IDs and route boundaries', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'movie-app-'));
@@ -16,6 +17,8 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     description:'Film description',durationSeconds:65,genres:['Drama'],spokenLanguages:['French'],watchUrl:'https://example.com/watch',sourceUrl:'https://example.com',
     checkedAt:'2026-10-27T00:00:00Z',offers:[]
   }]);
+  const movieId=db.prepare('SELECT id FROM movies').get().id;
+  savePlots(db,[{row:{id:movieId},status:'matched',imdbId:'tt1234567',plot:'Extended synopsis with a lighthouse.',checkedAt:'2026-10-28T00:00:00Z',evidence:{method:'fixture'}}]);
   db.close();
   const app = createApp(path);
   try {
@@ -28,6 +31,8 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     assert.equal(catalogue.movies[0].checked_at,'2026-10-27T00:00:00Z');
     const details = await (await fetch(base+'/api/movies/'+catalogue.movies[0].id)).json();
     assert.equal(details.description,'Film description');
+    assert.equal(details.extendedPlots[0].plot,'Extended synopsis with a lighthouse.');
+    assert.ok(catalogue.movies[0].search_text.includes('lighthouse'));
     assert.equal(details.duration_seconds,65);
     assert.deepEqual(JSON.parse(details.genres_json),['Drama']);
     assert.deepEqual(JSON.parse(details.spoken_languages_json),['French']);

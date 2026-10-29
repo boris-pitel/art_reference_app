@@ -92,6 +92,12 @@ async function showDetails(id) {
     const languages = JSON.parse(movie.spoken_languages_json || '[]');
     for (const [label,value] of [['Type',movie.content_type === 'series' ? 'Series' : 'Film'],['Year',movie.year || 'Not listed'],['Production country',countryName(movie.country)],['Runtime',runtime || 'Not listed'],['Seasons',movie.season_count],['Director',displayDirectors(movie,directorLabels).join(', ') || 'Not listed'],['Genres',genres.join(', ') || 'Not listed'],['Cast',displayActors(movie,actorLabels).join(', ') || 'Not listed'],['Spoken languages',languages.join(', ')],['Subtitles',movie.subtitles],['Language / subtitles',movie.language_subtitles]]) if (value) facts.append(el('dt',label),el('dd',value));
     body.append(el('p',movie.description || 'A description is not available for this film.','description'),facts);
+    for (const plot of movie.extendedPlots || []) {
+      const expanded = el('details',null,'extended-plot'); expanded.append(el('summary','Extended plot — may contain spoilers'),el('p',plot.plot,'description'));
+      const credit = el('p',null,'plot-credit'); const source = el('a','OMDb'); source.href = 'https://www.omdbapi.com/'; source.target = '_blank'; source.rel = 'noopener noreferrer';
+      const license = el('a','CC BY-NC 4.0'); license.href = 'https://creativecommons.org/licenses/by-nc/4.0/'; license.target = '_blank'; license.rel = 'noopener noreferrer';
+      credit.append('Plot from ',source,' · ',license,` · Retrieved ${new Date(plot.checked_at).toLocaleDateString()}`); expanded.append(credit); body.append(expanded);
+    }
     const permalink = el('a','Link to this details card ↗','details-permalink'); permalink.href = cardUrl.pathname + cardUrl.search; body.append(permalink);
     for (const listing of movie.listings) {
       const box = el('div',null,'watch-box'); const info = el('div');
