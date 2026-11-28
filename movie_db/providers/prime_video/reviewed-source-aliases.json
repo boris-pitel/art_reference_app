@@ -1,0 +1,14 @@
+{
+  "tv:341702": {
+    "canonicalId": "tv:932",
+    "reason": "Duplicate sparse Beast Machines record: same 1999-09-18 premiere, named characters, and first episode The Reformatting on the same date. Canonical record has 26 episodes, verified external IDs and identical Amazon buy offer."
+  },
+  "tv:248568": {
+    "canonicalId": "tv:322265",
+    "reason": "Duplicate Sabor a ti record: French translations identify medical student Miranda, engineer Leonardo Lombardi, Raiza and Federico; canonical Spanish synopsis identifies the same Miranda/Leonardo romance. Same ViX Premium Amazon Channel offer. Preserve canonical external identity and metadata."
+  },
+  "tv:342122": {
+    "canonicalId": "tv:95350",
+    "reason": "Duplicate sparse Lanterns record: same premiere date, John Stewart/Hal Jordan murder-investigation synopsis and identical Amazon/HBO Max offers. Incoming IMDb ID is truncated; preserve canonical HBO/DC production, cast, eight episodes and verified external IDs."
+  }
+}

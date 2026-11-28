@@ -1,40 +1,81 @@
+import {importCourses} from '../learning/store.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
+import {DatabaseSync} from 'node:sqlite';
 import { openDatabase, importMovies } from '../core/database.js';
 import { createApp } from '../server.js';
 import {savePlots} from '../enrichment/omdb.js';
+import {saveTmdb} from '../enrichment/tmdb-store.js';
+import {MODEL_KEY,rank} from '../isearch/core.js';
+import {rankSimilar} from '../isearch/similar.js';
+import {ensureSubtitleSchema,saveSubtitleTrack} from '../subtitles/store.js';
 
 test('read-only HTTP catalogue, details, missing IDs and route boundaries', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'movie-app-'));
   const path = join(folder, 'test.sqlite');
+  const searchIndexPath=join(folder,'isearch.sqlite');
   const db = openDatabase(path);
   importMovies(db,{id:'test',name:'Test provider',website:'https://example.com'},[{
     providerId:'test',providerMovieId:'1',title:'Fixture film',year:2024,director:'Director',
-    description:'Film description',durationSeconds:65,genres:['Drama'],spokenLanguages:['French'],watchUrl:'https://example.com/watch',sourceUrl:'https://example.com',
-    checkedAt:'2026-10-27T00:00:00Z',offers:[]
+    description:'Film description',durationSeconds:65,genres:['Drama','Documentary'],spokenLanguages:['French'],watchUrl:'https://example.com/watch',sourceUrl:'https://example.com',
+    checkedAt:'2026-10-27T00:00:00Z',offers:[],accessOptions:[{countryCode:'US',accessType:'rent',externalProviderId:'10',providerName:'Amazon Video',url:'https://example.com/watch'},{countryCode:'US',accessType:'channel_subscription',externalProviderId:'197',providerName:'BritBox Amazon Channel',url:'https://example.com/watch'}]
   }]);
   const movieId=db.prepare('SELECT id FROM movies').get().id;
   savePlots(db,[{row:{id:movieId},status:'matched',imdbId:'tt1234567',plot:'Extended synopsis with a lighthouse.',checkedAt:'2026-10-28T00:00:00Z',evidence:{method:'fixture'}}]);
+  saveTmdb(db,[{movieId,status:'matched',sourceId:'movie:9',sourceUrl:'https://www.themoviedb.org/movie/9',evidence:{method:'fixture'},keywords:[{id:6,name:'painting'}],rating:{score:8.123,votes:2517},checkedAt:'2026-10-30T00:00:00Z'}]);
+  importCourses(db,{id:'proko',name:'Proko',website:'https://www.proko.com/'},[{providerId:'proko',externalId:'fixture',title:'Drawing Basics',instructors:['Instructor'],levels:['beginner'],captions:['English'],access:'paid',freeLessonCount:2,lessonCount:10,url:'https://www.proko.com/course/drawing-basics',description:'Charcoal portraits',checkedAt:'2026-11-01T12:00:00Z'}]);
   db.close();
-  const app = createApp(path);
+  let searched=null;
+  const app = createApp(path,{searchIndexPath,intelligentSearch:{async search(query,movies){searched={query,ids:movies.map(m=>m.id)};return {results:movies.map(m=>({id:m.id,score:0.5,reasons:[],excerpt:m.description})),interpretation:{countries:[]}};},close(){}}});
   try {
     app.listen(0,'127.0.0.1'); await once(app,'listening');
     const base = `http://127.0.0.1:${app.address().port}`;
+    const learning=await(await fetch(base+'/api/learning?q=charcoal')).json();assert.equal(learning.total,1);assert.equal(learning.courses[0].description,undefined);
+    const course=await(await fetch(base+'/api/learning/'+learning.courses[0].id)).json();assert.equal(course.description,'Charcoal portraits');assert.equal((await fetch(base+'/api/learning/999999')).status,404);assert.equal((await fetch(base+'/learning')).status,200);
+    const meta=await (await fetch(base+'/api/browse/meta')).json();assert.equal(meta.total,1);
+    const page=await (await fetch(base+'/api/browse?limit=1')).json();assert.equal(page.movies.length,1);assert.equal(page.total,1);assert.equal(page.movies[0].description,undefined);assert.equal(page.movies[0].subjects,undefined);
+    assert.equal((await (await fetch(base+'/api/browse?ids=')).json()).total,0);
+    assert.deepEqual((await (await fetch(base+'/api/people?kind=director&q=Dire')).json()).names,['Director']);
+    assert.equal((await fetch(base+'/api/people?kind=bad')).status,400);
     const catalogue = await (await fetch(base+'/api/catalogue')).json();
     assert.equal(catalogue.movies.length,1);
     assert.equal(catalogue.movies[0].providers[0].name,'Test provider');
     for (const word of ['description','drama','french','test provider']) assert.ok(catalogue.movies[0].search_text.includes(word));
     assert.equal(catalogue.movies[0].checked_at,'2026-10-27T00:00:00Z');
     const details = await (await fetch(base+'/api/movies/'+catalogue.movies[0].id)).json();
+    assert.equal(details.ratings[0].source,'tmdb');assert.equal(details.ratings[0].score,8.123);assert.equal(details.ratings[0].votes,2517);
+    assert.deepEqual(page.movies[0].ratings,details.ratings);
     assert.equal(details.description,'Film description');
+    assert.equal(details.iSearchSubtitles,null);
+    const index=new DatabaseSync(searchIndexPath);
+    try{
+      ensureSubtitleSchema(index);
+      const meta=index.prepare('INSERT INTO metadata VALUES (?,?)');
+      meta.run('ready','true');meta.run('model',MODEL_KEY);
+      const readDetails=async()=>await (await fetch(base+'/api/movies/'+movieId)).json();
+      assert.equal((await readDetails()).iSearchSubtitles,false);
+      await saveSubtitleTrack(index,[{id:movieId,title:'Fixture film',year:2024}],
+        {key:'fixture',language:'en',quality:'human',sourceUrl:'https://example.com/subtitles',termsUrl:'https://example.com/terms'},
+        [{startMs:0,endMs:3000,text:'Example dialogue'}],async texts=>texts.map(()=>[1]));
+      assert.equal((await readDetails()).iSearchSubtitles,true);
+    }finally{index.close();}
     assert.equal(details.extendedPlots[0].plot,'Extended synopsis with a lighthouse.');
     assert.ok(catalogue.movies[0].search_text.includes('lighthouse'));
+    assert.ok(catalogue.movies[0].search_text.includes('painting'));assert.equal(details.subjects[0].name,'painting');assert.equal(details.subjects[0].source,'tmdb');
+    const smart=await (await fetch(base+'/api/isearch?q=lonely%20on%20shore&provider=test')).json();
+    assert.equal(smart.results[0].id,movieId);assert.deepEqual(searched,{query:'lonely on shore',ids:[movieId]});
+    const titleOnly=await(await fetch(base+'/api/isearch?q=artist&search=lighthouse')).json();assert.equal(titleOnly.results.length,0);
+    const noDocumentaries=await(await fetch(base+'/api/isearch?q=artist&excludeDocumentaries=1')).json();assert.equal(noDocumentaries.results.length,0);assert.equal(noDocumentaries.eligible,0);
+    const rentable=await(await fetch(base+'/api/isearch?q=artist&access=rent')).json();assert.equal(rentable.eligible,1);const subscription=await(await fetch(base+'/api/isearch?q=artist&access=subscription')).json();assert.equal(subscription.eligible,0);assert.equal(details.access_options.length,2);
+    const filtered=await(await fetch(base+'/api/isearch?q=lonely&provider=missing')).json();assert.equal(filtered.results.length,0);
+    assert.equal((await fetch(base+'/api/isearch?q=')).status,400);
+    assert.equal((await fetch(base+'/api/isearch?q='+ 'x'.repeat(601))).status,400);
     assert.equal(details.duration_seconds,65);
-    assert.deepEqual(JSON.parse(details.genres_json),['Drama']);
+    assert.deepEqual(JSON.parse(details.genres_json),['Drama','Documentary']);
     assert.deepEqual(JSON.parse(details.spoken_languages_json),['French']);
     assert.equal(details.listings[0].offers.length,0);
     assert.equal((await fetch(base+'/api/movies/999')).status,404);
@@ -42,6 +83,97 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     assert.equal((await fetch(base+'/api/catalogue',{method:'POST'})).status,405);
     const home = await fetch(base+'/');
     assert.equal(home.status,200); assert.match(await home.text(),/Your movie library/);
+    const detailHistory=await fetch(base+'/detail-history.js');assert.equal(detailHistory.status,200);
+    assert.match(detailHistory.headers.get('content-type'),/text\/javascript/);
+    assert.match(await detailHistory.text(),/export function createDetailHistory/);
+  } finally {
+    if (app.listening) await new Promise(resolve => app.close(resolve));
+    rmSync(folder,{recursive:true,force:true});
+  }
+});
+
+test('provider listings share one result and saved title while remakes stay separate', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'movie-groups-'));
+  const path = join(folder, 'movies.sqlite');
+  const db = openDatabase(path);
+  const titles = [
+    ['a', 'The Return', 1980, 'Roger Vadim', 'movie:10'],
+    ['b', 'Le Retour', 1979, 'Roger Vadim', 'movie:10'],
+    ['c', 'The Return', 2005, 'Another Director', 'movie:20'],
+    ['d', 'The Return', 1980, 'Roger Vadim', null],
+    ['e', 'Another Film', 1980, 'Roger Vadim', 'movie:30'],
+    ['f', 'Another Film', 1980, 'Roger Vadim', 'movie:31'],
+  ];
+  const ids = [];
+  for (const [providerId, title, year, director, sourceId] of titles) {
+    importMovies(db, {id:providerId, name:providerId, website:'https://example.com'}, [{
+      providerId, providerMovieId:'1', title, year, director, genres:providerId==='e'?['Documentary']:['Drama'],contentType:providerId==='f'?'series':'film',
+      description:providerId==='c'?'A family returns home and confronts an unresolved disappearance.':null,
+      watchUrl:'https://example.com/'+providerId, sourceUrl:'https://example.com/'+providerId,
+      checkedAt:'2026-11-01T00:00:00Z', offers:[],
+    }]);
+    const {movie_id:id}=db.prepare('SELECT movie_id FROM provider_movies WHERE provider_id=?').get(providerId);
+    ids.push(id);
+    if (sourceId) saveTmdb(db, [{movieId:id,status:'matched',sourceId,
+      sourceUrl:'https://www.themoviedb.org/'+sourceId.replace(':','/'),evidence:{method:'fixture'},
+      keywords:[],checkedAt:'2026-11-01T00:00:00Z'}]);
+  }
+  db.close();
+  const [original,alias,remake,fallback]=ids;
+  const app = createApp(path, {identity:{localEmail:'owner@example.com'},intelligentSearch:{async search(query,movies){
+    const candidates=[alias,original,remake].map((movieId,index)=>({
+      movieId,vector:[1-index*0.1],text:'return',excerpt:'return',
+    }));
+    return rank(query,[1],candidates,movies,2);
+  },async similar(seed,movies){
+    assert.equal(seed.id,original);assert.equal(seed.year,1980);
+    assert.ok(seed.memberIds.includes(alias));assert.ok(!movies.some(movie=>[original,alias,fallback].includes(movie.id)));
+    return rankSimilar(seed,[1],movies.map(movie=>({movieId:movie.id,vector:[.8],excerpt:'Related stored plot'})),movies,new Map());
+  }}});
+  try {
+    app.listen(0,'127.0.0.1'); await once(app,'listening');
+    const base = 'http://127.0.0.1:'+app.address().port;
+    const get=async route=>(await fetch(base+route)).json();
+    const change=async (id,method)=>fetch(base+'/api/watchlist/'+id,{method,headers:{'Content-Type':'application/json'}});
+    const first=await get('/api/browse?search=The+Return&exactTitle=1&limit=1');
+    const second=await get('/api/browse?search=The+Return&exactTitle=1&limit=1&offset=1');
+    assert.equal(first.total,2);
+    assert.deepEqual([first.movies[0].id,second.movies[0].id],[original,remake]);
+    assert.deepEqual(first.movies[0].providers.map(provider=>provider.id).sort(),['a','b','d']);
+    assert.equal((await get('/api/browse?provider=d')).movies[0].id,fallback);
+    assert.equal((await get('/api/browse?search=Another+Film&exactTitle=1')).total,2);
+    const details=await get('/api/movies/'+alias);
+    assert.equal(details.workId,original);
+    assert.equal(details.title,'The Return');
+    assert.equal(details.year,1980);
+    assert.deepEqual(details.listings.map(listing=>listing.provider_id).sort(),['a','b','d']);
+    const search=await get('/api/isearch?q=return');
+    assert.deepEqual(search.results.map(result=>result.id),[alias,remake]);
+    const rankedCards=await get('/api/browse?'+new URLSearchParams({ids:search.results.map(result=>result.id).join(',')}));
+    assert.deepEqual(rankedCards.movies.map(movie=>movie.id),[alias,remake]);
+    assert.equal(rankedCards.movies[0].title,'The Return');
+    assert.equal(rankedCards.movies[0].year,1980);
+    assert.deepEqual(rankedCards.movies[0].providers.map(provider=>provider.id).sort(),['a','b','d']);
+    const scopedCard=(await get('/api/browse?'+new URLSearchParams({ids:String(alias),provider:'b',year:'1979'}))).movies[0];
+    assert.equal(scopedCard.id,alias);
+    assert.equal(scopedCard.title,'The Return');
+    const similar=await get('/api/movies/'+alias+'/similar');
+    assert.deepEqual(similar.seed,{id:original,title:'The Return',year:1980});
+    assert.deepEqual(similar.results.map(movie=>movie.id),[remake]);
+    assert.equal(similar.results[0].title,'The Return');
+    assert.equal(similar.results[0].plot,'A family returns home and confronts an unresolved disappearance.');
+    assert.notEqual(similar.results[0].plot,similar.results[0].excerpt);
+    assert.equal((await get('/api/movies/'+original+'/similar?mode=themes')).results[0].plot,similar.results[0].plot);
+    assert.ok(similar.results[0].reasons.length);assert.equal(similar.basis.visualStyle,false);
+    assert.equal((await get('/api/movies/'+original+'/similar?provider=b')).results.length,0);
+    assert.equal((await get('/api/movies/'+original+'/similar?year=1980')).results.length,0);
+    assert.equal((await fetch(base+'/api/movies/999999/similar')).status,404);
+    assert.equal((await change(alias,'PUT')).status,200);
+    assert.equal((await change(fallback,'PUT')).status,200);
+    assert.deepEqual((await get('/api/watchlist')).items.map(item=>item.movie_id),[original]);
+    assert.equal((await get('/api/browse?list=to-watch&provider=b')).movies[0].id,alias);
+    assert.equal((await change(fallback,'DELETE')).status,200);
+    assert.equal((await get('/api/watchlist')).items.length,0);
   } finally {
     if (app.listening) await new Promise(resolve => app.close(resolve));
     rmSync(folder,{recursive:true,force:true});

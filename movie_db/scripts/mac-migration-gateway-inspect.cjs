@@ -1,0 +1,3 @@
+const {spawnSync}=require('node:child_process');
+const r=spawnSync('ssh',['-i','data/gateway/lightsail.pem','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','UserKnownHostsFile=data/gateway/known_hosts','-o','ConnectTimeout=15','ubuntu@52.3.81.186','sh','-s'],{input:"set -eu\nhostname\nsystemctl is-active nginx frame-media\nsudo -n ss -ltn | grep -E '14318|14319|14328|14329' || true\nsudo -n grep -R -n '14318\\|14319' /etc/nginx/sites-enabled /etc/nginx/conf.d /etc/frame-gateway 2>/dev/null || true\n",encoding:'utf8',windowsHide:true});
+process.stdout.write(r.stdout||'');process.stderr.write(r.stderr||'');process.exitCode=r.status??1;

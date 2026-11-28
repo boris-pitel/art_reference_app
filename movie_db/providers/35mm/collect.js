@@ -42,6 +42,11 @@ export async function collect(options = []) {
       const index = cursor++, item = selected[index];
       try {
         const value = await get(api + 'content', item.url, true);
+        // The public category can retain a stale asset after its detail is removed.
+        if(value.data?.statusCode===404&&value.data?.culture?.toLowerCase()==='en-us'){
+          excluded.push({id:item.id,title:item.title,url:item.url,reason:'Official detail API reports 404; stale catalogue entry requires verification'});
+          continue;
+        }
         const metadata = value.data.content?.title?.trim() ? null : (await get(api + 'content/Meta', item.url, true)).data;
         const row = parseDetails(value.data, item, value.checkedAt, metadata);
         if (row.excluded) excluded.push(row.excluded); else rows[index] = validate([row], {id: '35mm'})[0];

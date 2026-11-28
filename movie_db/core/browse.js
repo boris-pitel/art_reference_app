@@ -1,0 +1,80 @@
+import {directorSuggestions,directorMovieIds} from './directors.js';
+import {createActorSearch} from './actor-search.js';
+import {literaryMovieIds} from './literary-authors.js';
+import {ratingsForWork} from './ratings.js';
+import {readSynologyFiles,synologyProvider} from './synology.js';
+import {titleGroups,uniqueWorks,canonicalPresentation} from './title-groups.js';
+import {filterMovies} from '../isearch/core.js';
+import {searchText,movieGenres,directorIndex,actorIndex,directorNames,directorKey,compareMovies,countryName,productionCountries,displayDirectors} from '../public/catalogue.js';
+import {styles,styleDirectors,styleWorkEligible} from '../public/styles.js';
+const styleKeys=new Set(styles.flatMap(styleDirectors).map(directorKey));
+const filterKeys=['style','styleDirectors','search','exactTitle','director','actor','author','list','provider','type','genre','country','year','excludeDocumentaries','access'];
+function directorCounts(movies,workId,allowed){
+ const works=new Map();
+ for(const movie of movies)for(const key of directorNames(movie.director).map(directorKey)){
+  if(allowed&&!allowed.has(key))continue;
+  if(!works.has(key))works.set(key,new Set());
+  works.get(key).add(workId(movie.id));
+ }
+ return Object.fromEntries([...works].map(([key,ids])=>[key,ids.size]));
+}
+export function createBrowserCatalogue(db,{actorCachePath}={}){
+ let version=null,snapshot=null,queries=new Map();
+ function load(){
+  const current=db.prepare('PRAGMA data_version').get().data_version;if(snapshot&&current===version)return snapshot;
+  const movies=db.prepare('SELECT id,title,year,director,director_scope,country,cast_text,genres_json,content_type,season_count,poster_url FROM movies ORDER BY title COLLATE NOCASE,id').all(),byId=new Map(movies.map(m=>[m.id,m]));
+  const groups=titleGroups(db,movies);
+  for(const movie of movies){
+   const workId=groups.workId(movie.id);
+   if(workId!==movie.id)movie.workId=workId;
+  }
+  const providers=db.prepare('SELECT * FROM providers ORDER BY name').all();
+  const localFiles=readSynologyFiles(db);
+  if(localFiles.length)providers.push(synologyProvider);
+  for(const file of localFiles){const movie=byId.get(file.movieId);if(movie)(movie.providers??=[]).push(synologyProvider);}
+  for(const row of db.prepare('SELECT p.movie_id,p.checked_at,s.id,s.name FROM provider_movies p JOIN providers s ON s.id=p.provider_id').all()){const movie=byId.get(row.movie_id);if(!movie)continue;(movie.providers??=[]).push({id:row.id,name:row.name});if(!movie.checked_at||row.checked_at>movie.checked_at)movie.checked_at=row.checked_at;}
+  let accessSql='SELECT DISTINCT p.movie_id,a.access_type FROM availability a JOIN provider_movies p ON p.id=a.provider_movie_id';
+  if(db.prepare("SELECT name FROM sqlite_master WHERE name='provider_access_options'").get())accessSql+=' UNION SELECT DISTINCT p.movie_id,a.access_type FROM provider_access_options a JOIN provider_movies p ON p.id=a.listing_id';
+  for(const row of db.prepare(accessSql).all()){const movie=byId.get(row.movie_id);if(movie)(movie.access_options??=[]).push({accessType:row.access_type});}
+  const genreSet=new Set(),countrySet=new Set(),yearSet=new Set();
+  for(const movie of movies){movieGenres(movie).forEach(g=>genreSet.add(g));productionCountries(movie.country).forEach(country=>countrySet.add(country));if(movie.year)yearSet.add(movie.year);}
+  const styleTotals=directorCounts(movies,groups.workId,styleKeys);
+  let directors,actors;
+  const indexes={get directors(){return directors??=directorIndex(movies);},get actors(){return actors??=actorIndex(movies);}};
+  snapshot={movies,byId,groups,indexes,actorSearch:createActorSearch(movies,{cachePath:actorCachePath}),providers,meta:{total:groups.total,providers,genres:[...genreSet].sort((a,b)=>a.localeCompare(b)),countries:[...countrySet].sort(),years:[...yearSet].sort((a,b)=>b-a),styleTotals}};
+  version=current;queries.clear();return snapshot;
+ }
+ function eligible(params,saved=new Set()){
+  const state=load(),filters=Object.fromEntries(filterKeys.map(k=>[k,params.get(k)||'']));
+  let candidates=state.movies;
+  if(params.has('ids')){const ids=new Set(params.get('ids').split(',').filter(Boolean).map(Number));candidates=state.movies.filter(m=>ids.has(m.id));}
+  if(filters.author){const ids=literaryMovieIds(db,filters.author),works=new Set([...ids].map(state.groups.workId));candidates=candidates.filter(m=>works.has(state.groups.workId(m.id)));}
+  if(filters.director){const ids=directorMovieIds(db,filters.director);if(ids){candidates=params.has('ids')?candidates.filter(m=>ids.has(m.id)):[...ids].map(id=>state.byId.get(id)).filter(Boolean);filters.director='';}}
+  if(filters.actor){const ids=state.actorSearch.movieIds(filters.actor);candidates=candidates.filter(m=>ids.has(m.id));filters.actor='';}
+  if(filters.list)saved=new Set([...saved].flatMap(state.groups.members));
+  return filterMovies(candidates,filters,saved,state.indexes);
+ }
+ return {invalidate(){snapshot=null;queries.clear();},invalidateQueries(){queries.clear();},meta(){return load().meta;},eligible,groups(){return load().groups;},
+  browse(params,saved=new Set(),{preserveIdsOrder=true}={}){
+   const state=load(),filters=Object.fromEntries(filterKeys.map(k=>[k,params.get(k)||''])),sort=params.get('sort')||'title';
+   const key=JSON.stringify([filters,sort,params.get('ids'),preserveIdsOrder,filters.list?[...saved].sort((a,b)=>a-b):null]);let result=queries.get(key);
+   if(!result){const baseParams=new URLSearchParams(params);baseParams.delete('style');baseParams.delete('styleDirectors');const base=eligible(baseParams,saved).filter(m=>styleWorkEligible(m,filters.style));
+    const counts=filters.style?directorCounts(base,state.groups.workId):{};
+    let rows=filters.style?filterMovies(base,{style:filters.style,styleDirectors:filters.styleDirectors},saved,state.indexes):base;
+    if(preserveIdsOrder&&params.has('ids')&&sort==='title'){const positions=new Map(params.get('ids').split(',').map((id,index)=>[Number(id),index]));rows.sort((a,b)=>positions.get(a.id)-positions.get(b.id));}else rows.sort((a,b)=>compareMovies(a,b,sort)||a.id-b.id);
+    result={rows:uniqueWorks(rows,state.groups.workId),counts};if(queries.size>=12)queries.delete(queries.keys().next().value);queries.set(key,result);
+   }
+   const offset=Math.max(0,Number(params.get('offset'))||0),limit=Math.min(96,Math.max(1,Number(params.get('limit'))||48));
+   const movies=result.rows.slice(offset,offset+limit).map(row=>{
+    const {cast_text,...card}=canonicalPresentation(row,state.byId.get(state.groups.workId(row.id)));
+    const providers=new Map(state.groups.members(row.id).flatMap(id=>state.byId.get(id).providers??[]).map(p=>[p.id,p]));
+    return {...card,providers:[...providers.values()],director_names:displayDirectors(row,state.indexes.directors),ratings:ratingsForWork(db,state.groups.members(row.id))};
+   });
+   return {movies,total:result.rows.length,catalogueTotal:state.groups.total,offset,limit,styleCounts:result.counts};
+  },people(kind,query){const q=searchText(query).trim();if(!q)return [];
+   if(kind!=='actor'&&kind!=='director')throw new Error('Invalid people kind');
+   if(kind==='director')return directorSuggestions(db,q);
+   return load().actorSearch.hints(q);
+  }
+ };
+}

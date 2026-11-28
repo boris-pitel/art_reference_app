@@ -1,0 +1,1 @@
+(async()=>{const base='http://127.0.0.1:4319';for(const fileId of [24,53]){const r=await fetch(base+'/api/playback/dvds/retry',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({fileId})});console.log(fileId+': '+r.status);}})().catch(e=>{console.error(e.message);process.exitCode=1});

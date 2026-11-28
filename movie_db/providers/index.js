@@ -1,3 +1,11 @@
+import * as henri from './henri/index.js';
+import * as azbyka from './azbyka/index.js';
+import * as netflix from './netflix/import.js';
+import * as hulu from './hulu/index.js';
+import * as britbox from './britbox/index.js';
+import * as prime_video from './prime_video/index.js';
+import * as ovid from './ovid/index.js';
+import * as mosfilm from './mosfilm/index.js';
 import * as klassiki from './klassiki/index.js';
 import * as criterion from './criterion/index.js';
 import * as kino from './kino/index.js';
@@ -9,4 +17,5 @@ import * as izzy from './izzy/index.js';
 import * as filmin_pt from './filmin_pt/index.js';
 import * as arrow from './arrow/index.js';
 import * as mhz_choice from './mhz_choice/index.js';
-export const providers = { klassiki, criterion, kino, mubi, bfi_classics, dafilms, '35mm': mm35, izzy, filmin_pt, arrow, mhz_choice };
+import * as tubi from './tubi/index.js';
+export const providers = { henri, prime_video, britbox, ovid, mosfilm, klassiki, criterion, kino, mubi, bfi_classics, dafilms, '35mm': mm35, izzy, filmin_pt, arrow, mhz_choice, netflix, hulu, azbyka, tubi };

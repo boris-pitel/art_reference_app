@@ -1,0 +1,10 @@
+const fs=require('fs');
+(async()=>{const base='http://127.0.0.1:4319',headers={Origin:base,'Content-Type':'application/json'};let s;
+try{const r=await fetch(base+'/api/playback/sessions',{method:'POST',headers,body:JSON.stringify({fileId:24,subtitleStreamIndex:8})});s=await r.json();
+ const result={sessionStatus:r.status,selected:s.selectedSubtitle,english:s.subtitleChoices?.find(x=>x.index===8)};
+ if(!s.src)throw Error(s.error||'No playback source');
+ const master=await(await fetch(base+s.src)).text(),child=master.split('\n').find(x=>x.startsWith('/api/'));
+ const manifest=await(await fetch(base+child)).text(),segment=manifest.split('\n').find(x=>x.startsWith('/api/'));
+ const media=await fetch(base+segment,{signal:AbortSignal.timeout(45000)});result.segmentStatus=media.status;result.segmentBytes=(await media.arrayBuffer()).byteLength;
+ console.log(JSON.stringify(result));fs.writeFileSync('output/cops-subtitles-live-check.json',JSON.stringify(result,null,2));
+}finally{if(s?.id)await fetch(base+'/api/playback/sessions/'+s.id,{method:'DELETE',headers});}})().catch(e=>{console.error(e.message);process.exitCode=1});

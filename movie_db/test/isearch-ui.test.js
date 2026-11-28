@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+import {createRecentSearches} from '../public/recent-searches.js';
+function setup(fetcher){
+ const values=new Map(),history=createRecentSearches({getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)});history.setScope('test@example.com');
+ const events={},nodes={};const $=id=>nodes[id]??=( {value:id==='isearch'?'about painters':'',hidden:false,disabled:false,textContent:'',addEventListener(name,handler){events[id+':'+name]=handler;}} );
+ const context={$,controls:['isearch','sort'],smartResults:[{id:1}],smartSequence:0,smartBusy:false,smartPhase:'complete',smartController:null,styleSelection:'',fetch:fetcher,AbortController,URLSearchParams,clearTimeout,setTimeout,render(){},events,recentSearches:{rememberIntelligent:value=>history.remember('isearch',value)}};
+ const app=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+ const request=app.slice(app.indexOf('async function frameFetch'),app.indexOf('async function json'));
+ const source=app.split('let smartTimer;')[1].split('function setIntelligentSearchOpen')[0];
+ vm.runInNewContext(request+'let smartTimer;'+source,context);return {context,nodes,events,history};
+}
+test('empty completed I-search clears prior matches and stays in search mode until Clear',async()=>{const {context,nodes,history}=setup(async()=>({ok:true,json:async()=>({results:[]})}));await context.runIntelligentSearch();assert.deepEqual(history.list('isearch'),['about painters']);assert.equal(context.smartResults.length,0);assert.equal(context.smartPhase,'complete');assert.equal(context.smartBusy,false);assert.equal(nodes['intelligent-submit'].disabled,false);assert.match(nodes['intelligent-status'].textContent,/No close matches/);context.clearIntelligentSearch();assert.equal(context.smartResults,null);assert.equal(context.smartPhase,'idle');});
+test('failed requests cannot restore the catalogue or leave the submit button disabled',async()=>{const {context}=setup(async()=>{throw new Error('Network failed');});await context.runIntelligentSearch();assert.equal(context.smartResults.length,0);assert.equal(context.smartPhase,'error');assert.equal(context.smartBusy,false);});
+test('an expired Cloudflare session tells the user how to sign in again',async()=>{
+ const {context,nodes}=setup(async (url,options)=>{
+  assert.match(url,/^\/api\/isearch\?/);
+  assert.equal(options.redirect,'manual');
+  return {type:'opaqueredirect',status:0};
+ });
+ await context.runIntelligentSearch();
+ assert.equal(context.smartPhase,'error');
+ assert.match(nodes['intelligent-status'].textContent,/reload this page and sign in/);
+ assert.equal(nodes['intelligent-submit'].disabled,false);
+});
+test('editing results clears old cards and stale responses cannot repopulate them',async()=>{let complete;const {context,nodes,events}=setup(()=>new Promise(resolve=>complete=resolve));const pending=context.runIntelligentSearch();nodes.isearch.value='another description';events['isearch:input']();assert.equal(context.smartResults.length,0);assert.equal(context.smartPhase,'edited');complete({ok:true,json:async()=>({results:[{id:99}]})});await pending;assert.equal(context.smartResults.length,0);assert.equal(context.smartPhase,'edited');assert.equal(context.smartBusy,false);});
+test('recognized-name results explain their evidence rather than claiming plot similarity',async()=>{const {context,nodes}=setup(async()=>({ok:true,json:async()=>({results:[{id:1}],interpretation:{person:{name:'Dostoevsky'}}})}));await context.runIntelligentSearch();assert.match(nodes['intelligent-status'].textContent,/Name matches/);assert.doesNotMatch(nodes['intelligent-status'].textContent,/Closest matches by meaning/);});

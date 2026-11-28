@@ -1,0 +1,11 @@
+import {mkdir,writeFile,readFile} from 'node:fs/promises';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {resolve,join} from 'node:path';
+import {createHash} from 'node:crypto';
+const execute=promisify(execFile),folder=resolve('data/tools/subtitle-sync');await mkdir(folder,{recursive:true});
+const response=await fetch('https://api.github.com/repos/astral-sh/uv/releases/latest',{headers:{'User-Agent':'Frame-subtitle-tools'}});if(!response.ok)throw Error('Cannot read official release');const release=await response.json(),asset=release.assets.find(a=>a.name==='uv-x86_64-pc-windows-msvc.zip');if(!asset)throw Error('Windows release missing');const download=await fetch(asset.browser_download_url);if(!download.ok)throw Error('Cannot download official uv');const bytes=Buffer.from(await download.arrayBuffer());if(asset.digest&&asset.digest!=='sha256:'+createHash('sha256').update(bytes).digest('hex'))throw Error('Release digest mismatch');const archive=join(folder,'uv.zip');await writeFile(archive,bytes);await execute('C:/Windows/System32/tar.exe',['-xf',archive,'-C',folder],{windowsHide:true});
+const env={...process.env,UV_CACHE_DIR:join(folder,'cache'),UV_PYTHON_INSTALL_DIR:join(folder,'python'),UV_PYTHON_BIN_DIR:join(folder,'bin')},uv=join(folder,'uv.exe');
+console.log((await execute(uv,['venv','--python','3.12',join(folder,'venv')],{env,windowsHide:true,timeout:300000,maxBuffer:1024*1024})).stderr);
+console.log((await execute(uv,['pip','install','--python',join(folder,'venv/Scripts/python.exe'),'ffsubsync'],{env,windowsHide:true,timeout:300000,maxBuffer:2*1024*1024})).stderr);
+await writeFile(join(folder,'provenance.json'),JSON.stringify({uv:release.tag_name,source:asset.browser_download_url,digest:asset.digest,installedAt:new Date().toISOString()}));console.log('Local subtitle timing tools prepared.');

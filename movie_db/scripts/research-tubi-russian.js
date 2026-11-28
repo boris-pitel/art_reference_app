@@ -1,0 +1,11 @@
+import {loadEnvFile} from 'node:process';
+import {writeFile,readFile} from 'node:fs/promises';
+import {createTmdb} from '../enrichment/tmdb.js';
+loadEnvFile('.env');
+const root='output/russian-film-hub',client=createTmdb(root+'/tmdb-cache',{token:process.env.TMDB_READ_ACCESS_TOKEN,apiKey:process.env.TMDB_API_KEY,maxRequests:20,intervalMs:500,cacheTtlMs:86400000});
+const params={with_watch_providers:73,watch_region:'US',with_original_language:'ru',sort_by:'popularity.desc'};
+const first=(await client.request('/discover/movie',params)).data;
+if(first.total_pages>20)throw Error('Discovery exceeds research request budget');
+const rows=[...first.results];for(let page=2;page<=first.total_pages;page++)rows.push(...(await client.request('/discover/movie',{...params,page})).data.results);
+const report={at:new Date().toISOString(),source:'TMDb/JustWatch US availability discovery',region:'US',originalLanguage:'ru',providerId:73,total:first.total_results,pages:first.total_pages,rows:rows.map(r=>({tmdbId:r.id,title:r.title,originalTitle:r.original_title,year:Number(r.release_date?.slice(0,4))||null,overview:r.overview}))};
+await writeFile(root+'/tubi-russian-discovery.json',JSON.stringify(report,null,2));console.log(JSON.stringify({total:report.total,pages:report.pages,sample:report.rows.slice(0,12)}));

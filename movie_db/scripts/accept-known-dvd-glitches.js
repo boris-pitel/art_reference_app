@@ -1,0 +1,4 @@
+import {readFile,writeFile} from 'node:fs/promises';
+const file='output/remaining-mkv-conversion-status.json',report=JSON.parse(await readFile(file,'utf8')),diagnosis=JSON.parse(await readFile('output/dvd-source-error-diagnosis.json','utf8'));
+for(const id of [48,55]){const film=report.films.find(f=>f.id===id),check=diagnosis.find(f=>f.id===id);if(!film||!check||check.exitCode!==0||Math.abs(check.decodedSeconds-check.expectedSeconds)>2)throw Error('Full playback diagnosis is incomplete.');film.acceptedSourceDamage={acceptedByOwner:true,acceptedAt:new Date().toISOString(),errorCount:check.errorCount,nearSeconds:[...new Set(check.errors.map(e=>e.nearSeconds))]};film.originalAudioLanguage='rus';film.state=id===48?'verified-awaiting-library-switch':'verified-needs-english-subtitles';}
+await writeFile(file,JSON.stringify(report,null,2));console.log('Owner acceptance recorded; originals remain until replacement playback/subtitle checks pass.');

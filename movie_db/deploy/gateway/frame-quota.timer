@@ -1,0 +1,8 @@
+[Unit]
+Description=Check Frame transfer every ten seconds
+[Timer]
+OnBootSec=15s
+OnUnitActiveSec=10s
+AccuracySec=1s
+[Install]
+WantedBy=timers.target

@@ -67,3 +67,6 @@ The reusable enrichment core supports `country`, `genres` (JSON arrays), and `de
 
 Existing populated fields are protected at write time. Every added field has source evidence in `metadata_enrichment`. Reports, source caches, unresolved titles and timestamped SQLite backups are under ignored `data/backfill` and `data`. They remain local, outside Git. `reviewed-metadata.json` contains source-linked paraphrases checked against provider ID, title and year; add future reviewed exceptions there rather than embedding them in a collector. Missing values remain unresolved when source pages are inaccessible, omit the field, or cannot be matched safely. Source reimports preserve missing optional fields but can replace enrichment when the provider supplies a populated value.
 
+# TMDB subjects and thin plots
+
+TMDB enrichment works across every provider. Run `npm run enrich:tmdb -- --plan` to inspect coverage, then configure credentials and apply a batch. See [TMDB instructions](TMDB.md) for identity matching, backups, caching, request limits and I-search indexing.

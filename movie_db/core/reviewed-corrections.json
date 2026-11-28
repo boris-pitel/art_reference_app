@@ -9,5 +9,16 @@
     "to": "Derek Jarman",
     "sourceUrl": "https://www.bfi.org.uk/film/eda00ac2-a2c7-589d-afb3-0e2331004fec/the-angelic-conversation",
     "reason": "Reviewed official BFI film credit; provider spelling differs"
+  },
+  {
+    "providerId": "prime_video",
+    "providerMovieId": "tv:3034",
+    "title": "Scene of the Crime",
+    "year": 1970,
+    "field": "title",
+    "from": "Scene of the Crime",
+    "to": "Tatort (Scene of the Crime)",
+    "sourceUrl": "https://www.themoviedb.org/tv/3034-tatort",
+    "reason": "Original title distinguishes the full Tatort anthology from the unrelated 1991 series and provider-specific Tatort subseries."
   }
 ]

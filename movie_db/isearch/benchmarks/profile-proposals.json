@@ -1,0 +1,15 @@
+{
+  "reviewStatus":"Editorial proposals for owner review; not approved relevance judgments",
+  "films":[
+    {"id":27911,"summary":"An increasingly bizarre relationship between co-workers and roommates raises questions about unstable identity, dependence, and blurred boundaries between women.","items":[
+      {"label":"Unstable identity and blurred personal boundaries","role":"central","quote":"identity crisis"},
+      {"label":"Dependence and inequality within an intimate relationship","role":"central","quote":"share an increasingly bizarre relationship"},
+      {"label":"Dreams and uncertainty about identity","role":"supporting","quote":"dream sequence"}
+    ]},
+    {"id":2160,"summary":"An actress's private emotional crisis threatens her public performance, while aging and the loss of youth become difficult to separate from the role she must play.","items":[
+      {"label":"Private emotional crisis disrupting public performance","role":"central","quote":"fragile Myrtle must find a way to make the show go on"},
+      {"label":"Fear of aging and the loss of youth","role":"central","quote":"lost youth"},
+      {"label":"Vulnerability within an actress's public life","role":"supporting","quote":"Actress Myrtle Gordon is a functioning alcoholic"}
+    ]}
+  ]
+}

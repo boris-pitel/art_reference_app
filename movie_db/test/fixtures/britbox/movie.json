@@ -1,0 +1,155 @@
+{
+  "type": "movie",
+  "advisoryText": "",
+  "copyright": "",
+  "distributor": "BBC",
+  "description": "Hercule Poirot travels to an exclusive island resort in the Adriatic to investigate the theft of a valuable diamond. But when a famous actress on holiday is murdered, every guest becomes a suspect.",
+  "customMetadata": [],
+  "genrePaths": [
+    "/movies/genres/Mystery"
+  ],
+  "credits": [
+    {
+      "role": "actor",
+      "name": "Peter Ustinov",
+      "path": "/name/Peter_Ustinov",
+      "character": "Hercule Poirot"
+    },
+    {
+      "role": "actor",
+      "name": "Maggie Smith",
+      "path": "/name/Maggie_Smith",
+      "character": "Daphne Castle"
+    },
+    {
+      "role": "actor",
+      "name": "Diana Rigg",
+      "path": "/name/Diana_Rigg",
+      "character": "Arlena Marshall"
+    },
+    {
+      "role": "actor",
+      "name": "Colin Blakely",
+      "path": "/name/Colin_Blakely",
+      "character": "Sir Horace Blatt"
+    },
+    {
+      "role": "actor",
+      "name": "Jane Birkin",
+      "path": "/name/Jane_Birkin",
+      "character": "Christine Redfern"
+    },
+    {
+      "role": "actor",
+      "name": "Nicholas Clay",
+      "path": "/name/Nicholas_Clay",
+      "character": "Patrick Redfern"
+    },
+    {
+      "role": "actor",
+      "name": "Roddy McDowall",
+      "path": "/name/Roddy_McDowall",
+      "character": "Rex Brewster"
+    },
+    {
+      "role": "actor",
+      "name": "Sylvia Miles",
+      "path": "/name/Sylvia_Miles",
+      "character": "Myra Gardener"
+    },
+    {
+      "role": "actor",
+      "name": "James Mason",
+      "path": "/name/James_Mason",
+      "character": "Odell Gardener"
+    },
+    {
+      "role": "actor",
+      "name": "Denis Quilley",
+      "path": "/name/Denis_Quilley",
+      "character": "Kenneth Marshall"
+    },
+    {
+      "role": "writer",
+      "name": "Agatha Christie",
+      "path": "/name/Agatha_Christie",
+      "character": ""
+    },
+    {
+      "role": "director",
+      "name": "Guy Hamilton",
+      "path": "/name/Guy_Hamilton",
+      "character": ""
+    }
+  ],
+  "totalUserRatings": 7,
+  "trailers": [],
+  "id": "23230",
+  "subtype": "",
+  "title": "Evil Under the Sun",
+  "contextualTitle": "Agatha Christie's Evil Under the Sun",
+  "shortDescription": "Hercule Poirot travels to an exclusive island resort in the Adriatic to investigate the theft of a valuable diamond. But when a famous actress on holiday is murdered, every guest becomes a suspect.",
+  "classification": {
+    "code": "TVPG-TV-PG",
+    "name": "TV-PG"
+  },
+  "path": "/movie/Evil_Under_the_Sun_p079xfbq",
+  "watchPath": "/watch/Evil_Under_the_Sun_p079xfbq",
+  "scopes": [
+    "23230",
+    "214",
+    "57357"
+  ],
+  "releaseYear": 1982,
+  "averageUserRating": 6.57,
+  "genres": [
+    "Mystery"
+  ],
+  "duration": 6660,
+  "customId": "p079xfbq",
+  "offers": [
+    {
+      "deliveryType": "None",
+      "resolution": "Unknown",
+      "ownership": "None",
+      "availability": "ComingSoon",
+      "scopes": [
+        "23230"
+      ],
+      "exclusionRules": [],
+      "name": "O15274_Movie ComingSoon Any User - Britbox US",
+      "customFields": {
+        "RelativeAdvancedPeriodTime": "BeforeDealEnd",
+        "ComingSoonOffset": 0,
+        "LocalImages": "214491,198462,198472,198470,198468,198466,199467"
+      }
+    }
+  ],
+  "images": {
+    "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='199467'&EntityType='Item'&EntityId='23230'&Width=1920&Height=1080&ImageUrl=199467",
+    "hero3x1": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='198466'&EntityType='Item'&EntityId='23230'&Width=3840&Height=1280&ImageUrl=198466",
+    "brand": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='198468'&EntityType='Item'&EntityId='23230'&Width=1610&Height=537&ImageUrl=198468",
+    "square": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='198470'&EntityType='Item'&EntityId='23230'&Width=2160&Height=2160&ImageUrl=198470",
+    "poster": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='198472'&EntityType='Item'&EntityId='23230'&Width=1440&Height=2160&ImageUrl=198472",
+    "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='198462'&EntityType='Item'&EntityId='23230'&Width=3840&Height=2160&ImageUrl=198462",
+    "custom2": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='214491'&EntityType='Item'&EntityId='23230'&Width=1620&Height=2160&ImageUrl=214491"
+  },
+  "themes": [],
+  "customFields": {
+    "CCFlag": "True",
+    "DRM": "T",
+    "HDFlag": "False",
+    "IngestionHash": "0263610C3DE4FE825F8A3A9971918B46",
+    "Now": "F",
+    "PayloadId": "23840059,23840060",
+    "PDD": "F",
+    "Premiere": "F",
+    "PrimaryVpid": "p079xfdk",
+    "Scripted": "T",
+    "SubGenre": "Classic Mystery",
+    "Availability": "GeneralAccess",
+    "AvailabilityCTA": "subscribe",
+    "IsComingSoon": "True"
+  },
+  "vams": []
+}

@@ -35,7 +35,11 @@ export async function fetchCatalogue(getPage,report=()=>{}){
   const films=[],excluded=[],ids=new Set();let total=null,pages=null,page=1;
   while(true){
     const result=await getPage(page),p=result.data,meta=p.initialResultsPage?.meta,items=p.initialResultsPage?.results;
-    if(p.initialSortId!=='alphabetical'||p.initialPageNum!==page||!Array.isArray(items)||!items.length||!meta||meta.current_page!==page||!Number.isInteger(meta.total_count)||!Number.isInteger(meta.total_pages))throw new Error('Invalid MUBI catalogue pagination');
+    // Current Browse responses omit the former initialSortId/initialPageNum.
+    // Validate the final response URL and advertised sort options for that shape.
+    const url=new URL(result.url),newShape=p.initialSortId==null&&p.initialPageNum==null;
+    const verifiedRoute=url.origin==='https://mubi.com'&&url.pathname==='/en/browse'&&url.searchParams.get('sort')==='alphabetical'&&url.searchParams.get('page')===String(page)&&p.sorting?.sort_options?.some(o=>o.id==='alphabetical');
+    if((newShape?!verifiedRoute:p.initialSortId!=='alphabetical'||p.initialPageNum!==page)||!Array.isArray(items)||!items.length||!meta||meta.current_page!==page||!Number.isInteger(meta.total_count)||!Number.isInteger(meta.total_pages))throw new Error('Invalid MUBI catalogue pagination');
     if(total!=null&&(meta.total_count!==total||meta.total_pages!==pages))throw new Error('MUBI catalogue changed during collection; retry');
     total=meta.total_count;pages=meta.total_pages;
     if(pages<1||pages>500)throw new Error('Unexpected catalogue size');

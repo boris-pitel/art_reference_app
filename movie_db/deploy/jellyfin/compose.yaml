@@ -1,0 +1,16 @@
+# Preparation template; verify NAS paths, user IDs and available memory before deployment.
+# Official image: https://jellyfin.org/docs/general/installation/advanced/synology/
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:${JELLYFIN_TAG:?Set a verified stable version}
+    container_name: frame-jellyfin
+    user: "${JELLYFIN_UID:?Set dedicated NAS user ID}:${JELLYFIN_GID:?Set NAS group ID}"
+    restart: unless-stopped
+    ports:
+      - "${NAS_LAN_IP:?Set the NAS LAN address}:8096:8096/tcp"
+    volumes:
+      - "${JELLYFIN_CONFIG:?Set a new config directory}:/config"
+      - "${JELLYFIN_CACHE:?Set a new cache directory}:/cache"
+      - "${MOVIES_PATH:?Verify the NAS-local movies path}:/media/movies:ro"
+    # Start without privileged mode, host networking or Docker socket access.
+    # Hardware acceleration can be enabled after checking NAS GPU support.

@@ -1,0 +1,1 @@
+const fs=require('node:fs');const file='playback/dvd.js';let text=fs.readFileSync(file,'utf8');text=text.replace("state:'needs-review',reason:error.code", "state:'needs-review',errorCode:/^[A-Z0-9_]+$/.test(error.code||'')?error.code:'DVD_FAILURE',reason:error.code");fs.writeFileSync(file,text);

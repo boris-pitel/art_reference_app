@@ -1,0 +1,1835 @@
+{
+  "type": "show",
+  "advisoryText": "",
+  "copyright": "",
+  "distributor": "",
+  "description": "Brenda Blethyn stars in this massive hit mystery based on the novels from award-winning author Ann Cleeves. Obsessed with her work and driven by her demons, DCI Vera Stanhope deftly investigates murders only she can solve.",
+  "customMetadata": [
+    {
+      "name": "Metadata",
+      "value": "Brenda Blethyn stars as Vera, the brilliant but irascible investigator obsessed with her work and driven by her own demons. "
+    }
+  ],
+  "genrePaths": [
+    "/tv/genres/Mystery"
+  ],
+  "credits": [
+    {
+      "role": "actor",
+      "name": "Brenda Blethyn",
+      "path": "/name/Brenda_Blethyn",
+      "character": "Vera Stanhope"
+    },
+    {
+      "role": "actor",
+      "name": "Kenny Doughty",
+      "path": "/name/Kenny_Doughty",
+      "character": "Aiden Healy"
+    },
+    {
+      "role": "actor",
+      "name": "Paul Ritter",
+      "path": "/name/Paul_Ritter",
+      "character": "Dr. Billy Cartwright"
+    },
+    {
+      "role": "actor",
+      "name": "Cush Jumbo",
+      "path": "/name/Cush_Jumbo",
+      "character": "Bethany Whelan"
+    },
+    {
+      "role": "actor",
+      "name": "Riley Jones",
+      "path": "/name/Riley_Jones",
+      "character": "DC Mark Edwards"
+    },
+    {
+      "role": "writer",
+      "name": "Ann Cleeves",
+      "path": "/name/Ann_Cleeves",
+      "character": ""
+    },
+    {
+      "role": "actor",
+      "name": "Jon Morrison",
+      "path": "/name/Jon_Morrison",
+      "character": "Kenny Lockhart"
+    },
+    {
+      "role": "actor",
+      "name": "David Leon",
+      "path": "/name/David_Leon",
+      "character": "Joe Ashworth"
+    },
+    {
+      "role": "actor",
+      "name": "Kingsley Ben-Adir",
+      "path": "/name/Kingsley_Ben-Adir",
+      "character": "Dr Marcus Summer"
+    },
+    {
+      "role": "actor",
+      "name": "Ibinabo Jack",
+      "path": "/name/Ibinabo_Jack",
+      "character": "Jacqueline Williams"
+    }
+  ],
+  "seasons": {
+    "id": "13500-seasons",
+    "path": "",
+    "size": 14,
+    "items": [
+      {
+        "type": "season",
+        "id": "31970",
+        "subtype": "",
+        "title": "Vera S1",
+        "contextualTitle": "Season 1",
+        "shortDescription": "Obsessed with her work and driven by her demons, the brilliant but irascible DCI Vera Stanhope applies her caustic wit and guile to cases only she can solve.",
+        "description": "Obsessed with her work and driven by her demons, the brilliant but irascible DCI Vera Stanhope applies her caustic wit and guile to cases only she can solve.",
+        "classification": {
+          "code": "TVPG-TV-14",
+          "name": "TV-14"
+        },
+        "path": "/season/Vera_S1_10086875",
+        "scopes": [
+          "31970",
+          "214",
+          "57357"
+        ],
+        "releaseYear": 2011,
+        "episodeCount": 4,
+        "availableEpisodeCount": 4,
+        "seasonNumber": 1,
+        "showId": "13500",
+        "showTitle": "Vera",
+        "genres": [
+          "Mystery"
+        ],
+        "customId": "10086875",
+        "offers": [
+          {
+            "deliveryType": "None",
+            "resolution": "Unknown",
+            "ownership": "None",
+            "availability": "ComingSoon",
+            "scopes": [
+              "31970"
+            ],
+            "customFields": {
+              "RelativeAdvancedPeriodTime": "BeforeDealEnd",
+              "FirstAvailableDate": "2013-07-31T14:00:00Z",
+              "LocalImages": "316512,316507,315106,315108,315102,315104,426527,316518,246153,245373,245371,245379,245377,246147,245375"
+            }
+          }
+        ],
+        "images": {
+          "block": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='316518'&EntityType='Item'&EntityId='31970'&Width=2560&Height=1920&ImageUrl=316518",
+          "custom2": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='426527'&EntityType='Item'&EntityId='31970'&Width=1920&Height=2560&ImageUrl=426527",
+          "brand": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='315104'&EntityType='Item'&EntityId='31970'&Width=1610&Height=537&ImageUrl=315104",
+          "hero3x1": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='315102'&EntityType='Item'&EntityId='31970'&Width=3840&Height=1280&ImageUrl=315102",
+          "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='315108'&EntityType='Item'&EntityId='31970'&Width=3840&Height=2160&ImageUrl=315108",
+          "square": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='315106'&EntityType='Item'&EntityId='31970'&Width=2400&Height=2400&ImageUrl=315106",
+          "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='316507'&EntityType='Item'&EntityId='31970'&Width=3840&Height=2160&ImageUrl=316507",
+          "poster": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='316512'&EntityType='Item'&EntityId='31970'&Width=1440&Height=2160&ImageUrl=316512"
+        },
+        "themes": [],
+        "customFields": {
+          "IngestionHash": "D2FD5A1D2E76905B6A74F05D021034AA",
+          "Now": "F",
+          "PDD": "F",
+          "Premiere": "F",
+          "Scripted": "T",
+          "SubGenre": "Crime",
+          "NumberOfEpisodes": 4,
+          "IsComingSoon": "True",
+          "UHDFlag": "True"
+        },
+        "vams": [
+          {
+            "images": {
+              "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='363804'&EntityType='Item'&EntityId='48023'&Width=2880&Height=1620&ImageUrl=363804",
+              "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='363806'&EntityType='Item'&EntityId='48023'&Width=2880&Height=1529&ImageUrl=363806"
+            },
+            "offers": [
+              {
+                "customFields": [
+                  {
+                    "key": "RelativeAdvancedPeriodTime",
+                    "value": "BeforeDealEnd"
+                  },
+                  {
+                    "key": "ComingSoonOffset",
+                    "value": "0"
+                  },
+                  {
+                    "key": "LocalImages",
+                    "value": "363806,363804"
+                  }
+                ],
+                "deliveryType": "None",
+                "endDate": "2099-03-31T04:59:00Z",
+                "scopes": [
+                  "48023"
+                ],
+                "exclusionRules": [],
+                "name": "O15274_Program ComingSoon Any User - Britbox US",
+                "availability": "Coming Soon",
+                "ownership": "None",
+                "price": 0,
+                "startDate": "2023-03-14T04:00:00Z",
+                "subscription": ""
+              }
+            ],
+            "scopes": [
+              "48023",
+              "214",
+              "57357"
+            ],
+            "customFields": {
+              "CCFlag": "True",
+              "DRM": "F",
+              "HDFlag": "True",
+              "IngestionHash": "32EC37E1392B8AC4A5E8E63724131AC0",
+              "Now": "F",
+              "Parent": "p053fylw;10086875",
+              "PayloadId": "17166067,17166068,22690823,22690853",
+              "Premiere": "F",
+              "PrimaryVpid": "p0f8pqx4",
+              "SubGenre": "VAM",
+              "Availability": "GeneralAccess",
+              "AvailabilityCTA": "subscribe"
+            },
+            "id": "48023",
+            "type": "program",
+            "media": [
+              {
+                "duration": 1269
+              },
+              {
+                "duration": 1269
+              },
+              {
+                "duration": 1269
+              },
+              {
+                "duration": 1269
+              }
+            ],
+            "shortDescription": "From an exclusive screening in January, Brenda Blethyn and Ann Cleeves discuss Vera's 12th season.",
+            "title": "Brenda Blethyn & Ann Cleeves Talk 'Vera'",
+            "classification": {
+              "code": "TVPG-NR",
+              "name": "NR"
+            },
+            "path": "",
+            "watchPath": "/watch/Brenda_Blethyn_and_Ann_Cleeves_Talk_Vera_48023"
+          }
+        ],
+        "trailers": [],
+        "advisoryText": ""
+      },
+      {
+        "type": "season",
+        "id": "31975",
+        "subtype": "",
+        "title": "Vera S2",
+        "contextualTitle": "Season 2",
+        "shortDescription": "Driven by work and her own personal demons, Vera, along with her trusted and long-suffering colleague, Sergeant Joe Ashworth, is faced with a number of daunting cases.",
+        "description": "Driven by work and her own personal demons, Vera, along with her trusted and long-suffering colleague, Sergeant Joe Ashworth, is faced with a number of daunting cases.",
+        "classification": {
+          "code": "TVPG-TV-14",
+          "name": "TV-14"
+        },
+        "path": "/season/Vera_S2_10086876",
+        "scopes": [
+          "31975",
+          "214",
+          "57357"
+        ],
+        "releaseYear": 2012,
+        "episodeCount": 4,
+        "availableEpisodeCount": 4,
+        "seasonNumber": 2,
+        "showId": "13500",
+        "showTitle": "Vera",
+        "genres": [
+          "Mystery"
+        ],
+        "customId": "10086876",
+        "offers": [
+          {
+            "deliveryType": "None",
+            "resolution": "Unknown",
+            "ownership": "None",
+            "availability": "ComingSoon",
+            "scopes": [
+              "31975"
+            ],
+            "customFields": {
+              "RelativeAdvancedPeriodTime": "BeforeDealEnd",
+              "FirstAvailableDate": "2013-07-31T14:00:00Z",
+              "LocalImages": "316513,316506,315258,315256,315252,315254,322044,316520,246156,245400,245398,245406,245404,246148,245402"
+            }
+          }
+        ],
+        "images": {
+          "block": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='316520'&EntityType='Item'&EntityId='31975'&Width=2560&Height=1920&ImageUrl=316520",
+          "custom2": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='322044'&EntityType='Item'&EntityId='31975'&Width=1920&Height=2560&ImageUrl=322044",
+          "brand": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='315254'&EntityType='Item'&EntityId='31975'&Width=1610&Height=537&ImageUrl=315254",
+          "hero3x1": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='315252'&EntityType='Item'&EntityId='31975'&Width=3840&Height=1280&ImageUrl=315252",
+          "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='315256'&EntityType='Item'&EntityId='31975'&Width=3840&Height=2160&ImageUrl=315256",
+          "square": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='315258'&EntityType='Item'&EntityId='31975'&Width=2400&Height=2400&ImageUrl=315258",
+          "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='316506'&EntityType='Item'&EntityId='31975'&Width=3840&Height=2160&ImageUrl=316506",
+          "poster": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='316513'&EntityType='Item'&EntityId='31975'&Width=1440&Height=2160&ImageUrl=316513"
+        },
+        "themes": [],
+        "customFields": {
+          "IngestionHash": "09BC6B8E72824583079FA21B31F8E7DE",
+          "Now": "F",
+          "PDD": "F",
+          "Premiere": "F",
+          "Scripted": "F",
+          "SubGenre": "Crime",
+          "NumberOfEpisodes": 4,
+          "IsComingSoon": "True",
+          "UHDFlag": "True"
+        },
+        "vams": [],
+        "trailers": [],
+        "advisoryText": ""
+      },
+      {
+        "type": "season",
+        "id": "13501",
+        "subtype": "",
+        "title": "Vera S3",
+        "contextualTitle": "Season 3",
+        "shortDescription": "Multi-award-winning Brenda Blethyn returns as the unorthodox but brilliant DCI Vera Stanhope, investigating more chilling crimes only she can solve.",
+        "description": "Multi-award-winning Brenda Blethyn returns as the unorthodox but brilliant DCI Vera Stanhope, investigating more chilling crimes only she can solve.",
+        "classification": {
+          "code": "TVPG-TV-MA",
+          "name": "TV-MA"
+        },
+        "path": "/season/Vera_S3_p053g1qb",
+        "scopes": [
+          "13501",
+          "214",
+          "57357"
+        ],
+        "releaseYear": 2013,
+        "episodeCount": 4,
+        "availableEpisodeCount": 4,
+        "seasonNumber": 3,
+        "showId": "13500",
+        "showTitle": "Vera",
+        "genres": [
+          "Mystery"
+        ],
+        "customId": "p053g1qb",
+        "offers": [
+          {
+            "deliveryType": "None",
+            "resolution": "Unknown",
+            "ownership": "None",
+            "availability": "ComingSoon",
+            "scopes": [
+              "13501"
+            ],
+            "customFields": {
+              "RelativeAdvancedPeriodTime": "BeforeDealEnd",
+              "FirstAvailableDate": "2013-07-31T14:00:00Z",
+              "LocalImages": "321923,233916,426545,224772,426561,426534,426525,225299,224766,224763,224770,224755,224768"
+            }
+          }
+        ],
+        "images": {
+          "block": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='225299'&EntityType='Item'&EntityId='13501'&Width=2560&Height=1920&ImageUrl=225299",
+          "custom2": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='426525'&EntityType='Item'&EntityId='13501'&Width=1920&Height=2560&ImageUrl=426525",
+          "brand": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='426534'&EntityType='Item'&EntityId='13501'&Width=1610&Height=537&ImageUrl=426534",
+          "hero3x1": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='426561'&EntityType='Item'&EntityId='13501'&Width=3840&Height=1280&ImageUrl=426561",
+          "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='224772'&EntityType='Item'&EntityId='13501'&Width=3483&Height=1959&ImageUrl=224772",
+          "square": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='426545'&EntityType='Item'&EntityId='13501'&Width=2400&Height=2400&ImageUrl=426545",
+          "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='233916'&EntityType='Item'&EntityId='13501'&Width=3840&Height=2160&ImageUrl=233916",
+          "poster": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='321923'&EntityType='Item'&EntityId='13501'&Width=1440&Height=2160&ImageUrl=321923"
+        },
+        "themes": [],
+        "customFields": {
+          "IngestionHash": "D2E574083E27D9512432A46F0D5310CE",
+          "Now": "F",
+          "PDD": "F",
+          "Premiere": "F",
+          "Scripted": "T",
+          "SubGenre": "Crime",
+          "NumberOfEpisodes": 4,
+          "IsComingSoon": "True",
+          "UHDFlag": "True"
+        },
+        "vams": [],
+        "trailers": [],
+        "advisoryText": ""
+      },
+      {
+        "type": "season",
+        "id": "17728",
+        "subtype": "",
+        "title": "Vera S4",
+        "contextualTitle": "Season 4",
+        "shortDescription": "DCI Vera Stanhope and her trusted colleague Joe Ashworth are back in action approaching each new case with unparalleled gusto and a keen sense for catching killers.",
+        "description": "DCI Vera Stanhope and her trusted colleague Joe Ashworth are back in action approaching each new case with unparalleled gusto and a keen sense for catching killers.",
+        "classification": {
+          "code": "TVPG-TV-14",
+          "name": "TV-14"
+        },
+        "path": "/season/Vera_S4_p065s8h4",
+        "scopes": [
+          "17728",
+          "214",
+          "57357"
+        ],
+        "releaseYear": 2014,
+        "episodeCount": 4,
+        "availableEpisodeCount": 4,
+        "seasonNumber": 4,
+        "showId": "13500",
+        "showTitle": "Vera",
+        "genres": [
+          "Mystery"
+        ],
+        "customId": "p065s8h4",
+        "offers": [
+          {
+            "deliveryType": "None",
+            "resolution": "Unknown",
+            "ownership": "None",
+            "availability": "ComingSoon",
+            "scopes": [
+              "17728"
+            ],
+            "customFields": {
+              "RelativeAdvancedPeriodTime": "BeforeDealEnd",
+              "FirstAvailableDate": "2013-07-31T14:00:00Z",
+              "LocalImages": "321927,179481,426546,179479,426563,426539,426526,224779,224759,224754,224775,224762"
+            }
+          }
+        ],
+        "images": {
+          "block": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='224779'&EntityType='Item'&EntityId='17728'&Width=2560&Height=1920&ImageUrl=224779",
+          "custom2": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='426526'&EntityType='Item'&EntityId='17728'&Width=1920&Height=2560&ImageUrl=426526",
+          "brand": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='426539'&EntityType='Item'&EntityId='17728'&Width=1610&Height=537&ImageUrl=426539",
+          "hero3x1": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='426563'&EntityType='Item'&EntityId='17728'&Width=3840&Height=1280&ImageUrl=426563",
+          "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='179479'&EntityType='Item'&EntityId='17728'&Width=1920&Height=1080&ImageUrl=179479",
+          "square": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='426546'&EntityType='Item'&EntityId='17728'&Width=2400&Height=2400&ImageUrl=426546",
+          "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='179481'&EntityType='Item'&EntityId='17728'&Width=1920&Height=1080&ImageUrl=179481",
+          "poster": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='321927'&EntityType='Item'&EntityId='17728'&Width=1440&Height=2160&ImageUrl=321927"
+        },
+        "themes": [],
+        "customFields": {
+          "IngestionHash": "37B6E2C383FD3F444A87798EE4B2D788",
+          "Now": "F",
+          "PDD": "F",
+          "Premiere": "F",
+          "Scripted": "T",
+          "SubGenre": "Crime",
+          "NumberOfEpisodes": 4,
+          "IsComingSoon": "True",
+          "UHDFlag": "True"
+        },
+        "vams": [],
+        "trailers": [],
+        "advisoryText": ""
+      },
+      {
+        "type": "season",
+        "id": "22204",
+        "subtype": "",
+        "title": "Vera S5",
+        "contextualTitle": "Season 5",
+        "shortDescription": "As rumpled and caustic as ever, DCI Vera Stanhope (Brenda Blethyn) returns to take on a string daunting cases and expose the truth at the heart of each crime.",
+        "description": "As rumpled and caustic as ever,  DCI Vera Stanhope (Brenda Blethyn) returns to take on a string daunting cases. Supported by her trusted team and the troubled new recruit DS Aiden Healy, Vera must use all her tenacity and ingenuity to expose the truth at the heart of each crime.",
+        "classification": {
+          "code": "TVPG-TV-14",
+          "name": "TV-14"
+        },
+        "path": "/season/Vera_S5_p070bv7f",
+        "scopes": [
+          "22204",
+          "214",
+          "57357"
+        ],
+        "releaseYear": 2014,
+        "episodeCount": 4,
+        "availableEpisodeCount": 4,
+        "seasonNumber": 5,
+        "showId": "13500",
+        "showTitle": "Vera",
+        "genres": [
+          "Mystery"
+        ],
+        "customId": "p070bv7f",
+        "offers": [
+          {
+            "deliveryType": "None",
+            "resolution": "Unknown",
+            "ownership": "None",
+            "availability": "ComingSoon",
+            "scopes": [
+              "22204"
+            ],
+            "customFields": {
+              "RelativeAdvancedPeriodTime": "BeforeDealEnd",
+              "FirstAvailableDate": "2013-07-31T14:00:00Z",
+              "LocalImages": "321925,194716,426551,195228,194718,194987,426533,224778,224764,224756"
+            }
+          }
+        ],
+        "images": {
+          "block": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='224778'&EntityType='Item'&EntityId='22204'&Width=5120&Height=3840&ImageUrl=224778",
+          "custom2": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='426533'&EntityType='Item'&EntityId='22204'&Width=1920&Height=2560&ImageUrl=426533",
+          "brand": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='194987'&EntityType='Item'&EntityId='22204'&Width=1610&Height=537&ImageUrl=194987",
+          "hero3x1": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='194718'&EntityType='Item'&EntityId='22204'&Width=3840&Height=1280&ImageUrl=194718",
+          "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='195228'&EntityType='Item'&EntityId='22204'&Width=2878&Height=1618&ImageUrl=195228",
+          "square": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='426551'&EntityType='Item'&EntityId='22204'&Width=2400&Height=2400&ImageUrl=426551",
+          "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='194716'&EntityType='Item'&EntityId='22204'&Width=3840&Height=2160&ImageUrl=194716",
+          "poster": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='321925'&EntityType='Item'&EntityId='22204'&Width=1440&Height=2160&ImageUrl=321925"
+        },
+        "themes": [],
+        "customFields": {
+          "IngestionHash": "A7ED3997E5D22C8EA0723A8B75173B88",
+          "Now": "F",
+          "PDD": "F",
+          "Premiere": "F",
+          "Scripted": "T",
+          "SubGenre": "Crime",
+          "NumberOfEpisodes": 4,
+          "IsComingSoon": "True",
+          "UHDFlag": "True"
+        },
+        "vams": [],
+        "trailers": [],
+        "advisoryText": ""
+      },
+      {
+        "type": "season",
+        "id": "31978",
+        "subtype": "",
+        "title": "Vera S6",
+        "contextualTitle": "Season 6",
+        "shortDescription": "DCI Vera Stanhope, DS Aiden Healy, and their team carry out more murder investigations, including cases involving the deaths of an elderly grandmother, a local teenager, and a hit-and-run victim.",
+        "description": "DCI Vera Stanhope, DS Aiden Healy, and their team carry out more murder investigations, including cases involving the deaths of an elderly grandmother, a local teenager, and a hit-and-run victim.",
+        "classification": {
+          "code": "TVPG-TV-14",
+          "name": "TV-14"
+        },
+        "path": "/season/Vera_S6_10086877",
+        "scopes": [
+          "31978",
+          "214",
+          "57357"
+        ],
+        "releaseYear": 2016,
+        "episodeCount": 4,
+        "availableEpisodeCount": 4,
+        "seasonNumber": 6,
+        "showId": "13500",
+        "showTitle": "Vera",
+        "genres": [
+          "Mystery"
+        ],
+        "customId": "10086877",
+        "offers": [
+          {
+            "deliveryType": "None",
+            "resolution": "Unknown",
+            "ownership": "None",
+            "availability": "ComingSoon",
+            "scopes": [
+              "31978"
+            ],
+            "customFields": {
+              "RelativeAdvancedPeriodTime": "BeforeDealEnd",
+              "FirstAvailableDate": "2013-07-31T14:00:00Z",
+              "LocalImages": "316515,316509,315120,315122,315116,315118,316524,316521,246155,245421,245419,245427,245425,246149,245423"
+            }
+          }
+        ],
+        "images": {
+          "block": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='316521'&EntityType='Item'&EntityId='31978'&Width=2560&Height=1920&ImageUrl=316521",
+          "custom2": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='316524'&EntityType='Item'&EntityId='31978'&Width=1920&Height=2560&ImageUrl=316524",
+          "brand": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='315118'&EntityType='Item'&EntityId='31978'&Width=1610&Height=537&ImageUrl=315118",
+          "hero3x1": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='315116'&EntityType='Item'&EntityId='31978'&Width=3840&Height=1280&ImageUrl=315116",
+          "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='315122'&EntityType='Item'&EntityId='31978'&Width=3840&Height=2160&ImageUrl=315122",
+          "square": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='315120'&EntityType='Item'&EntityId='31978'&Width=2400&Height=2400&ImageUrl=315120",
+          "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='316509'&EntityType='Item'&EntityId='31978'&Width=3840&Height=2160&ImageUrl=316509",
+          "poster": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='316515'&EntityType='Item'&EntityId='31978'&Width=1440&Height=2160&ImageUrl=316515"
+        },
+        "themes": [],
+        "customFields": {
+          "IngestionHash": "29568C21BA82F63E3CF7BEB0144995EB",
+          "Now": "F",
+          "PDD": "F",
+          "Premiere": "F",
+          "Scripted": "F",
+          "SubGenre": "Crime",
+          "NumberOfEpisodes": 4,
+          "IsComingSoon": "True",
+          "UHDFlag": "True"
+        },
+        "vams": [],
+        "trailers": [],
+        "advisoryText": ""
+      },
+      {
+        "type": "season",
+        "id": "31985",
+        "subtype": "",
+        "title": "Vera S7",
+        "contextualTitle": "Season 7",
+        "shortDescription": "Vera and her team are drawn into four more compelling mysteries, including the death of a wildlife ranger, left alone overnight on a remote and inaccessible island.",
+        "description": "Vera and her team are drawn into four more compelling mysteries, including the death of a wildlife ranger, left alone overnight on a remote and inaccessible island.",
+        "classification": {
+          "code": "TVPG-TV-14",
+          "name": "TV-14"
+        },
+        "path": "/season/Vera_S7_10086878",
+        "scopes": [
+          "31985",
+          "214",
+          "57357"
+        ],
+        "releaseYear": 2017,
+        "episodeCount": 4,
+        "availableEpisodeCount": 4,
+        "seasonNumber": 7,
+        "showId": "13500",
+        "showTitle": "Vera",
+        "genres": [
+          "Mystery"
+        ],
+        "customId": "10086878",
+        "offers": [
+          {
+            "deliveryType": "None",
+            "resolution": "Unknown",
+            "ownership": "None",
+            "availability": "ComingSoon",
+            "scopes": [
+              "31985"
+            ],
+            "customFields": {
+              "RelativeAdvancedPeriodTime": "BeforeDealEnd",
+              "FirstAvailableDate": "2013-07-31T14:00:00Z",
+              "LocalImages": "353574,353568,353576,353578,353570,353572,353582,353580"
+            }
+          }
+        ],
+        "images": {
+          "block": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='353580'&EntityType='Item'&EntityId='31985'&Width=2560&Height=1920&ImageUrl=353580",
+          "custom2": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='353582'&EntityType='Item'&EntityId='31985'&Width=1920&Height=2560&ImageUrl=353582",
+          "brand": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='353572'&EntityType='Item'&EntityId='31985'&Width=1610&Height=537&ImageUrl=353572",
+          "hero3x1": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='353570'&EntityType='Item'&EntityId='31985'&Width=3840&Height=1280&ImageUrl=353570",
+          "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='353578'&EntityType='Item'&EntityId='31985'&Width=3840&Height=2160&ImageUrl=353578",
+          "square": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='353576'&EntityType='Item'&EntityId='31985'&Width=2400&Height=2400&ImageUrl=353576",
+          "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='353568'&EntityType='Item'&EntityId='31985'&Width=3840&Height=2160&ImageUrl=353568",
+          "poster": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='353574'&EntityType='Item'&EntityId='31985'&Width=1440&Height=2160&ImageUrl=353574"
+        },
+        "themes": [],
+        "customFields": {
+          "IngestionHash": "58EEBC90612D04CCAC85D890F89C0643",
+          "Now": "F",
+          "PDD": "F",
+          "Premiere": "F",
+          "Scripted": "T",
+          "SubGenre": "Crime",
+          "NumberOfEpisodes": 4,
+          "IsComingSoon": "True",
+          "UHDFlag": "True"
+        },
+        "vams": [],
+        "trailers": [],
+        "advisoryText": ""
+      },
+      {
+        "type": "season",
+        "id": "15720",
+        "subtype": "",
+        "title": "Vera Season 8",
+        "contextualTitle": "Season 8",
+        "shortDescription": "Led by Brenda Blethyn as the unorthodox but brilliant DCI Vera Stanhope, ITV’s top-rating crime drama returns for an eighth series.",
+        "description": "Led by Brenda Blethyn as the unorthodox but brilliant DCI Vera Stanhope, ITV’s top-rated crime drama returns for an eighth season. Based on the bestselling novels by Ann Cleeves, Vera and her team are drawn into four more compelling cases: the body of a police officer found in an abattoir, a mysterious car crash, a suburban backyard murder, and the death of a teenage boy.",
+        "classification": {
+          "code": "TVPG-TV-14",
+          "name": "TV-14"
+        },
+        "path": "/season/Vera_Season_8_p05rh5jl",
+        "scopes": [
+          "15720",
+          "214",
+          "57357"
+        ],
+        "releaseYear": 2018,
+        "episodeCount": 4,
+        "availableEpisodeCount": 4,
+        "seasonNumber": 8,
+        "showId": "13500",
+        "showTitle": "Vera",
+        "genres": [
+          "Mystery"
+        ],
+        "customId": "p05rh5jl",
+        "offers": [
+          {
+            "deliveryType": "None",
+            "resolution": "Unknown",
+            "ownership": "None",
+            "availability": "ComingSoon",
+            "scopes": [
+              "15720"
+            ],
+            "customFields": {
+              "RelativeAdvancedPeriodTime": "BeforeDealEnd",
+              "FirstAvailableDate": "2013-07-31T14:00:00Z",
+              "LocalImages": "324314,174101,426549,174099,193389,224791,426537,224802,224800,224794"
+            }
+          }
+        ],
+        "images": {
+          "custom2": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='426537'&EntityType='Item'&EntityId='15720'&Width=1920&Height=2560&ImageUrl=426537",
+          "hero3x1": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='193389'&EntityType='Item'&EntityId='15720'&Width=3840&Height=1280&ImageUrl=193389",
+          "square": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='426549'&EntityType='Item'&EntityId='15720'&Width=2400&Height=2400&ImageUrl=426549",
+          "block": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='224802'&EntityType='Item'&EntityId='15720'&Width=5120&Height=3840&ImageUrl=224802",
+          "brand": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='224791'&EntityType='Item'&EntityId='15720'&Width=1610&Height=537&ImageUrl=224791",
+          "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='174101'&EntityType='Item'&EntityId='15720'&Width=1920&Height=1080&ImageUrl=174101",
+          "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='174099'&EntityType='Item'&EntityId='15720'&Width=1920&Height=1080&ImageUrl=174099",
+          "poster": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='324314'&EntityType='Item'&EntityId='15720'&Width=1440&Height=2160&ImageUrl=324314"
+        },
+        "themes": [],
+        "customFields": {
+          "IngestionHash": "1B70532CD14B83767E39CAED684A093C",
+          "Now": "F",
+          "PDD": "T",
+          "Premiere": "T",
+          "Scripted": "T",
+          "SubGenre": "Crime",
+          "NumberOfEpisodes": 4,
+          "IsComingSoon": "True",
+          "UHDFlag": "True"
+        },
+        "vams": [],
+        "trailers": [],
+        "advisoryText": ""
+      },
+      {
+        "type": "season",
+        "id": "21717",
+        "subtype": "",
+        "title": "Vera Season 9",
+        "contextualTitle": "Season 9",
+        "shortDescription": "In the ninth season of Britain's #1 TV mystery, Vera (Brenda Blethyn) will be confronted with four more tragic and intriguing murder cases. From new faces to cold cases.",
+        "description": "In the ninth season of Britain's #1 TV mystery, Vera (Brenda Blethyn) will be confronted with four more tragic and intriguing murder cases. From new faces to cold cases.",
+        "classification": {
+          "code": "TVPG-TV-MA",
+          "name": "TV-MA"
+        },
+        "path": "/season/Vera_Season_9_p06w3q74",
+        "scopes": [
+          "21717",
+          "214",
+          "57357"
+        ],
+        "releaseYear": 2019,
+        "episodeCount": 4,
+        "availableEpisodeCount": 4,
+        "seasonNumber": 9,
+        "showId": "13500",
+        "showTitle": "Vera",
+        "genres": [
+          "Mystery"
+        ],
+        "customId": "p06w3q74",
+        "offers": [
+          {
+            "deliveryType": "None",
+            "resolution": "Unknown",
+            "ownership": "None",
+            "availability": "ComingSoon",
+            "scopes": [
+              "21717"
+            ],
+            "customFields": {
+              "RelativeAdvancedPeriodTime": "BeforeDealEnd",
+              "FirstAvailableDate": "2013-07-31T14:00:00Z",
+              "LocalImages": "322048,192019,426535,192151,193385,195025,322050,193443,224795,224790"
+            }
+          }
+        ],
+        "images": {
+          "custom2": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='322050'&EntityType='Item'&EntityId='21717'&Width=3840&Height=5120&ImageUrl=322050",
+          "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='192151'&EntityType='Item'&EntityId='21717'&Width=3840&Height=2160&ImageUrl=192151",
+          "square": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='426535'&EntityType='Item'&EntityId='21717'&Width=2400&Height=2400&ImageUrl=426535",
+          "poster": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='322048'&EntityType='Item'&EntityId='21717'&Width=1440&Height=2160&ImageUrl=322048",
+          "block": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='193443'&EntityType='Item'&EntityId='21717'&Width=2880&Height=2160&ImageUrl=193443",
+          "brand": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='195025'&EntityType='Item'&EntityId='21717'&Width=1610&Height=537&ImageUrl=195025",
+          "hero3x1": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='193385'&EntityType='Item'&EntityId='21717'&Width=3840&Height=1280&ImageUrl=193385",
+          "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='192019'&EntityType='Item'&EntityId='21717'&Width=1920&Height=1080&ImageUrl=192019"
+        },
+        "themes": [],
+        "customFields": {
+          "IngestionHash": "8921F013E62F5A6714284565CA472138",
+          "Now": "F",
+          "PDD": "F",
+          "Premiere": "T",
+          "Scripted": "T",
+          "SubGenre": "Crime",
+          "NumberOfEpisodes": 4,
+          "IsComingSoon": "True",
+          "UHDFlag": "True"
+        },
+        "vams": [],
+        "trailers": [],
+        "advisoryText": ""
+      },
+      {
+        "type": "season",
+        "id": "25133",
+        "subtype": "",
+        "title": "Vera S10",
+        "contextualTitle": "Season 10",
+        "shortDescription": "Unconventional and unadorned, Vera’s manner belies her knack for catching killers. She and her close-knit team pursue the truth in four all-new cases.",
+        "description": "Unconventional and unadorned, Vera’s manner belies her knack for catching killers. She and her close-knit team pursue the truth in four all-new cases.",
+        "classification": {
+          "code": "TVPG-TV-14",
+          "name": "TV-14"
+        },
+        "path": "/season/Vera_S10_p07tsklz",
+        "scopes": [
+          "25133",
+          "214",
+          "57357"
+        ],
+        "releaseYear": 2020,
+        "episodeCount": 4,
+        "availableEpisodeCount": 4,
+        "seasonNumber": 10,
+        "showId": "13500",
+        "showTitle": "Vera",
+        "genres": [
+          "Mystery"
+        ],
+        "customId": "p07tsklz",
+        "offers": [
+          {
+            "deliveryType": "None",
+            "resolution": "Unknown",
+            "ownership": "None",
+            "availability": "ComingSoon",
+            "scopes": [
+              "25133"
+            ],
+            "customFields": {
+              "RelativeAdvancedPeriodTime": "BeforeDealEnd",
+              "FirstAvailableDate": "2013-07-31T14:00:00Z",
+              "LocalImages": "209976,209972,209978,209974,209980,209982,426523,224796"
+            }
+          }
+        ],
+        "images": {
+          "block": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='224796'&EntityType='Item'&EntityId='25133'&Width=5120&Height=3840&ImageUrl=224796",
+          "custom2": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='426523'&EntityType='Item'&EntityId='25133'&Width=1920&Height=2560&ImageUrl=426523",
+          "brand": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='209982'&EntityType='Item'&EntityId='25133'&Width=1610&Height=537&ImageUrl=209982",
+          "hero3x1": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='209980'&EntityType='Item'&EntityId='25133'&Width=3840&Height=1280&ImageUrl=209980",
+          "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='209974'&EntityType='Item'&EntityId='25133'&Width=3840&Height=2160&ImageUrl=209974",
+          "square": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='209978'&EntityType='Item'&EntityId='25133'&Width=2160&Height=2160&ImageUrl=209978",
+          "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='209972'&EntityType='Item'&EntityId='25133'&Width=3840&Height=2160&ImageUrl=209972",
+          "poster": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='209976'&EntityType='Item'&EntityId='25133'&Width=1440&Height=2160&ImageUrl=209976"
+        },
+        "themes": [],
+        "customFields": {
+          "DLFlag": "False",
+          "IngestionHash": "2927A3896533981282F6D595E41AC4F3",
+          "Now": "F",
+          "PDD": "F",
+          "Premiere": "T",
+          "Scripted": "T",
+          "SubGenre": "Crime",
+          "NumberOfEpisodes": 4,
+          "IsComingSoon": "True",
+          "UHDFlag": "True"
+        },
+        "vams": [],
+        "trailers": [],
+        "advisoryText": ""
+      },
+      {
+        "type": "season",
+        "id": "38884",
+        "subtype": "",
+        "title": "Vera S11",
+        "contextualTitle": "Season 11",
+        "shortDescription": "DCI Vera Stanhope and her team continue to fearlessly take on new cases involving betrayal, obsession, and long-buried secrets.",
+        "description": "DCI Vera Stanhope and her team continue to fearlessly take on new cases involving betrayal, obsession, and long-buried secrets.",
+        "classification": {
+          "code": "TVPG-TV-14",
+          "name": "TV-14"
+        },
+        "path": "/season/Vera_S11_10096237",
+        "scopes": [
+          "38884",
+          "214",
+          "57357"
+        ],
+        "releaseYear": 2021,
+        "episodeCount": 6,
+        "availableEpisodeCount": 6,
+        "seasonNumber": 11,
+        "showId": "13500",
+        "showTitle": "Vera",
+        "genres": [
+          "Mystery"
+        ],
+        "customId": "10096237",
+        "offers": [
+          {
+            "deliveryType": "None",
+            "resolution": "Unknown",
+            "ownership": "None",
+            "availability": "ComingSoon",
+            "scopes": [
+              "38884"
+            ],
+            "customFields": {
+              "RelativeAdvancedPeriodTime": "BeforeDealEnd",
+              "FirstAvailableDate": "2013-07-31T14:00:00Z",
+              "LocalImages": "305483,305477,305485,305487,305479,305481,426564,305489,304825,316901,304817,304815,304823,316903,304821,304813,304819"
+            }
+          }
+        ],
+        "images": {
+          "block": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='305489'&EntityType='Item'&EntityId='38884'&Width=2560&Height=1920&ImageUrl=305489",
+          "custom2": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='426564'&EntityType='Item'&EntityId='38884'&Width=1920&Height=2560&ImageUrl=426564",
+          "brand": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='305481'&EntityType='Item'&EntityId='38884'&Width=1284&Height=445&ImageUrl=305481",
+          "hero3x1": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='305479'&EntityType='Item'&EntityId='38884'&Width=3840&Height=1280&ImageUrl=305479",
+          "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='305487'&EntityType='Item'&EntityId='38884'&Width=3840&Height=2160&ImageUrl=305487",
+          "square": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='305485'&EntityType='Item'&EntityId='38884'&Width=2400&Height=2400&ImageUrl=305485",
+          "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='305477'&EntityType='Item'&EntityId='38884'&Width=3840&Height=2160&ImageUrl=305477",
+          "poster": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='305483'&EntityType='Item'&EntityId='38884'&Width=1440&Height=2160&ImageUrl=305483"
+        },
+        "themes": [],
+        "customFields": {
+          "IngestionHash": "AA48856D8F5FFEE09808CA85F27F7CC8",
+          "Now": "F",
+          "PDD": "F",
+          "Premiere": "T",
+          "Scripted": "T",
+          "SubGenre": "Crime",
+          "NumberOfEpisodes": 6,
+          "IsComingSoon": "True",
+          "UHDFlag": "True"
+        },
+        "vams": [],
+        "trailers": [
+          {
+            "images": {
+              "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='305305'&EntityType='Item'&EntityId='38975'&Width=5352&Height=3010&ImageUrl=305305",
+              "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='305307'&EntityType='Item'&EntityId='38975'&Width=5352&Height=3010&ImageUrl=305307"
+            },
+            "id": "38975",
+            "type": "trailer",
+            "media": [
+              {
+                "duration": 31
+              },
+              {
+                "duration": 31
+              },
+              {
+                "duration": 31
+              },
+              {
+                "duration": 31
+              }
+            ],
+            "shortDescription": "Britain's #1 detective is back - unafraid, unconventional, and unmatched. Vera uncovers family tensions, jealousies, and lies as she investigates several murders throughout Northumberland.",
+            "title": "Vera S11 Trailer",
+            "classification": {
+              "code": "TVPG-NR",
+              "name": "NR"
+            },
+            "path": "",
+            "watchPath": "/watch/Vera_S11_Trailer_38975"
+          }
+        ],
+        "advisoryText": ""
+      },
+      {
+        "type": "season",
+        "id": "47172",
+        "subtype": "",
+        "title": "Vera S12",
+        "contextualTitle": "Season 12",
+        "shortDescription": "Vera is back! Award-winning actress Brenda Blethyn dons her iconic mac and hat to uncover lies, betrayals and deadly secrets as Ann Cleeves’ brilliant and unorthodox detective.",
+        "description": "Vera is back! Award-winning actress Brenda Blethyn dons her iconic mac and hat to uncover lies, betrayals and deadly secrets as Ann Cleeves’ brilliant and unorthodox detective.",
+        "classification": {
+          "code": "TVPG-TV-14",
+          "name": "TV-14"
+        },
+        "path": "/season/Vera_S12_10153506",
+        "scopes": [
+          "47172",
+          "214",
+          "57357"
+        ],
+        "releaseYear": 2023,
+        "episodeCount": 5,
+        "availableEpisodeCount": 5,
+        "seasonNumber": 12,
+        "showId": "13500",
+        "showTitle": "Vera",
+        "genres": [
+          "Mystery"
+        ],
+        "customId": "10153506",
+        "offers": [
+          {
+            "deliveryType": "None",
+            "resolution": "Unknown",
+            "ownership": "None",
+            "availability": "ComingSoon",
+            "scopes": [
+              "47172"
+            ],
+            "customFields": {
+              "RelativeAdvancedPeriodTime": "BeforeDealEnd",
+              "FirstAvailableDate": "2013-07-31T14:00:00Z",
+              "LocalImages": "358382,358376,358384,358386,358378,358380,358390,358388,387415,387411,387413"
+            }
+          }
+        ],
+        "images": {
+          "block": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='358388'&EntityType='Item'&EntityId='47172'&Width=2560&Height=1920&ImageUrl=358388",
+          "custom2": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='358390'&EntityType='Item'&EntityId='47172'&Width=1920&Height=2560&ImageUrl=358390",
+          "brand": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='358380'&EntityType='Item'&EntityId='47172'&Width=1610&Height=537&ImageUrl=358380",
+          "hero3x1": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='358378'&EntityType='Item'&EntityId='47172'&Width=3840&Height=1280&ImageUrl=358378",
+          "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='358386'&EntityType='Item'&EntityId='47172'&Width=3840&Height=2160&ImageUrl=358386",
+          "square": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='358384'&EntityType='Item'&EntityId='47172'&Width=2400&Height=2400&ImageUrl=358384",
+          "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='358376'&EntityType='Item'&EntityId='47172'&Width=3840&Height=2160&ImageUrl=358376",
+          "poster": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='358382'&EntityType='Item'&EntityId='47172'&Width=1440&Height=2160&ImageUrl=358382"
+        },
+        "themes": [],
+        "customFields": {
+          "IngestionHash": "9B8F3453128A52233A75867296BCE5AD",
+          "Now": "T",
+          "PDD": "T",
+          "Premiere": "T",
+          "Scripted": "T",
+          "SubGenre": "Crime",
+          "NumberOfEpisodes": 5,
+          "IsComingSoon": "True",
+          "UHDFlag": "True"
+        },
+        "vams": [],
+        "trailers": [
+          {
+            "images": {
+              "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='393463'&EntityType='Item'&EntityId='52078'&Width=3833&Height=2156&ImageUrl=393463",
+              "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='393468'&EntityType='Item'&EntityId='52078'&Width=3840&Height=2160&ImageUrl=393468"
+            },
+            "id": "52078",
+            "type": "trailer",
+            "media": [
+              {
+                "duration": 31
+              },
+              {
+                "duration": 31
+              }
+            ],
+            "shortDescription": "In the much-anticipated new season, award-winning actress Brenda Blethyn dons her iconic mac and hat to uncover lies, betrayals and deadly secrets as Ann Cleeves’ brilliant and unorthodox detective.",
+            "title": "Vera S12 Trailer",
+            "classification": {
+              "code": "TVPG-NR",
+              "name": "NR"
+            },
+            "path": "",
+            "watchPath": "/watch/Vera_S12_Trailer_52078"
+          }
+        ],
+        "advisoryText": ""
+      },
+      {
+        "type": "season",
+        "id": "51737",
+        "subtype": "",
+        "title": "Vera S13",
+        "contextualTitle": "Season 13",
+        "shortDescription": "BAFTA® and Golden Globe® winner Brenda Blethyn dons her iconic mac and hat to return as the unorthodox but brilliantly perceptive Detective Chief Inspector Vera Stanhope in this hit crime drama.",
+        "description": "BAFTA® and Golden Globe® winner Brenda Blethyn dons her iconic mac and hat to return as the unorthodox but brilliantly perceptive Detective Chief Inspector Vera Stanhope in this hit crime drama.",
+        "classification": {
+          "code": "TVPG-TV-MA",
+          "name": "TV-MA"
+        },
+        "path": "/season/Vera_S13_10176130",
+        "scopes": [
+          "51737",
+          "214",
+          "57357"
+        ],
+        "releaseYear": 2024,
+        "episodeCount": 3,
+        "availableEpisodeCount": 3,
+        "seasonNumber": 13,
+        "showId": "13500",
+        "showTitle": "Vera",
+        "genres": [
+          "Mystery"
+        ],
+        "customId": "10176130",
+        "offers": [
+          {
+            "deliveryType": "None",
+            "resolution": "Unknown",
+            "ownership": "None",
+            "availability": "ComingSoon",
+            "scopes": [
+              "51737"
+            ],
+            "customFields": {
+              "RelativeAdvancedPeriodTime": "BeforeDealEnd",
+              "LocalImages": "390784,390778,390786,390788,390780,390782,390792,390790"
+            }
+          }
+        ],
+        "images": {
+          "block": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='390790'&EntityType='Item'&EntityId='51737'&Width=2560&Height=1920&ImageUrl=390790",
+          "brand": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='390782'&EntityType='Item'&EntityId='51737'&Width=1610&Height=537&ImageUrl=390782",
+          "custom2": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='390792'&EntityType='Item'&EntityId='51737'&Width=1920&Height=2560&ImageUrl=390792",
+          "hero3x1": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='390780'&EntityType='Item'&EntityId='51737'&Width=3840&Height=1280&ImageUrl=390780",
+          "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='390788'&EntityType='Item'&EntityId='51737'&Width=3840&Height=2160&ImageUrl=390788",
+          "square": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='390786'&EntityType='Item'&EntityId='51737'&Width=2400&Height=2400&ImageUrl=390786",
+          "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='390778'&EntityType='Item'&EntityId='51737'&Width=3840&Height=2160&ImageUrl=390778",
+          "poster": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='390784'&EntityType='Item'&EntityId='51737'&Width=1440&Height=2160&ImageUrl=390784"
+        },
+        "themes": [],
+        "customFields": {
+          "IngestionHash": "5D0FE63272DA5BD4741D6A1D6219709C",
+          "Now": "F",
+          "PDD": "F",
+          "Premiere": "T",
+          "Scripted": "T",
+          "SubGenre": "Crime",
+          "NumberOfEpisodes": 3,
+          "IsComingSoon": "True",
+          "UHDFlag": "True"
+        },
+        "vams": [],
+        "trailers": [
+          {
+            "images": {
+              "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='421644'&EntityType='Item'&EntityId='55789'&Width=3840&Height=2160&ImageUrl=421644"
+            },
+            "id": "55789",
+            "type": "trailer",
+            "media": [
+              {
+                "duration": 30
+              },
+              {
+                "duration": 30
+              },
+              {
+                "duration": 30
+              },
+              {
+                "duration": 30
+              },
+              {
+                "duration": 30
+              }
+            ],
+            "shortDescription": "Vera commences its 13th series, seeing Brenda Blethyn step back in the trench coat as DCI Vera Stanhope to solve another set of mysteries based on the best-selling novels by Ann Cleeves.",
+            "title": "Vera S13 Trailer",
+            "classification": {
+              "code": "TVPG-NR",
+              "name": "NR"
+            },
+            "path": "",
+            "watchPath": "/watch/Vera_S13_Trailer_55789"
+          }
+        ],
+        "advisoryText": ""
+      },
+      {
+        "type": "season",
+        "id": "54922",
+        "subtype": "",
+        "title": "Vera S14",
+        "contextualTitle": "Season 14",
+        "shortDescription": "Vera Stanhope faces career-defining decisions, a missing child, and two intense cases in an emotional and thrilling final season of Vera.",
+        "description": "In Vera's final season, DCI Vera Stanhope tackles two gripping cases: a young ex-prisoner's murder and a high-profile cold case. With her team tested like never before, Vera faces personal and professional challenges, reflecting on her past and uncertain future.",
+        "classification": {
+          "code": "TVPG-TV-14",
+          "name": "TV-14"
+        },
+        "path": "/season/Vera_S14_10235123",
+        "scopes": [
+          "54922",
+          "214",
+          "57357"
+        ],
+        "releaseYear": 2025,
+        "episodeCount": 2,
+        "availableEpisodeCount": 2,
+        "seasonNumber": 14,
+        "showId": "13500",
+        "showTitle": "Vera",
+        "genres": [
+          "Mystery"
+        ],
+        "customId": "10235123",
+        "offers": [
+          {
+            "deliveryType": "None",
+            "resolution": "Unknown",
+            "ownership": "None",
+            "availability": "ComingSoon",
+            "scopes": [
+              "54922"
+            ],
+            "customFields": {
+              "RelativeAdvancedPeriodTime": "BeforeDealEnd",
+              "LocalImages": "415010,415004,1398983,415014,415006,415008,415018,415016,415012"
+            }
+          }
+        ],
+        "images": {
+          "block": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='415016'&EntityType='Item'&EntityId='54922'&Width=2560&Height=1920&ImageUrl=415016",
+          "brand": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='415008'&EntityType='Item'&EntityId='54922'&Width=1610&Height=537&ImageUrl=415008",
+          "custom2": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='415018'&EntityType='Item'&EntityId='54922'&Width=1920&Height=2560&ImageUrl=415018",
+          "hero3x1": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='415006'&EntityType='Item'&EntityId='54922'&Width=3840&Height=1280&ImageUrl=415006",
+          "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='415014'&EntityType='Item'&EntityId='54922'&Width=3840&Height=2160&ImageUrl=415014",
+          "square": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='1398983'&EntityType='Item'&EntityId='54922'&Width=3000&Height=3000&ImageUrl=1398983",
+          "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='415004'&EntityType='Item'&EntityId='54922'&Width=3840&Height=2160&ImageUrl=415004",
+          "poster": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='415010'&EntityType='Item'&EntityId='54922'&Width=1440&Height=2160&ImageUrl=415010"
+        },
+        "themes": [],
+        "customFields": {
+          "IngestionHash": "A6067CD359E2BEA9040C59F0DD839138",
+          "Now": "F",
+          "PDD": "F",
+          "Premiere": "F",
+          "Scripted": "F",
+          "SubGenre": "Crime",
+          "NumberOfEpisodes": 2,
+          "IsComingSoon": "True",
+          "UHDFlag": "True"
+        },
+        "vams": [],
+        "trailers": [
+          {
+            "images": {
+              "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='415453'&EntityType='Item'&EntityId='54976'&Width=3840&Height=2160&ImageUrl=415453"
+            },
+            "id": "54976",
+            "type": "trailer",
+            "media": [
+              {
+                "duration": 30
+              },
+              {
+                "duration": 30
+              },
+              {
+                "duration": 30
+              },
+              {
+                "duration": 30
+              },
+              {
+                "duration": 29
+              }
+            ],
+            "shortDescription": "The first of two compelling final chapters in the crime drama starring Brenda Blethyn as DCI Vera Stanhope bids farewell.",
+            "title": "Vera S14 Trailer",
+            "classification": {
+              "code": "TVPG-TV-G",
+              "name": "TV-G"
+            },
+            "path": "",
+            "watchPath": "/watch/Vera_S14_Trailer_54976"
+          }
+        ],
+        "advisoryText": ""
+      }
+    ],
+    "paging": {
+      "page": 1,
+      "size": 200,
+      "total": 1,
+      "options": {
+        "pageSize": 200
+      }
+    }
+  },
+  "totalUserRatings": 61,
+  "trailers": [],
+  "id": "13500",
+  "subtype": "",
+  "title": "Vera",
+  "contextualTitle": "Vera",
+  "shortDescription": "Brenda Blethyn stars in this massive hit mystery based on the novels from award-winning author Ann Cleeves. Obsessed with her work, DCI Vera Stanhope deftly investigates murders only she can solve.",
+  "tagline": "Binge the full series",
+  "path": "/show/Vera_p053fylw",
+  "scopes": [
+    "13500",
+    "214",
+    "57357"
+  ],
+  "releaseYear": 2011,
+  "availableSeasonCount": 14,
+  "genres": [
+    "Mystery"
+  ],
+  "customId": "p053fylw",
+  "offers": [],
+  "images": {
+    "block": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='426499'&EntityType='Item'&EntityId='13500'&Width=2560&Height=1920&ImageUrl=426499",
+    "custom2": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='426501'&EntityType='Item'&EntityId='13500'&Width=1920&Height=2560&ImageUrl=426501",
+    "brand": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='426503'&EntityType='Item'&EntityId='13500'&Width=1610&Height=537&ImageUrl=426503",
+    "hero3x1": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='426557'&EntityType='Item'&EntityId='13500'&Width=3840&Height=1280&ImageUrl=426557",
+    "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='426505'&EntityType='Item'&EntityId='13500'&Width=3840&Height=2160&ImageUrl=426505",
+    "square": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='426507'&EntityType='Item'&EntityId='13500'&Width=2400&Height=2400&ImageUrl=426507",
+    "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='426509'&EntityType='Item'&EntityId='13500'&Width=3840&Height=2160&ImageUrl=426509",
+    "poster": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='1398987'&EntityType='Item'&EntityId='13500'&Width=2000&Height=3000&ImageUrl=1398987"
+  },
+  "themes": [],
+  "customFields": {
+    "IngestionHash": "F975849D9097A7CA493A155DE35D887C",
+    "Now": "F",
+    "Premiere": "F",
+    "Scripted": "F",
+    "SubGenre": "Crime",
+    "NumberOfEpisodes": 56,
+    "YearRange": "2011-2025",
+    "IsComingSoon": "True",
+    "UHDFlag": "True",
+    "Availability": "GeneralAccess",
+    "AvailabilityCTA": "subscribe"
+  },
+  "vams": [
+    {
+      "images": {
+        "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='363804'&EntityType='Item'&EntityId='48023'&Width=2880&Height=1620&ImageUrl=363804",
+        "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='png'&Quality=85&ImageId='363806'&EntityType='Item'&EntityId='48023'&Width=2880&Height=1529&ImageUrl=363806"
+      },
+      "offers": [
+        {
+          "customFields": [
+            {
+              "key": "RelativeAdvancedPeriodTime",
+              "value": "BeforeDealEnd"
+            },
+            {
+              "key": "ComingSoonOffset",
+              "value": "0"
+            },
+            {
+              "key": "LocalImages",
+              "value": "363806,363804"
+            }
+          ],
+          "deliveryType": "None",
+          "endDate": "2099-03-31T04:59:00Z",
+          "scopes": [
+            "48023"
+          ],
+          "exclusionRules": [],
+          "name": "O15274_Program ComingSoon Any User - Britbox US",
+          "availability": "Coming Soon",
+          "ownership": "None",
+          "price": 0,
+          "startDate": "2023-03-14T04:00:00Z",
+          "subscription": ""
+        }
+      ],
+      "scopes": [
+        "48023",
+        "214",
+        "57357"
+      ],
+      "customFields": {
+        "CCFlag": "True",
+        "DRM": "F",
+        "HDFlag": "True",
+        "IngestionHash": "32EC37E1392B8AC4A5E8E63724131AC0",
+        "Now": "F",
+        "Parent": "p053fylw;10086875",
+        "PayloadId": "17166067,17166068,22690823,22690853",
+        "Premiere": "F",
+        "PrimaryVpid": "p0f8pqx4",
+        "SubGenre": "VAM",
+        "Availability": "GeneralAccess",
+        "AvailabilityCTA": "subscribe"
+      },
+      "id": "48023",
+      "type": "program",
+      "media": [
+        {
+          "duration": 1269
+        },
+        {
+          "duration": 1269
+        },
+        {
+          "duration": 1269
+        },
+        {
+          "duration": 1269
+        }
+      ],
+      "shortDescription": "From an exclusive screening in January, Brenda Blethyn and Ann Cleeves discuss Vera's 12th season.",
+      "title": "Brenda Blethyn & Ann Cleeves Talk 'Vera'",
+      "classification": {
+        "code": "TVPG-NR",
+        "name": "NR"
+      },
+      "path": "",
+      "watchPath": "/watch/Brenda_Blethyn_and_Ann_Cleeves_Talk_Vera_48023"
+    },
+    {
+      "images": {
+        "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='417287'&EntityType='Item'&EntityId='55217'&Width=1358&Height=760&ImageUrl=417287",
+        "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='417301'&EntityType='Item'&EntityId='55217'&Width=1358&Height=760&ImageUrl=417301"
+      },
+      "offers": [
+        {
+          "customFields": [
+            {
+              "key": "RelativeAdvancedPeriodTime",
+              "value": "BeforeDealEnd"
+            },
+            {
+              "key": "ComingSoonOffset",
+              "value": "0"
+            },
+            {
+              "key": "LocalImages",
+              "value": "417301,417287"
+            }
+          ],
+          "deliveryType": "None",
+          "endDate": "2099-01-09T17:00:00Z",
+          "scopes": [
+            "55217"
+          ],
+          "exclusionRules": [],
+          "name": "O15274_Program ComingSoon Any User - Britbox US",
+          "availability": "Coming Soon",
+          "ownership": "None",
+          "price": 0,
+          "startDate": "2025-01-09T17:00:00Z",
+          "subscription": ""
+        }
+      ],
+      "scopes": [
+        "55217",
+        "214",
+        "57357"
+      ],
+      "customFields": {
+        "CCFlag": "True",
+        "DLFlag": [
+          "AU",
+          "ZA",
+          "NO",
+          "SE",
+          "DK",
+          "FI"
+        ],
+        "DRM": "F",
+        "HDFlag": "True",
+        "IngestionHash": "7BF672E0A552D7C382458E7A2C8A9636",
+        "Now": "F",
+        "Parent": "p053fylw",
+        "PayloadId": 22693336,
+        "Premiere": "F",
+        "PrimaryVpid": "p0kgjvmn",
+        "SubGenre": "VAM",
+        "Availability": "GeneralAccess",
+        "AvailabilityCTA": "subscribe"
+      },
+      "id": "55217",
+      "type": "program",
+      "media": [
+        {
+          "duration": 581
+        },
+        {
+          "duration": 581
+        },
+        {
+          "duration": 581
+        },
+        {
+          "duration": 581
+        }
+      ],
+      "shortDescription": "Celebrate the end of Vera by taking a look back at the hit series and an inside glimpse of the final season.",
+      "title": "Vera: The End Of An Era",
+      "classification": {
+        "code": "TVPG-NR",
+        "name": "NR"
+      },
+      "path": "",
+      "watchPath": "/watch/Vera_The_End_Of_An_Era_55217"
+    },
+    {
+      "images": {
+        "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='417284'&EntityType='Item'&EntityId='55214'&Width=1362&Height=765&ImageUrl=417284",
+        "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='417293'&EntityType='Item'&EntityId='55214'&Width=1362&Height=765&ImageUrl=417293"
+      },
+      "offers": [
+        {
+          "customFields": [
+            {
+              "key": "RelativeAdvancedPeriodTime",
+              "value": "BeforeDealEnd"
+            },
+            {
+              "key": "ComingSoonOffset",
+              "value": "0"
+            },
+            {
+              "key": "LocalImages",
+              "value": "417293,417284"
+            }
+          ],
+          "deliveryType": "None",
+          "endDate": "2029-01-09T17:00:00Z",
+          "scopes": [
+            "55214"
+          ],
+          "exclusionRules": [],
+          "name": "O15274_Program ComingSoon Any User - Britbox US",
+          "availability": "Coming Soon",
+          "ownership": "None",
+          "price": 0,
+          "startDate": "2025-01-09T17:00:00Z",
+          "subscription": ""
+        }
+      ],
+      "scopes": [
+        "55214",
+        "214",
+        "57357"
+      ],
+      "customFields": {
+        "CCFlag": "True",
+        "DLFlag": [
+          "AU",
+          "ZA",
+          "NO",
+          "SE",
+          "DK",
+          "FI"
+        ],
+        "DRM": "F",
+        "HDFlag": "True",
+        "IngestionHash": "18D1C350FBE6DE01553BFE139A9888D8",
+        "Now": "F",
+        "Parent": "p053fylw",
+        "PayloadId": "22693516,22693528",
+        "Premiere": "F",
+        "PrimaryVpid": "p0kgjy2v",
+        "SubGenre": "VAM",
+        "Availability": "GeneralAccess",
+        "AvailabilityCTA": "subscribe"
+      },
+      "id": "55214",
+      "type": "program",
+      "media": [
+        {
+          "duration": 214
+        },
+        {
+          "duration": 214
+        },
+        {
+          "duration": 214
+        },
+        {
+          "duration": 214
+        }
+      ],
+      "shortDescription": "Look back at highlights of this hit series.",
+      "title": "Vera Highlights",
+      "classification": {
+        "code": "TVPG-NR",
+        "name": "NR"
+      },
+      "path": "",
+      "watchPath": "/watch/Vera_Highlights_55214"
+    },
+    {
+      "images": {
+        "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='417286'&EntityType='Item'&EntityId='55215'&Width=1366&Height=768&ImageUrl=417286",
+        "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='417295'&EntityType='Item'&EntityId='55215'&Width=1366&Height=768&ImageUrl=417295"
+      },
+      "offers": [
+        {
+          "customFields": [
+            {
+              "key": "RelativeAdvancedPeriodTime",
+              "value": "BeforeDealEnd"
+            },
+            {
+              "key": "ComingSoonOffset",
+              "value": "0"
+            },
+            {
+              "key": "LocalImages",
+              "value": "417295,417286"
+            }
+          ],
+          "deliveryType": "None",
+          "endDate": "2099-01-09T17:00:00Z",
+          "scopes": [
+            "55215"
+          ],
+          "exclusionRules": [],
+          "name": "O15274_Program ComingSoon Any User - Britbox US",
+          "availability": "Coming Soon",
+          "ownership": "None",
+          "price": 0,
+          "startDate": "2025-01-09T17:00:00Z",
+          "subscription": ""
+        }
+      ],
+      "scopes": [
+        "55215",
+        "214",
+        "57357"
+      ],
+      "customFields": {
+        "CCFlag": "True",
+        "DLFlag": [
+          "AU",
+          "ZA",
+          "NO",
+          "SE",
+          "DK",
+          "FI"
+        ],
+        "DRM": "F",
+        "HDFlag": "True",
+        "IngestionHash": "3E92A0C980F3BC650E20A9B54C900032",
+        "Now": "F",
+        "Parent": "p053fylw",
+        "PayloadId": 22693790,
+        "Premiere": "F",
+        "PrimaryVpid": "p0kgjyjj",
+        "SubGenre": "VAM",
+        "Availability": "GeneralAccess",
+        "AvailabilityCTA": "subscribe"
+      },
+      "id": "55215",
+      "type": "program",
+      "media": [
+        {
+          "duration": 204
+        },
+        {
+          "duration": 204
+        },
+        {
+          "duration": 204
+        },
+        {
+          "duration": 204
+        }
+      ],
+      "shortDescription": "Ann Cleeves, writer of the Vera novels, speaks to the impact of Vera the series and the character worldwide.",
+      "title": "Vera International Appeal",
+      "classification": {
+        "code": "TVPG-NR",
+        "name": "NR"
+      },
+      "path": "",
+      "watchPath": "/watch/Vera_International_Appeal_55215"
+    },
+    {
+      "images": {
+        "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='417288'&EntityType='Item'&EntityId='55218'&Width=1362&Height=767&ImageUrl=417288",
+        "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='417298'&EntityType='Item'&EntityId='55218'&Width=1362&Height=767&ImageUrl=417298"
+      },
+      "offers": [
+        {
+          "customFields": [
+            {
+              "key": "RelativeAdvancedPeriodTime",
+              "value": "BeforeDealEnd"
+            },
+            {
+              "key": "ComingSoonOffset",
+              "value": "0"
+            },
+            {
+              "key": "LocalImages",
+              "value": "417298,417288"
+            }
+          ],
+          "deliveryType": "None",
+          "endDate": "2099-01-09T17:00:00Z",
+          "scopes": [
+            "55218"
+          ],
+          "exclusionRules": [],
+          "name": "O15274_Program ComingSoon Any User - Britbox US",
+          "availability": "Coming Soon",
+          "ownership": "None",
+          "price": 0,
+          "startDate": "2025-01-09T17:00:00Z",
+          "subscription": ""
+        }
+      ],
+      "scopes": [
+        "55218",
+        "214",
+        "57357"
+      ],
+      "customFields": {
+        "CCFlag": "True",
+        "DLFlag": [
+          "AU",
+          "ZA",
+          "NO",
+          "SE",
+          "DK",
+          "FI"
+        ],
+        "DRM": "F",
+        "HDFlag": "True",
+        "IngestionHash": "03406671881A7128BC605CD3BFCFA862",
+        "Now": "F",
+        "Parent": "p053fylw",
+        "PayloadId": 22693489,
+        "Premiere": "F",
+        "PrimaryVpid": "p0kgjz6p",
+        "SubGenre": "VAM",
+        "Availability": "GeneralAccess",
+        "AvailabilityCTA": "subscribe"
+      },
+      "id": "55218",
+      "type": "program",
+      "media": [
+        {
+          "duration": 188
+        },
+        {
+          "duration": 188
+        },
+        {
+          "duration": 188
+        },
+        {
+          "duration": 188
+        }
+      ],
+      "shortDescription": "Cast and crew speak to the diverse landscapes from a cinematic perspective.",
+      "title": "Vera Locations",
+      "classification": {
+        "code": "TVPG-NR",
+        "name": "NR"
+      },
+      "path": "",
+      "watchPath": "/watch/Vera_Locations_55218"
+    },
+    {
+      "images": {
+        "tile": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='417283'&EntityType='Item'&EntityId='55216'&Width=1362&Height=765&ImageUrl=417283",
+        "wallpaper": "https://prod9-static.bbus-static.com/api/shain/v1/dataservice/ResizeImage/$value?Format='jpg'&Quality=85&ImageId='417296'&EntityType='Item'&EntityId='55216'&Width=1362&Height=765&ImageUrl=417296"
+      },
+      "offers": [
+        {
+          "customFields": [
+            {
+              "key": "RelativeAdvancedPeriodTime",
+              "value": "BeforeDealEnd"
+            },
+            {
+              "key": "ComingSoonOffset",
+              "value": "0"
+            },
+            {
+              "key": "LocalImages",
+              "value": "417296,417283"
+            }
+          ],
+          "deliveryType": "None",
+          "endDate": "2099-01-09T17:00:00Z",
+          "scopes": [
+            "55216"
+          ],
+          "exclusionRules": [],
+          "name": "O15274_Program ComingSoon Any User - Britbox US",
+          "availability": "Coming Soon",
+          "ownership": "None",
+          "price": 0,
+          "startDate": "2025-01-09T17:00:00Z",
+          "subscription": ""
+        }
+      ],
+      "scopes": [
+        "55216",
+        "214",
+        "57357"
+      ],
+      "customFields": {
+        "CCFlag": "True",
+        "DLFlag": [
+          "AU",
+          "ZA",
+          "NO",
+          "SE",
+          "DK",
+          "FI"
+        ],
+        "DRM": "F",
+        "HDFlag": "True",
+        "IngestionHash": "D67A7A3FC06E134EF21BDF584383CFF4",
+        "Now": "F",
+        "Parent": "p053fylw",
+        "PayloadId": 22693009,
+        "Premiere": "F",
+        "PrimaryVpid": "p0kgjzx5",
+        "SubGenre": "VAM",
+        "Availability": "GeneralAccess",
+        "AvailabilityCTA": "subscribe"
+      },
+      "id": "55216",
+      "type": "program",
+      "media": [
+        {
+          "duration": 241
+        },
+        {
+          "duration": 241
+        },
+        {
+          "duration": 241
+        },
+        {
+          "duration": 241
+        }
+      ],
+      "shortDescription": "Cast and creatives describe the iconic character in their own words.",
+      "title": "The Charm of Vera Stanhope",
+      "classification": {
+        "code": "TVPG-NR",
+        "name": "NR"
+      },
+      "path": "",
+      "watchPath": "/watch/The_Charm_of_Vera_Stanhope_55216"
+    }
+  ]
+}

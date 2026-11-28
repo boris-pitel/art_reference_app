@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+test('opening To Watch clears restrictive filters and refreshes all saved IDs',async()=>{
+ const ids=['list','sort','isearch','style','search','director','actor','provider','genre','country','year','type'];
+ const nodes=Object.fromEntries(ids.map(id=>[id,{value:id==='list'?'to-watch':id==='sort'?'newest':'restrictive',addEventListener(){}}]));
+ let cleared=false,renders=0;
+ nodes['exclude-documentaries']={checked:true};
+ nodes['exact-title']={checked:true};
+ nodes['open-watchlist']={};nodes.list.value='';
+ const context={controls:ids,$:id=>nodes[id],clearIntelligentSearch:()=>{cleared=true;nodes.isearch.value='';},renderStyleDirectors(){},render(){renders++;},document:{querySelectorAll:()=>[]},json:async()=>({items:[{movie_id:1},{movie_id:2},{movie_id:3}]}),Set,smartResults:null,smartBusy:false};
+ const source=readFileSync(new URL('../public/app.js',import.meta.url),'utf8').split('async function changeCatalogueList()')[1].split('function browseDirector')[0];
+ vm.runInNewContext('async function changeCatalogueList()'+source,context);
+ await nodes['open-watchlist'].onclick();assert.equal(cleared,true);assert.equal(nodes.list.value,'to-watch');assert.equal(nodes.sort.value,'newest');
+ for(const id of ids.filter(id=>!['list','sort'].includes(id)))assert.equal(nodes[id].value,'');
+ assert.equal(context.watchlist.size,3);assert.equal(context.styleSelection,'');assert.equal(renders,2);
+ assert.equal(nodes['exclude-documentaries'].checked,false);
+ assert.equal(nodes['exact-title'].checked,false);
+ await nodes['open-watchlist'].onclick();assert.equal(nodes.list.value,'');assert.equal(renders,3);
+});

@@ -1,0 +1,2 @@
+const fs=require('node:fs'),{spawnSync}=require('node:child_process');
+const r=spawnSync('ssh',['-i','data/gateway/lightsail.pem','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','UserKnownHostsFile=data/gateway/known_hosts','-o','ConnectTimeout=15','ubuntu@52.3.81.186','sh','-s'],{input:fs.readFileSync(process.argv[2],'utf8'),encoding:'utf8',windowsHide:true,maxBuffer:2*1024*1024});process.stdout.write(r.stdout||'');process.stderr.write(r.stderr||'');process.exitCode=r.status??1;

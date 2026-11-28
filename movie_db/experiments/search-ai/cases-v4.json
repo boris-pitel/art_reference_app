@@ -1,0 +1,238 @@
+[
+  {
+    "id": "casablanca-memory",
+    "query": "a group of expats in nazi occupied Morocco",
+    "movieId": 18825,
+    "title": "Casablanca",
+    "director": "Michael Curtiz",
+    "priorManualEnrichment": true
+  },
+  {
+    "id": "kanal-memory",
+    "query": "polish movie about Warsaw uprising. Fighters are hiding in the sewage system",
+    "movieId": 7498,
+    "title": "Sewer",
+    "director": "Andrzej Wajda"
+  },
+  {
+    "id": "sebastian-memory",
+    "query": "a man dies from sex change operation his step son cries",
+    "movieId": 39103,
+    "title": "The Adventures of Sebastian Cole",
+    "director": "Tod Williams",
+    "priorManualEnrichment": true
+  },
+  {
+    "id": "persona-story",
+    "query": "a famous actress stops speaking and a nurse cares for her in a house by the sea",
+    "movieId": 24208,
+    "title": "Persona",
+    "director": "Ingmar Bergman"
+  },
+  {
+    "id": "autumn-sonata-story",
+    "query": "a pianist mother visits her adult daughter and they confront each other about their painful past",
+    "movieId": 28457,
+    "title": "Autumn Sonata",
+    "director": "Ingmar Bergman"
+  },
+  {
+    "id": "wild-strawberries-story",
+    "query": "an elderly doctor travels to receive an honorary degree and remembers his life and first love",
+    "movieId": 21864,
+    "title": "Wild Strawberries",
+    "director": "Ingmar Bergman"
+  },
+  {
+    "id": "bicycle-thieves-story",
+    "query": "a poor father and his young son search Rome for the stolen bicycle he needs for his new job",
+    "movieId": 19826,
+    "title": "Bicycle Thieves",
+    "director": "Vittorio De Sica"
+  },
+  {
+    "id": "godfather-story",
+    "query": "a young man takes over his family's mafia business after an attempt to kill his father",
+    "movieId": 25987,
+    "title": "The Godfather",
+    "director": "Francis Ford Coppola"
+  },
+  {
+    "id": "rear-window-story",
+    "query": "an injured photographer watches his neighbours from his apartment and suspects a murder",
+    "movieId": 21127,
+    "title": "Rear Window",
+    "director": "Alfred Hitchcock"
+  },
+  {
+    "id": "citizen-kane-story",
+    "query": "a powerful newspaper owner dies and a reporter tries to understand his final word Rosebud",
+    "movieId": 18471,
+    "title": "Citizen Kane",
+    "director": "Orson Welles"
+  },
+  {
+    "id": "third-man-story",
+    "query": "a writer arrives in postwar Vienna to meet an old friend but learns he has supposedly died",
+    "movieId": 20039,
+    "title": "The Third Man",
+    "director": "Carol Reed"
+  },
+  {
+    "id": "apartment-story",
+    "query": "an office clerk lends his apartment to his bosses for their affairs to help his career",
+    "movieId": 22559,
+    "title": "The Apartment",
+    "director": "Billy Wilder"
+  },
+  {
+    "id": "some-like-it-hot-story",
+    "query": "two musicians witness a gang killing and disguise themselves as women to join an all female band",
+    "movieId": 22277,
+    "title": "Some Like It Hot",
+    "director": "Billy Wilder"
+  },
+  {
+    "id": "la-strada-story",
+    "query": "a gentle young woman travels through Italy performing with a cruel circus strongman",
+    "movieId": 21158,
+    "title": "La Strada",
+    "director": "Federico Fellini"
+  },
+  {
+    "id": "eight-half-story",
+    "query": "an Italian film director cannot make his next movie and retreats into memories and fantasies about women",
+    "movieId": 23206,
+    "title": "8½",
+    "director": "Federico Fellini"
+  },
+  {
+    "id": "confession-story",
+    "query": "a loyal communist government minister is tortured into a false confession during a Stalinist show trial in Czechoslovakia",
+    "movieId": 25325,
+    "title": "The Confession",
+    "director": "Costa-Gavras"
+  },
+  {
+    "id": "confession-imperfect-memory",
+    "query": "a Hungarian communist government official is arrested and forced by Stalin's secret police to confess to crimes he did not commit",
+    "movieId": 25325,
+    "title": "The Confession",
+    "director": "Costa-Gavras",
+    "imperfectMemory": true
+  },
+  {
+    "id": "theorem-story",
+    "query": "a mysterious attractive visitor seduces the members of a wealthy Italian family then disappears",
+    "movieId": 24808,
+    "title": "Theorem",
+    "director": "Pier Paolo Pasolini"
+  },
+  {
+    "id": "his-girl-friday-dialogue",
+    "query": "The last man who said that to me was Archie Leach",
+    "movieId": 18259,
+    "title": "His Girl Friday",
+    "director": "Howard Hawks"
+  },
+  {
+    "id": "living-dead-dialogue",
+    "query": "They're coming to get you Barbara",
+    "movieId": 2063,
+    "title": "Night of the Living Dead",
+    "director": "George A. Romero"
+  },
+  {
+    "id": "fresh-seventh-seal",
+    "query": "a soldier comes home during an epidemic and plays chess against death to delay his end",
+    "movieId": 21726,
+    "title": "The Seventh Seal",
+    "director": "Ingmar Bergman",
+    "cohort": "fresh",
+    "plotInformed": true
+  },
+  {
+    "id": "fresh-rashomon",
+    "query": "people give incompatible accounts of the same violent encounter involving a bandit and a married couple",
+    "movieId": 2379,
+    "title": "Rashomon",
+    "director": "Akira Kurosawa",
+    "cohort": "fresh",
+    "plotInformed": true
+  },
+  {
+    "id": "fresh-tokyo-story",
+    "query": "old parents visit their grown children in a city but everyone is too busy except their widowed daughter in law",
+    "movieId": 20943,
+    "title": "Tokyo Story",
+    "director": "Yasujirō Ozu",
+    "cohort": "fresh",
+    "plotInformed": true
+  },
+  {
+    "id": "fresh-400-blows",
+    "query": "a neglected schoolboy in Paris drifts into petty crime and clashes with adults who will not understand him",
+    "movieId": 22316,
+    "title": "The 400 Blows",
+    "director": "François Truffaut",
+    "cohort": "fresh",
+    "plotInformed": true
+  },
+  {
+    "id": "fresh-stalker",
+    "query": "a guide leads two men past soldiers into a forbidden landscape toward a room that grants deepest wishes",
+    "movieId": 28742,
+    "title": "Stalker",
+    "director": "Andrei Tarkovsky",
+    "cohort": "fresh",
+    "plotInformed": true
+  },
+  {
+    "id": "fresh-blow-up",
+    "query": "a fashion photographer enlarges pictures taken outdoors and begins to suspect he unknowingly photographed a killing",
+    "movieId": 24264,
+    "title": "Blow-Up",
+    "director": "Michelangelo Antonioni",
+    "cohort": "fresh",
+    "plotInformed": true
+  },
+  {
+    "id": "fresh-algiers",
+    "query": "an urban independence movement fights French colonial troops with bombings and the army uses brutal interrogation",
+    "movieId": 24178,
+    "title": "The Battle of Algiers",
+    "director": "Gillo Pontecorvo",
+    "cohort": "fresh",
+    "plotInformed": true
+  },
+  {
+    "id": "fresh-m",
+    "query": "a murderer targets children and both the police and the criminal underworld hunt him because he disrupts the city",
+    "movieId": 16637,
+    "title": "M",
+    "director": "Fritz Lang",
+    "cohort": "fresh",
+    "plotInformed": true
+  },
+  {
+    "id": "fresh-modern-times",
+    "query": "an unlucky factory worker cannot keep up with industrial machinery and tries to make a home with a young woman",
+    "movieId": 17434,
+    "title": "Modern Times",
+    "director": "Charlie Chaplin",
+    "cohort": "fresh",
+    "plotInformed": true,
+    "equivalentMovieIds": [
+      1936
+    ]
+  },
+  {
+    "id": "fresh-vertigo",
+    "query": "a detective afraid of heights follows a woman for an old friend and develops an obsession with her",
+    "movieId": 22061,
+    "title": "Vertigo",
+    "director": "Alfred Hitchcock",
+    "cohort": "fresh",
+    "plotInformed": true
+  }
+]

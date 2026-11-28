@@ -11,6 +11,7 @@ export function validate(records, provider) {
     const row = { ...input };
     function fail(message) { throw new Error(`Record ${index + 1}: ${message}`); }
     if (row.providerId !== provider.id) fail('providerId does not match selected provider');
+    if(row.directorScope!=null&&!['work','series_episodes'].includes(row.directorScope))fail('Invalid director credit scope');
     if (row.contentType != null && !['film','series'].includes(row.contentType)) fail('Invalid contentType');
     if (row.seasonCount != null && (!Number.isInteger(row.seasonCount) || row.seasonCount < 1 || row.seasonCount > 1000 || row.contentType !== 'series')) fail('Invalid seasonCount');
     for (const field of ['providerMovieId', 'title', 'watchUrl', 'sourceUrl', 'checkedAt']) {
@@ -41,6 +42,7 @@ export function validate(records, provider) {
     if (row.posterUrl) url(row.posterUrl, 'posterUrl');
     if (!/^\d{4}-\d{2}-\d{2}T/.test(row.checkedAt) || !Number.isFinite(Date.parse(row.checkedAt))) fail('Invalid checkedAt');
     if (!Array.isArray(row.offers)) fail('offers must be an array');
+    if(row.accessOptions!=null){if(!Array.isArray(row.accessOptions))fail('Invalid accessOptions');const accessSeen=new Set();for(const option of row.accessOptions){if(!/^[A-Z]{2}$/.test(option.countryCode)||!['subscription','channel_subscription','rent','buy','free','ads'].includes(option.accessType)||typeof option.externalProviderId!=='string'||!option.externalProviderId||typeof option.providerName!=='string'||!option.providerName.trim())fail('Invalid access option');url(option.url,'access option URL');const key=[option.countryCode,option.accessType,option.externalProviderId].join(':');if(accessSeen.has(key))fail('Duplicate access option');accessSeen.add(key);}}
     const offers = new Set();
     row.offers = row.offers.map(offer => {
       if (!/^[A-Z]{2}$/.test(offer.countryCode)) fail('Offer needs a two-letter countryCode');

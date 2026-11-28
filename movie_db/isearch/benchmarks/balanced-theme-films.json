@@ -1,0 +1,212 @@
+[
+  {
+    "title": "Persona",
+    "year": 1966,
+    "externalId": "movie:797",
+    "stratum": "identity",
+    "split": "development"
+  },
+  {
+    "title": "3 Women",
+    "year": 1977,
+    "externalId": "movie:41662",
+    "stratum": "identity",
+    "split": "development"
+  },
+  {
+    "title": "The Face of Another",
+    "year": 1966,
+    "externalId": "movie:29452",
+    "stratum": "identity",
+    "split": "development"
+  },
+  {
+    "title": "Opening Night",
+    "year": 1977,
+    "externalId": "movie:33665",
+    "stratum": "identity",
+    "split": "development"
+  },
+  {
+    "title": "Vertigo",
+    "year": 1958,
+    "externalId": "movie:426",
+    "stratum": "identity",
+    "split": "held-out"
+  },
+  {
+    "title": "Perfect Blue",
+    "year": 1998,
+    "externalId": "movie:10494",
+    "stratum": "identity",
+    "split": "held-out"
+  },
+  {
+    "title": "Autumn Sonata",
+    "year": 1978,
+    "externalId": "movie:12761",
+    "stratum": "family",
+    "split": "development"
+  },
+  {
+    "title": "Wild Strawberries",
+    "year": 1957,
+    "externalId": "movie:614",
+    "stratum": "family",
+    "split": "development"
+  },
+  {
+    "title": "Cries and Whispers",
+    "year": 1972,
+    "externalId": "movie:10238",
+    "stratum": "family",
+    "split": "development"
+  },
+  {
+    "title": "The Celebration",
+    "year": 1998,
+    "externalId": "movie:309",
+    "stratum": "family",
+    "split": "development"
+  },
+  {
+    "title": "Tokyo Story",
+    "year": 1953,
+    "externalId": "movie:18148",
+    "stratum": "family",
+    "split": "held-out"
+  },
+  {
+    "title": "A Separation",
+    "year": 2011,
+    "externalId": "movie:60243",
+    "stratum": "family",
+    "split": "held-out"
+  },
+  {
+    "title": "Bicycle Thieves",
+    "year": 1948,
+    "externalId": "movie:5156",
+    "stratum": "livelihood",
+    "split": "development"
+  },
+  {
+    "title": "Umberto D.",
+    "year": 1952,
+    "externalId": "movie:833",
+    "stratum": "livelihood",
+    "split": "development"
+  },
+  {
+    "title": "I, Daniel Blake",
+    "year": 2016,
+    "externalId": "movie:374473",
+    "stratum": "livelihood",
+    "split": "development"
+  },
+  {
+    "title": "Two Days, One Night",
+    "year": 2014,
+    "externalId": "movie:221902",
+    "stratum": "livelihood",
+    "split": "development"
+  },
+  {
+    "title": "Rosetta",
+    "year": 1999,
+    "externalId": "movie:11489",
+    "stratum": "livelihood",
+    "split": "held-out"
+  },
+  {
+    "title": "The Grapes of Wrath",
+    "year": 1940,
+    "externalId": "movie:596",
+    "stratum": "livelihood",
+    "split": "held-out"
+  },
+  {
+    "title": "Kanal",
+    "year": 1957,
+    "externalId": "movie:29933",
+    "stratum": "war",
+    "split": "development"
+  },
+  {
+    "title": "A Man Escaped",
+    "year": 1956,
+    "externalId": "movie:15244",
+    "stratum": "war",
+    "split": "development"
+  },
+  {
+    "title": "Come and See",
+    "year": 1985,
+    "externalId": "movie:25237",
+    "stratum": "war",
+    "split": "development"
+  },
+  {
+    "title": "Paths of Glory",
+    "year": 1957,
+    "externalId": "movie:975",
+    "stratum": "war",
+    "split": "development"
+  },
+  {
+    "title": "The Ascent",
+    "year": 1977,
+    "externalId": "movie:50183",
+    "stratum": "war",
+    "split": "held-out"
+  },
+  {
+    "title": "All Quiet on the Western Front",
+    "year": 1930,
+    "externalId": "movie:143",
+    "stratum": "war",
+    "split": "held-out"
+  },
+  {
+    "title": "Singin' in the Rain",
+    "year": 1952,
+    "externalId": "movie:872",
+    "stratum": "contrast",
+    "split": "development"
+  },
+  {
+    "title": "Tampopo",
+    "year": 1985,
+    "externalId": "movie:11830",
+    "stratum": "contrast",
+    "split": "development"
+  },
+  {
+    "title": "The General",
+    "year": 1926,
+    "externalId": "movie:961",
+    "stratum": "contrast",
+    "split": "development"
+  },
+  {
+    "title": "2001: A Space Odyssey",
+    "year": 1968,
+    "externalId": "movie:62",
+    "stratum": "contrast",
+    "split": "development"
+  },
+  {
+    "title": "Jaws",
+    "year": 1975,
+    "externalId": "movie:578",
+    "stratum": "contrast",
+    "split": "held-out"
+  },
+  {
+    "title": "The Red Balloon",
+    "year": 1956,
+    "externalId": "movie:15265",
+    "stratum": "contrast",
+    "split": "held-out"
+  }
+]

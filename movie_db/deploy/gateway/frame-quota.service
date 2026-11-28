@@ -1,0 +1,6 @@
+[Unit]
+Description=Check Frame monthly network allowance
+After=vnstat.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/sbin/frame-quota

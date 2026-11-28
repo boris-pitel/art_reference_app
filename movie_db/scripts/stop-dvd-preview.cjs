@@ -1,0 +1,1 @@
+const {execFileSync}=require('node:child_process');const ports=execFileSync('C:/Windows/System32/netstat.exe',['-ano','-p','tcp'],{encoding:'utf8',windowsHide:true});for(const [port,pid] of [[4320,63972],[4321,77236]])if(ports.split(/\r?\n/).some(line=>new RegExp('^\\s*TCP\\s+127\\.0\\.0\\.1:'+port+'\\s+\\S+\\s+LISTENING\\s+'+pid+'\\s*$').test(line)))process.kill(pid);

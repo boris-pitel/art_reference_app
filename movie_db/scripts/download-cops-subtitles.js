@@ -1,0 +1,2 @@
+import {readFileSync,writeFileSync} from 'node:fs';import {createOpenSubtitlesClient} from '../subtitles/opensubtitles-client.js';import {parseSubtitles} from '../subtitles/parse.js';
+const c=createOpenSubtitlesClient(JSON.parse(readFileSync('data/subtitles/opensubtitles.credentials.json','utf8')));const d=await c.download(4279691);const cues=parseSubtitles(d.text);writeFileSync('output/cops-and-robbers-1951.en.srt',d.text);console.log(JSON.stringify({cues:cues.length,first:cues.slice(0,3),last:cues.slice(-2),quota:d.quota}));

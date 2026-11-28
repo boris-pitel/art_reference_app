@@ -2,6 +2,24 @@
   "name": "movie-catalogue",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.16" },
-  "scripts": { "start": "node server.js", "test": "node --test", "import:klassiki": "node cli.js import klassiki" }
+  "engines": {
+    "node": ">=22.16"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "import:klassiki": "node cli.js import klassiki",
+    "index:isearch": "node isearch/build.js",
+    "index:retrieval": "node scripts/build-isearch-retrieval.js",
+    "import:subtitles": "node subtitles/pilot.js",
+    "import:opensubtitles": "node subtitles/opensubtitles.js",
+    "import:catalogue": "node subtitles/supervise-import.js",
+    "enrich:tmdb": "node enrichment/tmdb-run.js",
+    "import:ratings": "node enrichment/import-ratings.js"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "4.3.2",
+    "hls.js": "1.7.4",
+    "wordnet-db": "3.1.14"
+  }
 }

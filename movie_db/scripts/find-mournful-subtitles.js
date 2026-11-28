@@ -1,0 +1,5 @@
+import {readFile,writeFile} from 'node:fs/promises';
+import {DatabaseSync} from 'node:sqlite';
+import {createOpenSubtitlesClient} from '../subtitles/opensubtitles-client.js';
+const db=new DatabaseSync('data/movies.sqlite',{readOnly:true}),film=db.prepare("select m.id,m.title,m.year,x.external_id as tmdbId from synology_files f join movies m on m.id=f.movie_id join movie_external_ids x on x.movie_id=m.id and x.source='tmdb' where f.id=55").get();db.close();if(!film)throw Error('Verified movie identity missing.');
+const client=createOpenSubtitlesClient(JSON.parse(await readFile('data/subtitles/opensubtitles.credentials.json','utf8'))),result=await client.search(film);await writeFile('output/mournful-subtitle-search.json',JSON.stringify({film,result},null,2));console.log(JSON.stringify({film,matches:result.data?.map(r=>({id:r.id,language:r.attributes.language,release:r.attributes.release,year:r.attributes.feature_details?.year,nbCd:r.attributes.nb_cd,files:r.attributes.files,ai:r.attributes.ai_translated,machine:r.attributes.machine_translated}))},null,2));

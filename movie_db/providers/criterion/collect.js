@@ -10,7 +10,7 @@ async function save(path, value) {
   await writeFile(path + '.tmp', JSON.stringify(value, null, 2) + '\n');
   await rename(path + '.tmp', path);
 }
-async function request(url, asJson = false) {
+export async function request(url, asJson = false) {
   let last;
   for (let attempt = 0; attempt < 4; attempt++) {
     try {

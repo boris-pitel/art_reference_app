@@ -9,6 +9,7 @@ import {createBfiFilms} from './bfi-films.js';
 const sources={wikidata:createWikidata,bfi_releases:createBfiReleases,bfi_films:createBfiFilms};
 
 export async function enrich(providerId,options,root){
+ if(options[options.indexOf('--source')+1]==='tmdb')return (await import('./tmdb-run.js')).runTmdb(options,root,providerId);
  let source='wikidata',requested=['country'],apply=false,limit=null,database=resolve(root,'data/movies.sqlite');
  for(let i=0;i<options.length;i++){
   if(options[i]==='--source')source=options[++i];else if(options[i]==='--fields')requested=options[++i].split(',');

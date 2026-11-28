@@ -1,0 +1,14 @@
+import {readFile,writeFile,realpath,readdir,stat,rm} from 'node:fs/promises';
+import {DatabaseSync} from 'node:sqlite';
+import {win32} from 'node:path';
+const status=JSON.parse(await readFile('output/clowns-publish-status.json','utf8')),check=JSON.parse(await readFile('output/clowns-mkv-live-check.json','utf8'));
+if(status.state!=='live-verified'||check.status!=='passed'||check.english.language!=='eng')throw Error('Live English playback verification is missing.');
+const expected=String.raw`\\192.168.1.14\family share\_FrameMkvWork\17-The Clowns\OriginalDVD`,base=win32.dirname(expected);
+if(status.holding!==expected)throw Error('Original DVD holding path changed.');const [actual,actualBase]=await Promise.all([realpath(expected),realpath(base)]);
+if(actual.toLowerCase()!==expected.toLowerCase()||win32.relative(actualBase,actual)!=='OriginalDVD')throw Error('DVD deletion containment check failed.');
+const db=new DatabaseSync('data/movies.sqlite',{readOnly:true}),row=db.prepare('select relative_path from synology_files where id=17').get();db.close();if(row.relative_path!==status.relative||!row.relative_path.endsWith('The Clowns (1970).mkv')||(await stat(status.destination)).size<5e9)throw Error('Verified MKV is not the registered copy.');
+const files=await readdir(actual,{withFileTypes:true});if(!files.length||files.some(f=>!f.isFile()||!/^(?:VIDEO_TS|VTS_\d{2}_\d)\.(?:IFO|BUP|VOB)$/i.test(f.name)))throw Error('DVD directory contains unexpected files; preserve for review.');
+await writeFile('output/clowns-dvd-removal-inventory.json',JSON.stringify({path:actual,files:files.map(f=>f.name),replacement:status.destination,at:new Date().toISOString()},null,2));
+await rm(actual,{recursive:true});const pilot=JSON.parse(await readFile('output/mkv-pilot-status.json','utf8')),stageExpected=win32.join(base,'B1_t00.mkv');if(pilot.file!==stageExpected||(await realpath(pilot.file)).toLowerCase()!==stageExpected.toLowerCase())throw Error('Staging cleanup containment check failed.');await rm(stageExpected);
+await writeFile('data/dvd-preparation/status-17.json',JSON.stringify({fileId:17,title:'The Clowns',state:'MKV replacement ready',languages:['English','Russian'],checkedAt:new Date().toISOString()}));
+await writeFile('output/clowns-publish-status.json',JSON.stringify({...status,dvdRemoved:true,stagingCopyRemoved:true,cleanupAt:new Date().toISOString()}));console.log('Verified DVD original and redundant staging copy removed. Final MKV retained.');

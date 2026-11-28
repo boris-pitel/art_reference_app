@@ -1,0 +1,12 @@
+[Unit]
+Description=Frame video transport (stopped at monthly traffic cutoff)
+After=network.target
+[Service]
+Type=simple
+ExecStart=/usr/sbin/nginx -c /etc/frame-gateway/media.conf -g "daemon off;"
+KillSignal=SIGTERM
+TimeoutStopSec=5
+# Quota monitor owns start/stop, including fail-closed restart behavior.
+Restart=no
+[Install]
+WantedBy=multi-user.target

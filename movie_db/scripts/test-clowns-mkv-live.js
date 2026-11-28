@@ -1,0 +1,11 @@
+import {readFile,writeFile} from 'node:fs/promises';
+const base='http://127.0.0.1:4319',headers={Origin:base,'Content-Type':'application/json'},pause=ms=>new Promise(r=>setTimeout(r,ms));let status;
+for(;;){status=JSON.parse(await readFile('output/clowns-publish-status.json','utf8'));if(status.state==='ready-for-frame-playback-test')break;if(status.state==='failed')throw Error('Publishing failed.');await pause(5000);}
+let session;try{
+ let response;for(let n=0;n<18;n++){response=await fetch(base+'/api/playback/sessions',{method:'POST',headers,body:JSON.stringify({fileId:17})});session=await response.json();if(response.status===201)break;await pause(5000);}
+ if(response.status!==201)throw Error(session.error||'Could not open MKV.');const english=session.subtitleChoices.find(t=>['en','eng'].includes(t.language));if(!english)throw Error('English subtitle selector is missing.');await fetch(base+'/api/playback/sessions/'+session.id,{method:'DELETE',headers});
+ response=await fetch(base+'/api/playback/sessions',{method:'POST',headers,body:JSON.stringify({fileId:17,subtitleStreamIndex:english.index})});session=await response.json();if(response.status!==201)throw Error(session.error||'Subtitle playback failed.');
+ const master=await(await fetch(base+session.src)).text(),child=master.split('\n').find(l=>l.startsWith('/api/'));if(!child)throw Error('No child playlist.');const playlist=await(await fetch(base+child)).text(),segment=playlist.split('\n').find(l=>l.startsWith('/api/'));if(!segment)throw Error('No video segment.');const media=await fetch(base+segment,{signal:AbortSignal.timeout(60000)}),bytes=(await media.arrayBuffer()).byteLength;if(media.status!==200||bytes<10000)throw Error('Video segment failed.');
+ await writeFile('output/clowns-mkv-live-check.json',JSON.stringify({status:'passed',english,selected:session.selectedSubtitle,segmentStatus:media.status,bytes,checkedAt:new Date().toISOString()},null,2));console.log('Frame MKV playback passed with English subtitles selected.');
+ await writeFile('output/clowns-publish-status.json',JSON.stringify({...status,state:'live-verified',verifiedAt:new Date().toISOString()}));
+}finally{if(session?.id)await fetch(base+'/api/playback/sessions/'+session.id,{method:'DELETE',headers});}

@@ -35,3 +35,9 @@ test('MUBI trial exports and inconsistent totals cannot be imported',()=>{
  assert.throws(()=>readExport({...payload,complete:false},{forImport:true}),/incomplete/);
  assert.throws(()=>readExport({...payload,catalogueTotal:2},{forImport:true}),/incomplete/);
 });
+test('current Browse shape requires verified final route and page metadata',async()=>{
+ const make=()=>({url:'https://mubi.com/en/browse?sort=alphabetical&page=1',checkedAt:stamp,data:{sorting:{sort_options:[{id:'alphabetical'}]},initialResultsPage:{results:[film],meta:{current_page:1,next_page:null,total_count:1,total_pages:1}}}});
+ assert.equal((await fetchCatalogue(async()=>make())).films.length,1);
+ for(const url of ['https://mubi.com/en/browse?sort=popularity&page=1','https://mubi.com/en/browse?sort=alphabetical&page=2'])await assert.rejects(()=>fetchCatalogue(async()=>({...make(),url})),/pagination/);
+ await assert.rejects(()=>fetchCatalogue(async()=>{const r=make();r.data.initialResultsPage.meta.current_page=2;return r;}),/pagination/);
+});

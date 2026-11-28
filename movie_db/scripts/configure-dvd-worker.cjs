@@ -1,0 +1,1 @@
+const fs=require('node:fs'),{randomBytes}=require('node:crypto');const path='data/playback.json',config=JSON.parse(fs.readFileSync(path,'utf8'));config.dvdPreparation.workerToken||=randomBytes(32).toString('hex');fs.writeFileSync(path,JSON.stringify(config,null,2));console.log('Private DVD worker configured.');

@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "reviewStatus": "Proposed editorial checks; awaiting the catalogue owner's judgments",
+  "cases": [
+    {
+      "id": 2248,
+      "title": "Persona",
+      "year": 1966,
+      "focus": "Identity, unequal communication, and public performance versus private self.",
+      "comparisons": [
+        {
+          "preferred": 27911,
+          "other": 14025,
+          "reason": "The unstable relationship in 3 Women is a more substantive proposed connection than the healthcare occupation in Midwives."
+        },
+        {
+          "preferred": 2160,
+          "other": 14025,
+          "reason": "Opening Night explores an actress's performance and private crisis; this is a proposed connection for owner review."
+        }
+      ]
+    },
+    {
+      "id": 22061,
+      "title": "Vertigo",
+      "year": 1958,
+      "focus": "Obsessive desire, constructed identity, and the unreliability of appearances.",
+      "comparisons": [
+        {
+          "preferred": 8614,
+          "other": 88364,
+          "reason": "Mulholland Drive is a proposed identity/obsession connection; Vertigo (2019) should not benefit from the identical title."
+        }
+      ]
+    },
+    {
+      "id": 8981,
+      "title": "Taxi Driver",
+      "year": 1976,
+      "focus": "Alienation, a disturbed perspective, and escalating violence; driving a taxi alone is insufficient.",
+      "comparisons": [
+        {
+          "preferred": 26812,
+          "other": 20993,
+          "reason": "The Conversation is a proposed comparison about isolation and a troubled perspective; Taxi Driver (1954) should not benefit from its identical title or occupation."
+        }
+      ]
+    },
+    {
+      "id": 459,
+      "title": "Bicycle Thieves",
+      "year": 1948,
+      "focus": "Poverty, precarious work, personal dignity, and the relationship between a father and his son.",
+      "comparisons": [
+        {
+          "preferred": 2264,
+          "other": 106486,
+          "reason": "Pickpocket offers a proposed moral/desperation comparison; the unrelated comedy Bicycle Thief should not benefit from the title."
+        }
+      ],
+      "focusReview": {
+        "status": "owner-confirmed",
+        "confirmation": "blooks good",
+        "confirmedAt": "2026-11-14T14:12:34.317Z"
+      }
+    },
+    {
+      "id": 1608,
+      "title": "Kanal",
+      "year": 1957,
+      "focus": "Resistance fighters, collective danger, escape, and the human cost of war.",
+      "comparisons": [
+        {
+          "preferred": 1841,
+          "other": 348,
+          "reason": "A Man Escaped is a proposed resistance/escape connection; Ashes and Diamonds is also meaningful, so this preference particularly needs owner review."
+        }
+      ]
+    }
+  ]
+}

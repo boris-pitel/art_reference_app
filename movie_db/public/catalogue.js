@@ -1,10 +1,20 @@
 export const countryName=value=>value?.trim()&&value.trim().toLowerCase()!=='unknown'?value.trim():'unknown';
+export function productionCountries(value){
+ const countries=String(value??'').split(/\s*[/,;|]\s*/).map(countryName).filter(c=>c!=='unknown');
+ return [...new Set(countries)];
+}
+export function matchesCountry(movie,query){
+ if(!query)return true;
+ const countries=productionCountries(movie.country);
+ return query.toLowerCase()==='unknown'?!countries.length:countries.some(c=>searchText(c)===searchText(query).trim());
+}
 export function searchText(value) {
   const flatten = item => item == null ? '' : typeof item === 'object' ? Object.values(item).map(flatten).join(' ') : String(item);
   return flatten(value).normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase();
 }
 export function compareMovies(a, b, order) {
-  const title = () => a.title.localeCompare(b.title);
+  const sortTitle = value => value.trimStart().replace(/^the\s+(?=\S)/i, '');
+  const title = () => sortTitle(a.title).localeCompare(sortTitle(b.title)) || a.title.localeCompare(b.title);
   if (order === 'title') return title();
   if (order === 'checked-newest' || order === 'checked-oldest') {
     const left = Date.parse(a.checked_at), right = Date.parse(b.checked_at);
@@ -14,9 +24,18 @@ export function compareMovies(a, b, order) {
   return (a.year == null) - (b.year == null) || (order === 'newest' ? (b.year || 0) - (a.year || 0) : (a.year || 0) - (b.year || 0)) || title();
 }
 
+const genreCache=new WeakMap();
 export function movieGenres(movie) {
-  try { const values = JSON.parse(movie.genres_json || "[]"); return Array.isArray(values) ? [...new Set(values.filter(v => typeof v === "string").flatMap(v=>v.split(",")).map(genreName).filter(Boolean))] : []; } catch { return []; }
+ const cached=genreCache.get(movie);if(cached?.source===movie.genres_json)return cached.values;
+ let genres=[];try{const values=JSON.parse(movie.genres_json||'[]');if(Array.isArray(values))genres=[...new Set(values.filter(v=>typeof v==='string').flatMap(v=>v.split(',')).map(genreName).filter(Boolean))];}catch{}
+ genreCache.set(movie,{source:movie.genres_json,values:genres});return genres;
 }
+export function matchesTitle(movie, query, exact = false) {
+ const title = searchText(movie.title).trim(), text = searchText(query).trim();
+ return !text || (exact ? title === text : title.includes(text));
+}
+export const isDocumentary=movie=>movieGenres(movie).some(genre=>/\bdocumentar(?:y|ies)\b/i.test(genre));
+export const matchesAccess=(movie,value)=>!value||(movie.access_options||[]).some(option=>option.accessType===value);
 
 // Display/search normalization only: raw provider metadata remains unchanged.
 const genreAliases = {
@@ -55,7 +74,7 @@ function peopleIndex(movies,namesFor,preferred={}){
 
  const result=new Map();for(const [key,variants] of groups){const ranked=[...variants].sort((a,b)=>b[1]-a[1]||b[0].normalize('NFD').length-b[0].length-(a[0].normalize('NFD').length-a[0].length)||a[0].localeCompare(b[0]));result.set(key,preferred[key]??ranked[0][0]);}return result;
 }
-export function displayDirectors(movie,index){return [...new Set(directorNames(movie.director).map(name=>index.get(directorKey(name))??name))];}
+export function displayDirectors(movie,index){return movie.director_names??[...new Set(directorNames(movie.director).map(name=>index.get(directorKey(name))??name))];}
 export function matchesDirector(movie,query,index){
  const names=displayDirectors(movie,index),key=directorKey(query);
  if(index.has(key))return names.some(name=>directorKey(name)===key);
@@ -74,4 +93,14 @@ export function matchesActor(movie,query,index){
  const names=displayActors(movie,index),key=directorKey(query);
  if(index.has(key))return names.some(name=>directorKey(name)===key);
  return names.some(name=>searchText(name).includes(searchText(query))||directorKey(name).includes(key));
+}
+
+export function providerIds(value){return [...new Set(String(value||'').split(',').filter(Boolean))];}
+export function matchesProviders(movie,value){const ids=providerIds(value);return !ids.length||movie.providers?.some(p=>ids.includes(p.id));}
+
+export function ratingLabel(rating){
+ if(rating?.source!=='tmdb'||!Number.isSafeInteger(rating.votes)||rating.votes<0)return 'Rating unavailable';
+ if(rating.score===null&&rating.votes===0)return 'TMDB: Not rated yet';
+ if(!Number.isFinite(rating.score)||rating.score<0||rating.score>10||rating.votes===0)return 'Rating unavailable';
+ return `TMDB ${rating.score.toFixed(1)}/10 · ${rating.votes.toLocaleString('en-US')} ${rating.votes===1?'vote':'votes'}`;
 }

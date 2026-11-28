@@ -1,0 +1,16 @@
+[
+  {
+    "title": "Sarkozy-Gaddafi: The Scandal of All Scandals",
+    "from": "https://www.ovid.tv/videos/sarkozy-gaddafi-the-scandal-of-all-scandals-1",
+    "to": "https://www.ovid.tv/french-cinema/videos/sarkozy-gaddafi",
+    "source": "https://www.ovid.tv/sitemap.xml",
+    "reason": "Search index references an obsolete video slug; replacement slug is published in official sitemap. Film year and director must agree before acceptance."
+  },
+  {
+    "title": "The Trials of Henry Kissinger",
+    "from": "https://www.ovid.tv/videos/the-trials-of-kissenger",
+    "to": "https://www.ovid.tv/biography/videos/the-trials-of-kissinger",
+    "source": "https://www.ovid.tv/sitemap.xml",
+    "reason": "Search index references an obsolete video slug; replacement slug is published in official sitemap. Film year and director must agree before acceptance."
+  }
+]

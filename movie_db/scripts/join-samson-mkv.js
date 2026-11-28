@@ -1,0 +1,14 @@
+import {readFile,writeFile,stat} from 'node:fs/promises';
+import {spawn,execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {win32,resolve} from 'node:path';
+const execute=promisify(execFile),statusFile='output/remaining-mkv-conversion-status.json',report=JSON.parse(await readFile(statusFile,'utf8')),film=report.films.find(f=>f.id===28),config=JSON.parse(await readFile('data/playback.json','utf8'));
+if(film.state!=='parts-awaiting-join-review'||film.outputs.length!==2)throw Error('Samson parts are not verified.');
+const [a,b]=film.outputs;if(JSON.stringify(a.tracks)!==JSON.stringify(b.tracks))throw Error('Samson track layouts differ.');
+const output=win32.join(win32.dirname(a.file),'Samson (1961).mkv'),verifyExisting=process.argv.includes('--verify-existing');if(!verifyExisting)try{await stat(output);throw Error('Joined output exists.');}catch(e){if(e.code!=='ENOENT')throw e;}
+await writeFile('output/samson-join-status.json',JSON.stringify({state:'joining',output,expectedDuration:a.duration+b.duration}));
+if(!verifyExisting)try{const result=await execute(resolve('data/tools/mkv/mkvtoolnix/mkvtoolnix/mkvmerge.exe'),['-o',output,a.file,'+',b.file],{windowsHide:true,timeout:3600000,maxBuffer:4*1024*1024});await writeFile('output/samson-join-tool.log',result.stdout+result.stderr);}catch(error){await writeFile('output/samson-join-tool.log',String(error.stdout||'')+String(error.stderr||''));if(error.code!==1||!String(error.stdout).includes('Progress: 100%'))throw error;}
+const {stdout}=await execute(config.dvdPreparation.probePath,['-v','error','-show_format','-show_streams','-of','json',output],{windowsHide:true,timeout:60000,maxBuffer:4*1024*1024}),info=JSON.parse(stdout),duration=Number(info.format.duration);if(Math.abs(duration-a.duration-b.duration)>2||!info.streams.some(s=>s.codec_type==='subtitle'&&s.tags?.language==='eng'))throw Error('Joined timing or English subtitle verification failed.');
+await writeFile('output/samson-join-status.json',JSON.stringify({state:'checking-full-playback',output,duration}));
+await execute(resolve('data/tools/dvd-probe/ffmpeg-9.1-essentials_build/bin/ffmpeg.exe'),['-v','error','-xerror','-threads','2','-i',output,'-map','0:v:0','-map','0:a:0','-f','null','-'],{windowsHide:true,timeout:3600000,maxBuffer:4*1024*1024});
+const latest=JSON.parse(await readFile(statusFile,'utf8')),entry=latest.films.find(f=>f.id===28);entry.partOutputs=entry.outputs;entry.outputs=[{file:output,duration,tracks:info.streams.map(s=>({index:s.index,type:s.codec_type,codec:s.codec_name,language:s.tags?.language}))}];entry.state='verified-awaiting-library-switch';await writeFile(statusFile,JSON.stringify(latest,null,2));await writeFile('output/samson-join-status.json',JSON.stringify({state:'verified-awaiting-library-switch',output,duration}));console.log('Samson joined and passed complete playback checks with English subtitles.');

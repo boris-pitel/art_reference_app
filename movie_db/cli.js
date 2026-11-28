@@ -19,7 +19,10 @@ try {
   }
   const adapter = providers[providerId];
   const canonical = options.includes('--canonical');
-  if (!adapter && !canonical) throw new Error(`Unknown provider: ${providerId}`);
+  if (providerId === 'netflix' && ['validate', 'import'].includes(command)) {
+    throw new Error('Use node cli.js collect netflix [--apply] to check availability and exclude existing films');
+  }
+  if (!adapter && !canonical && !(command==='enrich'&&providerId==='all')) throw new Error(`Unknown provider: ${providerId}`);
   if (command === 'enrich') { await enrich(providerId,options,root); }
   else if (command === 'collect') {
     if (!adapter) throw new Error('Collection requires a registered provider adapter');
@@ -43,7 +46,7 @@ try {
       const path = option('--db', resolve(root, 'data/movies.sqlite'));
       mkdirSync(dirname(path), { recursive: true });
       const db = openDatabase(path);
-      try { console.log(JSON.stringify({ database: path, ...importMovies(db, provider, rows) }, null, 2)); }
+      try { console.log(JSON.stringify({ database: path, ...importMovies(db, provider, rows, adapter?.importOptions?.(db)) }, null, 2)); }
       finally { db.close(); }
     }
   }

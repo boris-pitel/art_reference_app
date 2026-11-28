@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import {createHash} from 'node:crypto';
+import {createPlayback} from '../playback/service.js';
+
+test('Frame playback scopes every stream to a verified session and grant, rewrites manifests without credentials, and revokes active sessions',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'frame-playback-')),path=join(dir,'movies.sqlite'),db=new DatabaseSync(path);
+ db.exec(`CREATE TABLE movies(id INTEGER PRIMARY KEY,title TEXT); INSERT INTO movies VALUES(1,'A movie');
+ CREATE TABLE synology_files(id INTEGER PRIMARY KEY,movie_id INTEGER,relative_path TEXT); INSERT INTO synology_files VALUES(7,1,'Director/Film.mkv'); INSERT INTO synology_files VALUES(8,1,'Director/DVD/VIDEO_TS/VIDEO_TS.IFO');
+ CREATE TABLE frame_account_sessions(token_hash TEXT,email TEXT,expires_at INTEGER);
+ CREATE TABLE frame_account_bindings(email TEXT PRIMARY KEY,provider_id TEXT,verified_at INTEGER);`);
+ let at=100000;
+ const owner='owner@example.com',viewer='viewer@example.com',other='other@example.com';
+ const token=email=>email===owner?'a'.repeat(43):email===viewer?'b'.repeat(43):'c'.repeat(43);
+ for(const email of [owner,viewer,other]){db.prepare('INSERT INTO frame_account_sessions VALUES(?,?,?)').run(createHash('sha256').update(token(email)).digest('hex'),email,at+1000000);db.prepare('INSERT INTO frame_account_bindings VALUES(?,?,?)').run(email,email,at);}
+ const requests=[];let external=false,dvdCalls=0,dvdNeedsReview=false,dvdPending=null;
+ const service=createPlayback({databasePath:path,grantsPath:join(dir,'grants.sqlite'),now:()=>at,dvdWaitMs:5,
+  config:{baseUrl:'http://nas:8096',token:'private-jellyfin-key',userId:'internal-user',ownerEmail:owner,publicOrigin:'https://frame.example',mediaRoot:'/media/movies',enableImageSubtitles:true},
+  dvdPreparation:{async status(){return [{fileId:8,state:'checked'}];},retry(){},async prepare(){dvdCalls++;if(dvdPending)await dvdPending;if(dvdNeedsReview)throw Object.assign(Error('Uncertain title'),{code:'DVD_REVIEW'});return {labels:{5:'English (DVD)'},streams:[{index:5,language:'en'}]};}},
+  fetcher:async(input,options)=>{
+   const url=new URL(input);requests.push({url,options});assert.equal(url.origin,'http://nas:8096');assert.ok(options.headers.Authorization.includes('private-jellyfin-key'));
+   if(url.pathname==='/Items')return Response.json({Items:[{Id:'abc123',Path:'/media/movies/Director/Film.mkv'},{Id:'dvd123',Path:'/media/movies/Director/DVD'}],TotalRecordCount:2});
+   if(url.pathname.endsWith('/PlaybackInfo'))return Response.json({PlaySessionId:'ps',MediaSources:[{Id:'source1',Container:'mkv',IsRemote:false,TranscodingUrl:external?'https://evil.example/videos/abc123/master.m3u8':`/videos/${url.pathname.includes('dvd123')?'dvd123':'abc123'}/master.m3u8?ApiKey=private-jellyfin-key`,MediaStreams:[{Type:'Subtitle',Index:5,Codec:'dvdsub',IsTextSubtitleStream:false},{Type:'Subtitle',Index:6,Language:'eng',DisplayTitle:'English',IsTextSubtitleStream:false}]}]});
+   if(url.pathname.endsWith('master.m3u8'))return new Response('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000000\nmain.m3u8?api_key=private-jellyfin-key\n');
+   if(url.pathname.endsWith('main.m3u8'))return new Response('#EXTM3U\n#EXTINF:6,\nhls1/main/0.ts\n');
+   if(url.pathname.endsWith('.ts'))return new Response('video-bytes',{status:206,headers:{'Content-Type':'video/mp2t','Content-Range':'bytes 0-10/100','Accept-Ranges':'bytes'}});
+   if(url.pathname.startsWith('/Sessions/'))return new Response(null,{status:204});
+   throw Error('Unexpected upstream request');
+  }});
+ await new Promise(r=>service.listen(0,'127.0.0.1',r));
+ t.after(async()=>{await new Promise(r=>service.close(r));db.close();rmSync(dir,{recursive:true,force:true});});
+ const base='http://127.0.0.1:'+service.address().port;
+ async function request(path,{email=owner,method='GET',body}={}){return fetch(base+path,{method,headers:{'X-Forwarded-Proto':'https',...(email?{Cookie:'frame_session='+token(email)}:{}),...(method==='GET'?{}:{Origin:base,'Content-Type':'application/json'})},body:body?JSON.stringify(body):undefined,redirect:'manual'});}
+ assert.equal((await request('/watch/7',{email:null})).status,303);
+ assert.equal((await request('/watch/7',{email:viewer})).status,403);
+ assert.equal((await request('/api/playback/grants',{email:viewer})).status,403);
+ assert.equal((await request('/api/playback/dvds',{email:viewer})).status,403);
+ assert.equal((await request('/api/playback/dvds/retry',{email:viewer,method:'POST',body:{fileId:8}})).status,403);
+ assert.equal((await request('/api/playback/dvds')).status,200);
+ assert.equal((await request('/api/playback/grants',{method:'PUT',body:{email:viewer}})).status,200);
+ assert.equal((await request('/watch/7',{email:viewer})).status,200);
+ let r=await request('/api/playback/sessions',{email:viewer,method:'POST',body:{fileId:7}});assert.equal(r.status,201);
+ const s=await r.json();assert.ok(!JSON.stringify(s).includes('private-jellyfin-key'));assert.ok(!JSON.stringify(s).includes('nas:8096'));
+ assert.equal(s.subtitleChoices[0].label,'Subtitle 1 (DVD / image)');assert.equal(s.subtitleChoices[1].label,'English');
+ r=await request('/api/playback/sessions',{method:'POST',body:{fileId:7,subtitleStreamIndex:'6'}});assert.equal(r.status,400);
+ r=await request('/api/playback/sessions',{method:'POST',body:{fileId:7,subtitleStreamIndex:200}});assert.equal(r.status,422);
+ r=await request('/api/playback/sessions',{method:'POST',body:{fileId:7,subtitleStreamIndex:6}});assert.equal(r.status,201);const selected=await r.json();assert.equal(selected.selectedSubtitle,6);
+ const selection=JSON.parse(requests.filter(x=>x.url.pathname.endsWith('/PlaybackInfo')).at(-1).options.body);
+ assert.equal(selection.SubtitleStreamIndex,6);assert.equal(selection.AlwaysBurnInSubtitleWhenTranscoding,true);assert.equal(selection.EnableDirectPlay,false);assert.equal(selection.EnableDirectStream,false);assert.ok(selection.DeviceProfile.SubtitleProfiles.some(x=>x.Format==='dvdsub'&&x.Method==='Encode'));
+ await request('/api/playback/sessions/'+selected.id,{method:'DELETE'});
+ assert.equal(dvdCalls,0);
+ let finish;dvdPending=new Promise(resolve=>{finish=resolve;});
+ r=await request('/api/playback/sessions',{method:'POST',body:{fileId:8}});assert.equal(r.status,202);assert.equal((await r.json()).preparing,true);finish();dvdPending=null;
+ r=await request('/api/playback/sessions',{method:'POST',body:{fileId:8,subtitleStreamIndex:5}});const dvd=await r.json();assert.equal(r.status,201);assert.equal(dvd.subtitleChoices[0].label,'English (DVD)');assert.equal(dvd.subtitleChoices[0].language,'en');assert.equal(dvdCalls,2);
+ dvdNeedsReview=true;
+ r=await request('/api/playback/sessions',{method:'POST',body:{fileId:8,subtitleStreamIndex:5}});assert.equal(r.status,422);
+ r=await request('/api/playback/sessions',{method:'POST',body:{fileId:8}});assert.equal(r.status,201);assert.match((await r.json()).preparationWarning,/review/);
+ assert.equal((await request(s.src,{email:other})).status,403);
+ assert.equal((await request(s.src,{email:owner})).status,403);
+ let manifest=await (await request(s.src,{email:viewer})).text();assert.ok(!manifest.includes('private-jellyfin-key'));assert.ok(!manifest.includes('nas:8096'));
+ const nested=manifest.split('\n').find(x=>x.startsWith('/api/'));
+ manifest=await (await request(nested,{email:viewer})).text();const segment=manifest.split('\n').find(x=>x.startsWith('/api/'));
+ r=await request(segment,{email:viewer});assert.equal(r.status,206);assert.equal(r.headers.get('content-range'),'bytes 0-10/100');assert.equal(await r.text(),'video-bytes');
+ assert.equal((await request(s.src.replace(/resource\/.+$/,'resource/forged'),{email:viewer})).status,404);
+ await request('/api/playback/grants',{method:'DELETE',body:{email:viewer}});
+ assert.equal((await request(segment,{email:viewer})).status,403);
+ external=true;r=await request('/api/playback/sessions',{method:'POST',body:{fileId:7}});assert.equal(r.status,502);
+ external=false;r=await request('/api/playback/sessions',{method:'POST',body:{fileId:7}});const expiring=await r.json();
+ at+=7*3600000;assert.equal((await request(expiring.src)).status,401);
+ assert.ok(requests.every(x=>!x.url.searchParams.has('ApiKey')&&!x.url.searchParams.has('api_key')));
+});

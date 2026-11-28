@@ -1,14 +1,14 @@
 # Movie catalogue pipeline
 
-Requires Node.js 22.16+ (built-in SQLite and backups) and PowerShell 7 for Klassiki collection. No npm dependencies. This project is isolated from the existing art reference app.
+Requires Node.js 22.16+ (built-in SQLite and backups) and PowerShell 7 for Klassiki collection. Intelligent search uses a pinned local Transformers.js runtime; run `npm ci` once. This project is isolated from the existing art reference app.
 
 Generated exports and SQLite databases under `data/` are local files excluded from Git. After a fresh checkout, run collection and then import to recreate them.
 
 ## Run
 
-Start the local browsing app with `npm start` from this directory, then open http://127.0.0.1:4318. Stop it with Ctrl+C. Set `PORT` to use a different port. The app reads the catalogue and saves your To Watch selections in the same SQLite database. It listens only on this computer. It needs no npm install.
+Start the local browsing app with `npm start` from this directory, then open http://127.0.0.1:4318. Stop it with Ctrl+C. Set `PORT` to use a different port. The app reads the catalogue and saves your To Watch selections in the same SQLite database. It listens only on this computer. Install dependencies with `npm ci` before starting the app.
 
-The app supports poster browsing, search across all stored movie, provider, and availability fields, provider/production-country/year filters, sorting by title, release year or catalogue check date, and film details with provider watch links. Filter selections are saved in the URL. Use the List selector to switch between All titles and To Watch. Add or remove titles with the To Watch button on a card or in its details; the list count updates immediately. The list works with all other filters and sorting, prevents duplicate entries, and survives browser/app restarts. Selections belong to this local app (no separate user accounts), remain separate from provider metadata, and are included when backing up `data/movies.sqlite`. Images and optional fonts load from their external hosts; catalogue data remains local. Missing images have title fallbacks. Regional availability is shown only when verified offers exist.
+The app supports poster browsing, title-only text search and semantic I-search across plots and metadata, provider/production-country/year filters, sorting by title, release year or catalogue check date, and film details with provider watch links. Filter selections are saved in the URL. Use the List selector to switch between All titles and To Watch. Add or remove titles with the To Watch button on a card or in its details; the list count updates immediately. The list works with all other filters and sorting, prevents duplicate entries, and survives browser/app restarts. Selections belong to the email address verified by Cloudflare Access. Each person has a private list, including Browse and I-search list filters. Direct localhost access uses the configured local owner (Boris by default). The original shared list is copied to that owner once and retained in the legacy table for recovery. Personal lists remain separate from provider metadata and are included when backing up `data/movies.sqlite`. Cloudflare JWT signatures, issuer, audience and expiry are checked using the team public keys. Optional server environment overrides are documented in `.env.example`. Images and optional fonts load from their external hosts; catalogue data remains local. Missing images have title fallbacks. Regional availability is shown only when verified offers exist.
 
 A separate director search supports partial, case/accent-insensitive names and combines with the other filters. Missing production countries display as `unknown`, which is available in the country dropdown. Stored `unknown` values remain eligible for future enrichment.
 
@@ -137,4 +137,25 @@ Actor search uses the stored cast credits, with a dedicated Actor field, up to e
 
 Every title card has a visible View full details affordance. Opening details adds `movie=<id>` to the current URL; opening or bookmarking that local URL restores the details card after loading. Closing the dialog (including Escape) removes only the movie parameter, retaining catalogue filters. Details include available credits, synopsis, type/year/country/runtime/seasons, languages/subtitles, provider access links, catalogue-check dates and To Watch controls. Missing director/cast/runtime values are labelled Not listed.
 
-OMDb extended plots: see [setup, trial and source attribution](enrichment/OMDB.md). Existing provider descriptions remain intact; verified longer plots appear in an expandable spoiler section and participate in text search.
+OMDb extended plots: see [setup, trial and source attribution](enrichment/OMDB.md). Existing provider descriptions remain intact; verified longer plots appear in an expandable spoiler section and participate in I-search.
+
+I-search searches the meaning of saved plots and metadata locally, without consuming OMDb requests. Build or update its separate index with `npm run index:isearch`. See [intelligent search setup and limitations](isearch/README.md).
+
+### Style discovery
+
+The dedicated Style section offers curated movements, director checkboxes, full-catalogue title counts and source links. Multiple directors match with OR; other catalogue filters combine with AND. Selection is preserved in the URL, including an explicitly empty selection, and also restricts I-search candidates. These are director-based discovery lists, not film-level style classifications. French New Wave includes 25 directors grouped by their relationship to the movement; Italian Neorealism and Japanese New Wave are initial additional selections. Edit `public/styles.js` to extend the lists.
+
+Mosfilm is supported by checking the full official catalogue for published full-film players. See [provider notes](providers/mosfilm/README.md) for export, import and metadata limitations.
+
+OVID is supported through its full official All Films search, with dated master-list metadata, sitemap link recovery and episode grouping. See [OVID provider notes](providers/ovid/README.md).
+## BritBox US
+
+Collect with `node cli.js collect britbox`, validate with `node cli.js validate britbox`, then import with `node cli.js import britbox`. See [provider notes](providers/britbox/README.md) for US sitemap scope and playback limitations.
+
+
+Exclude documentaries hides titles with a Documentary or documentary-subgenre label, including mixed genres, in browsing and I-search. The checkbox is saved as excludeDocumentaries=1 in the URL. Titles without genre information remain visible.
+Prime Video US is supported through TMDB/JustWatch, including subscription, rent, buy and separately labelled Amazon Channels. Use the Access selector to filter access types in browsing and I-search. See [Prime Video provider notes](providers/prime_video/README.md) for collection commands, dated-discovery scope, incremental imports and progress files.
+
+Actor search performance: browsing and I-search eligibility use a reverse actor-to-movie index rather than splitting every movie cast for each keystroke. Autocomplete uses pre-normalized names from the same index. The ignored `data/actor-search.json` cache is reused across restarts and validated against a SHA-256 signature of movie IDs and exact cast metadata. It is rebuilt automatically when cast credits change; to prebuild after a large import, run `node core/build-actors.js` from `movie_db`. Missing or unwritable cache files fall back to rebuilding in memory.
+
+Series credit scope: Prime TV imports store TMDb aggregate episode credits as `director_scope=series_episodes`. Credits remain searchable by director but cannot classify the series as a cinema style. Details collapse and label episode directors, whole-series season totals and cast. Prime series availability does not verify offered episodes or seasons. New German Cinema discovery is limited to associated filmmakers’ works dated 1962–1982, a shortlist rather than a reviewed per-title canon. Tatort remains separate from the existing MHz Tatort: Falke record. The ignored `data/series-credit-audit.json` flags series with at least 20 credited directors for review; high counts do not themselves establish incorrect metadata.
