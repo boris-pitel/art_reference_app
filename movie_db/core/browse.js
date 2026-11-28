@@ -5,10 +5,10 @@ import {ratingsForWork} from './ratings.js';
 import {readSynologyFiles,synologyProvider} from './synology.js';
 import {titleGroups,uniqueWorks,canonicalPresentation} from './title-groups.js';
 import {filterMovies} from '../isearch/core.js';
-import {searchText,movieGenres,directorIndex,actorIndex,directorNames,directorKey,compareMovies,countryName,productionCountries,displayDirectors} from '../public/catalogue.js';
+import {searchText,movieGenres,movieSpokenLanguages,directorIndex,actorIndex,directorNames,directorKey,compareMovies,countryName,productionCountries,displayDirectors} from '../public/catalogue.js';
 import {styles,styleDirectors,styleWorkEligible} from '../public/styles.js';
 const styleKeys=new Set(styles.flatMap(styleDirectors).map(directorKey));
-const filterKeys=['style','styleDirectors','search','exactTitle','director','actor','author','list','provider','type','genre','country','year','excludeDocumentaries','access'];
+const filterKeys=['style','styleDirectors','search','exactTitle','director','actor','author','list','provider','type','genre','country','language','year','excludeDocumentaries','access'];
 function directorCounts(movies,workId,allowed){
  const works=new Map();
  for(const movie of movies)for(const key of directorNames(movie.director).map(directorKey)){
@@ -22,10 +22,12 @@ export function createBrowserCatalogue(db,{actorCachePath}={}){
  let version=null,snapshot=null,queries=new Map();
  function load(){
   const current=db.prepare('PRAGMA data_version').get().data_version;if(snapshot&&current===version)return snapshot;
-  const movies=db.prepare('SELECT id,title,year,director,director_scope,country,cast_text,genres_json,content_type,season_count,poster_url FROM movies ORDER BY title COLLATE NOCASE,id').all(),byId=new Map(movies.map(m=>[m.id,m]));
+  const movies=db.prepare('SELECT id,title,year,director,director_scope,country,cast_text,genres_json,spoken_languages_json,content_type,season_count,poster_url FROM movies ORDER BY title COLLATE NOCASE,id').all(),byId=new Map(movies.map(m=>[m.id,m]));
   const groups=titleGroups(db,movies);
+  const languagesByWork=new Map();for(const movie of movies){const id=groups.workId(movie.id);if(!languagesByWork.has(id))languagesByWork.set(id,new Set());for(const language of movieSpokenLanguages(movie))languagesByWork.get(id).add(language);}
   for(const movie of movies){
    const workId=groups.workId(movie.id);
+   movie.spoken_languages=[...languagesByWork.get(workId)];
    if(workId!==movie.id)movie.workId=workId;
   }
   const providers=db.prepare('SELECT * FROM providers ORDER BY name').all();
@@ -36,12 +38,12 @@ export function createBrowserCatalogue(db,{actorCachePath}={}){
   let accessSql='SELECT DISTINCT p.movie_id,a.access_type FROM availability a JOIN provider_movies p ON p.id=a.provider_movie_id';
   if(db.prepare("SELECT name FROM sqlite_master WHERE name='provider_access_options'").get())accessSql+=' UNION SELECT DISTINCT p.movie_id,a.access_type FROM provider_access_options a JOIN provider_movies p ON p.id=a.listing_id';
   for(const row of db.prepare(accessSql).all()){const movie=byId.get(row.movie_id);if(movie)(movie.access_options??=[]).push({accessType:row.access_type});}
-  const genreSet=new Set(),countrySet=new Set(),yearSet=new Set();
-  for(const movie of movies){movieGenres(movie).forEach(g=>genreSet.add(g));productionCountries(movie.country).forEach(country=>countrySet.add(country));if(movie.year)yearSet.add(movie.year);}
+  const genreSet=new Set(),countrySet=new Set(),languageSet=new Set(),yearSet=new Set();
+  for(const movie of movies){movieGenres(movie).forEach(g=>genreSet.add(g));productionCountries(movie.country).forEach(country=>countrySet.add(country));movieSpokenLanguages(movie).forEach(language=>languageSet.add(language));if(movie.year)yearSet.add(movie.year);}
   const styleTotals=directorCounts(movies,groups.workId,styleKeys);
   let directors,actors;
   const indexes={get directors(){return directors??=directorIndex(movies);},get actors(){return actors??=actorIndex(movies);}};
-  snapshot={movies,byId,groups,indexes,actorSearch:createActorSearch(movies,{cachePath:actorCachePath}),providers,meta:{total:groups.total,providers,genres:[...genreSet].sort((a,b)=>a.localeCompare(b)),countries:[...countrySet].sort(),years:[...yearSet].sort((a,b)=>b-a),styleTotals}};
+  snapshot={movies,byId,groups,indexes,actorSearch:createActorSearch(movies,{cachePath:actorCachePath}),providers,meta:{total:groups.total,providers,genres:[...genreSet].sort((a,b)=>a.localeCompare(b)),countries:[...countrySet].sort(),languages:[...languageSet].sort((a,b)=>a.localeCompare(b)),years:[...yearSet].sort((a,b)=>b-a),styleTotals}};
   version=current;queries.clear();return snapshot;
  }
  function eligible(params,saved=new Set()){

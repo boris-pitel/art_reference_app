@@ -1,7 +1,7 @@
 import {setupPeopleHints} from './people-hints.js';
 import {setupRecentSearches} from './recent-searches.js';
 import {styles,selectedStyleDirectors,styleMatcher} from './styles.js';
-import {matchesAccess,matchesTitle,isDocumentary,ratingLabel} from './catalogue.js';
+import {matchesAccess,matchesTitle,isDocumentary,ratingLabel,movieSpokenLanguages,spokenLanguageLabel} from './catalogue.js';
 import {createDetailHistory} from './detail-history.js';
 import {synologySection} from './synology.js';
 import { providerIds, matchesProviders, searchText, compareMovies, countryName, movieGenres, genreName, directorKey, directorNames, directorIndex, displayDirectors, matchesDirector, actorIndex, displayActors, matchesActor } from './catalogue.js';
@@ -19,7 +19,7 @@ let smartResults=null, smartSequence=0, smartBusy=false, smartController=null, s
 let catalogueTotal=0,styleTotals={},browseSequence=0,browseController=null,browseTimer;
 let catalogue = [], detailRequest = 0, visibleLimit = 48, openMovieId = null, similarController=null;
 const detailHistory=createDetailHistory();
-const controls = ['style','isearch','search','director','actor','author','list','provider','type','genre','country','year','sort','access','category'];
+const controls = ['style','isearch','search','director','actor','author','list','provider','type','genre','country','language','year','sort','access','category'];
 let lastResultQuery='',lastResultTotal=0;
 function el(tag, text, className) { const node = document.createElement(tag); if (text != null) node.textContent = text; if (className) node.className = className; return node; }
 function safeUrl(value) { try { const url = new URL(value); return ['https:','http:'].includes(url.protocol) ? url.href : null; } catch { return null; } }
@@ -94,14 +94,15 @@ async function load() {
     const [data,saved]=await Promise.all([json('/api/browse/meta'),json('/api/watchlist'),refreshCategories().catch(()=>{})]);
     catalogueTotal=data.total;styleTotals=data.styleTotals;watchlist=new Set(saved.items.map(i=>i.movie_id));
     if(saved.user?.email){$('watchlist-owner').textContent=`Your private To Watch list · ${saved.user.email}`;$('watchlist-owner').hidden=false;}
-    for(const id of ['genre','country','year'])$(id).length=1;
+    for(const id of ['genre','country','language','year'])$(id).length=1;
     renderProviderOptions(data.providers);data.genres.forEach(g=>option($('genre'),g));option($('genre'),'unknown','Unknown / not listed');
     data.countries.forEach(c=>option($('country'),c));option($('country'),'unknown');data.years.forEach(y=>option($('year'),String(y)));$('collection-count').textContent=catalogueTotal;
+    (data.languages||[]).forEach(language=>option($('language'),language));option($('language'),'unknown','Not listed');
     const params = new URLSearchParams(location.search);
     $('exclude-documentaries').checked=params.get('excludeDocumentaries')==='1';
     $('exact-title').checked=params.get('exactTitle')==='1';
-    controls.forEach(id => { if (params.has(id)) $(id).value = id === 'genre' && params.get(id) !== 'unknown' ? genreName(params.get(id)) : params.get(id); });
-    if(params.get('author'))document.querySelector('.filter-drawer').open=true;
+    controls.forEach(id => { if (params.has(id)) $(id).value = id === 'genre' && params.get(id) !== 'unknown' ? genreName(params.get(id)) : id==='language'&&params.get(id)!=='unknown'?spokenLanguageLabel(params.get(id)):params.get(id); });
+    if(params.get('author')||params.get('language'))document.querySelector('.filter-drawer').open=true;
     if (!$('sort').value) $('sort').value = 'title';
     styleSelection=params.get('styleDirectors')||'';
     renderStyleDirectors();
@@ -138,6 +139,7 @@ async function fetchPage(more,sequence){
   $('reset').hidden = !$('category').value && !$('style').value && !$('isearch').value.trim() && !$('list').value && !query && !director && !actor && !$('provider').value && !$('type').value && !$('genre').value && !$('country').value && !$('year').value && $('sort').value === 'title';
   if($('exclude-documentaries').checked||$('exact-title').checked||$('access').value)$('reset').hidden=false;
   if($('author').value.trim())$('reset').hidden=false;
+  if($('language').value)$('reset').hidden=false;
   $('list').options[1].textContent = `To Watch (${watchlist.size})`;
   $('open-watchlist').textContent = `To Watch (${watchlist.size})`;
   $('open-watchlist').setAttribute('aria-pressed',String($('list').value==='to-watch'));
@@ -185,7 +187,7 @@ function similarFilms(movie,request){
  const updateModeNote=()=>{note.textContent=mode.value==='themes'?'Compare central themes, with a smaller contribution from supporting themes. Context and omitted details are excluded.':'Compare plots and shared subjects. Visual style is not assessed.';};
  updateModeNote();
  modeLabel.append(el('span','Compare'),mode);selectors.push(['mode',mode]);mode.onchange=()=>{similarityModePreference=mode.value;updateModeNote();if(searched)run();};
- for(const [key,label] of [['country','Country'],['year','Year'],['style','Style']]){
+ for(const [key,label] of [['country','Country'],['language','Spoken language'],['year','Year'],['style','Style']]){
   const wrapper=el('label'),select=$(key).cloneNode(true);select.removeAttribute('id');select.removeAttribute('name');select.value='';
   wrapper.append(el('span',label),select);filters.append(wrapper);selectors.push([key,select]);
   select.onchange=()=>{if(searched)run();};
@@ -315,7 +317,7 @@ async function showDetails(id,{fromSimilar=false,trigger=null}={}) {
     }else ratingDetail.textContent=ratingText;
     facts.append(el('dt','Community rating'),ratingDetail);
     const genres = movieGenres(movie);
-    const languages = JSON.parse(movie.spoken_languages_json || '[]');
+    const languages = movieSpokenLanguages(movie);
     for (const [label,value] of [['Type',movie.content_type === 'series' ? 'Series' : 'Film'],['Year',movie.year || 'Not listed'],['Production country',countryName(movie.country)],['Runtime',runtime || 'Not listed'],[movie.director_scope==='series_episodes'?'Seasons (whole series)':'Seasons',movie.season_count],[movie.director_scope==='series_episodes'?'Episode directors (whole series)':'Director',displayDirectors(movie,directorLabels).join(', ') || 'Not listed'],['Genres',genres.join(', ') || 'Not listed'],[movie.director_scope==='series_episodes'?'Cast (whole series)':'Cast',displayActors(movie,actorLabels).join(', ') || 'Not listed'],['Spoken languages',languages.join(', ')],['Subtitles',movie.subtitles],['Language / subtitles',movie.language_subtitles]]) if (value) { const detail=el('dd');if(label==='Episode directors (whole series)'){const credits=el('details');credits.append(el('summary','Show aggregated episode director credits'),directorLinks(movie,true));detail.append(credits);}else detail.append(label==='Director'?directorLinks(movie):document.createTextNode(String(value)));facts.append(el('dt',label),detail); }
     if(movie.literarySources?.length){const sources=el('dd'),names=[...new Set(movie.literarySources.map(s=>s.name))];names.forEach((name,i)=>{if(i)sources.append(', ');const link=el('a',name);link.href='/?'+new URLSearchParams({author:name});sources.append(link);});facts.append(el('dt','Based on works by'),sources);}
     body.append(el('p',movie.description || 'A description is not available for this film.','description'),facts);

@@ -5,7 +5,7 @@ import {rankNameQuery} from './names.js';
 import {quotedDialogue,searchDialogueEvidence} from './dialogue.js';
 import {uniqueWorks} from '../core/title-groups.js';
 import {matchingPhrases} from './phrases.js';
-import {matchesAccess,matchesTitle,isDocumentary,matchesProviders,searchText,movieGenres,directorIndex,actorIndex,matchesDirector,matchesActor,countryName,matchesCountry} from '../public/catalogue.js';
+import {matchesAccess,matchesTitle,isDocumentary,matchesProviders,searchText,movieGenres,directorIndex,actorIndex,matchesDirector,matchesActor,countryName,matchesCountry,matchesSpokenLanguage} from '../public/catalogue.js';
 export const MODEL='Xenova/all-MiniLM-L6-v2';
 export const REVISION='751bff37182d3f1213fa05d7196b954e230abad9';
 export const MODEL_KEY=`${MODEL}@${REVISION}:q8:mean-normalized:v1`;
@@ -39,7 +39,7 @@ export function interpretQuery(query,movies){
 }
 export function filterMovies(movies,filters={},saved=new Set(),indexes={}){
  const directors=filters.director?(indexes.directors??directorIndex(movies)):null,actors=filters.actor?(indexes.actors??actorIndex(movies)):null,matchesSelectedStyle=styleMatcher(filters.style,filters.styleDirectors);
- return movies.filter(m=>matchesAccess(m,filters.access)&&matchesSelectedStyle(m)&&(!filters.list||saved.has(m.id))&&matchesProviders(m,filters.provider)&&(!['1','true',true].includes(filters.excludeDocumentaries)||!isDocumentary(m))&&(!filters.type||(m.content_type??'film')===filters.type)&&(!filters.genre||(filters.genre==='unknown'?!movieGenres(m).length:movieGenres(m).includes(filters.genre)))&&matchesCountry(m,filters.country)&&(!filters.year||String(m.year)===filters.year)&&(!filters.director||matchesDirector(m,filters.director,directors))&&(!filters.actor||matchesActor(m,filters.actor,actors))&&(!filters.search||matchesTitle(m,filters.search,['1','true',true].includes(filters.exactTitle))));
+ return movies.filter(m=>matchesAccess(m,filters.access)&&matchesSelectedStyle(m)&&(!filters.list||saved.has(m.id))&&matchesProviders(m,filters.provider)&&(!['1','true',true].includes(filters.excludeDocumentaries)||!isDocumentary(m))&&(!filters.type||(m.content_type??'film')===filters.type)&&(!filters.genre||(filters.genre==='unknown'?!movieGenres(m).length:movieGenres(m).includes(filters.genre)))&&matchesCountry(m,filters.country)&&matchesSpokenLanguage(m,filters.language)&&(!filters.year||String(m.year)===filters.year)&&(!filters.director||matchesDirector(m,filters.director,directors))&&(!filters.actor||matchesActor(m,filters.actor,actors))&&(!filters.search||matchesTitle(m,filters.search,['1','true',true].includes(filters.exactTitle))));
 }
 export function dot(a,b){let n=0;for(let i=0;i<a.length;i++)n+=a[i]*b[i];return n;}
 export const MIN_SEMANTIC_SIMILARITY=0.32;

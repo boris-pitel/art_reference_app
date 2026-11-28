@@ -25,6 +25,27 @@ export function compareMovies(a, b, order) {
 }
 
 const genreCache=new WeakMap();
+const spokenLanguageCache=new WeakMap();
+const languageNames=new Intl.DisplayNames(['en'],{type:'language'});
+const languageAliases={russian:'Russian',english:'English',french:'French',german:'German',italian:'Italian',polish:'Polish',japanese:'Japanese',spanish:'Spanish',portuguese:'Portuguese',swedish:'Swedish',ukrainian:'Ukrainian'};
+export function spokenLanguageLabel(value){
+ const label=String(value??'').trim(),key=label.toLowerCase();
+ if(!label||['unknown','und','xx','not listed'].includes(key))return '';
+ if(['zxx','no language','no spoken language'].includes(key))return 'No spoken language';
+ if(languageAliases[key])return languageAliases[key];
+ if(/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(label)){try{return languageNames.of(label)||label;}catch{}}
+ return label;
+}
+export function movieSpokenLanguages(movie){
+ const source=movie.spoken_languages??movie.spoken_languages_json,cached=spokenLanguageCache.get(movie);if(cached&&cached.source===source)return cached.values;
+ let raw=source;if(typeof raw==='string'){try{raw=JSON.parse(raw);}catch{raw=[];}}
+ const labels=new Map();if(Array.isArray(raw))for(const value of raw){if(typeof value!=='string')continue;const label=spokenLanguageLabel(value);if(label)labels.set(searchText(label),label);}
+ const values=[...labels.values()];spokenLanguageCache.set(movie,{source,values});return values;
+}
+export function matchesSpokenLanguage(movie,query){
+ if(!query)return true;const languages=movieSpokenLanguages(movie);
+ return query.toLowerCase()==='unknown'?!languages.length:languages.some(label=>searchText(label)===searchText(spokenLanguageLabel(query)));
+}
 export function movieGenres(movie) {
  const cached=genreCache.get(movie);if(cached?.source===movie.genres_json)return cached.values;
  let genres=[];try{const values=JSON.parse(movie.genres_json||'[]');if(Array.isArray(values))genres=[...new Set(values.filter(v=>typeof v==='string').flatMap(v=>v.split(',')).map(genreName).filter(Boolean))];}catch{}

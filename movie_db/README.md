@@ -12,6 +12,14 @@ The app supports poster browsing, title-only text search and semantic I-search a
 
 A separate director search supports partial, case/accent-insensitive names and combines with the other filters. Missing production countries display as `unknown`, which is available in the country dropdown. Stored `unknown` values remain eligible for future enrichment.
 
+More filters → Spoken language selects recorded spoken-language metadata, independently
+of production country and subtitles. Multilingual films match any listed language;
+verified aliases share their known language metadata. Choose Not listed for missing
+metadata. The `language` URL parameter supports shared links, I-search, similar-film
+filters, category bulk additions and search history. Provider audio editions can
+differ from the film metadata. No country-based language inference or new AI call
+is used. For example: `https://movies.painterreference.com/?language=Russian`.
+
 From this directory:
 
 ```powershell
