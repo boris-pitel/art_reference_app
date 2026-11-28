@@ -67,3 +67,24 @@ painter-admin.exe
 
 # Locally built Windows installers
 /dist/
+
+# Local run products, screenshots, caches and temporary exports.
+/.firebase/
+/output/
+/tmp/
+**/__pycache__/
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+
+# Private machine configuration and keys (commit templates, not live values).
+*.pem
+*.p12
+*.pfx
+*.key
+id_rsa
+id_ed25519
+.env.*
+!.env.example
+!.env.admin.example
