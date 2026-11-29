@@ -3,7 +3,7 @@ import {createActorSearch} from './actor-search.js';
 import {literaryMovieIds} from './literary-authors.js';
 import {ratingsForWork} from './ratings.js';
 import {readSynologyFiles,synologyProvider} from './synology.js';
-import {titleGroups,uniqueWorks,canonicalPresentation} from './title-groups.js';
+import {createTitleGroupCache,uniqueWorks,canonicalPresentation} from './title-groups.js';
 import {filterMovies} from '../isearch/core.js';
 import {searchText,movieGenres,movieSpokenLanguages,directorIndex,actorIndex,directorNames,directorKey,compareMovies,countryName,productionCountries,displayDirectors} from '../public/catalogue.js';
 import {styles,styleDirectors,styleWorkEligible} from '../public/styles.js';
@@ -19,11 +19,12 @@ function directorCounts(movies,workId,allowed){
  return Object.fromEntries([...works].map(([key,ids])=>[key,ids.size]));
 }
 export function createBrowserCatalogue(db,{actorCachePath}={}){
+ const workGroups=createTitleGroupCache(db);
  let version=null,snapshot=null,queries=new Map();
  function load(){
   const current=db.prepare('PRAGMA data_version').get().data_version;if(snapshot&&current===version)return snapshot;
   const movies=db.prepare('SELECT id,title,year,director,director_scope,country,cast_text,genres_json,spoken_languages_json,content_type,season_count,poster_url FROM movies ORDER BY title COLLATE NOCASE,id').all(),byId=new Map(movies.map(m=>[m.id,m]));
-  const groups=titleGroups(db,movies);
+  const groups=workGroups();
   const languagesByWork=new Map();for(const movie of movies){const id=groups.workId(movie.id);if(!languagesByWork.has(id))languagesByWork.set(id,new Set());for(const language of movieSpokenLanguages(movie))languagesByWork.get(id).add(language);}
   for(const movie of movies){
    const workId=groups.workId(movie.id);
@@ -56,7 +57,7 @@ export function createBrowserCatalogue(db,{actorCachePath}={}){
   if(filters.list)saved=new Set([...saved].flatMap(state.groups.members));
   return filterMovies(candidates,filters,saved,state.indexes);
  }
- return {invalidate(){snapshot=null;queries.clear();},invalidateQueries(){queries.clear();},meta(){return load().meta;},eligible,groups(){return load().groups;},
+ return {invalidate(){snapshot=null;queries.clear();},invalidateQueries(){queries.clear();},meta(){return load().meta;},eligible,groups:workGroups,
   browse(params,saved=new Set(),{preserveIdsOrder=true}={}){
    const state=load(),filters=Object.fromEntries(filterKeys.map(k=>[k,params.get(k)||''])),sort=params.get('sort')||'title';
    const key=JSON.stringify([filters,sort,params.get('ids'),preserveIdsOrder,filters.list?[...saved].sort((a,b)=>a-b):null]);let result=queries.get(key);

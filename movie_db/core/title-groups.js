@@ -1,10 +1,10 @@
 import {directorKey, directorNames, searchText} from '../public/catalogue.js';
 
-export function titleGroups(db, movies) {
+export function titleGroups(db, movies, externalIds) {
   const identities = new Map();
   const tmdbByImdb = new Map();
   if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='movie_external_ids'").get()) {
-    for (const {movie_id, source, external_id} of db.prepare("SELECT movie_id,source,external_id FROM movie_external_ids WHERE source IN ('tmdb','imdb')").iterate()) {
+    for (const {movie_id, source, external_id} of externalIds ?? db.prepare("SELECT movie_id,source,external_id FROM movie_external_ids WHERE source IN ('tmdb','imdb')").iterate()) {
       if (source === 'tmdb' ? !/^(movie|tv):[1-9]\d*$/.test(external_id) : !/^tt\d+$/.test(external_id)) continue;
       if (!identities.has(movie_id)) identities.set(movie_id, {});
       identities.get(movie_id)[source] = external_id;
@@ -53,6 +53,26 @@ export function titleGroups(db, movies) {
   }
   const workId = id => aliases.get(id)?.[0] ?? id;
   return {workId, members: id => aliases.get(id) ?? [id], total: movies.length - aliases.size + new Set(aliases.values()).size};
+}
+
+// Details need work identities, not the full catalogue, actor index or offers.
+// Subtitle/offer updates change data_version too; retain grouping when its
+// actual inputs have not changed. total_changes also catches same-connection writes.
+export function createTitleGroupCache(db) {
+  let revision, signature, cached;
+  return () => {
+    const current = JSON.stringify([db.prepare('PRAGMA data_version').get().data_version,
+      db.prepare('SELECT total_changes() AS changes').get().changes]);
+    if (cached && current === revision) return cached;
+    const movies = db.prepare('SELECT id,title,year,director,content_type FROM movies ORDER BY id').all();
+    const externalIds = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='movie_external_ids'").get()
+      ? db.prepare("SELECT movie_id,source,external_id FROM movie_external_ids WHERE source IN ('tmdb','imdb') ORDER BY movie_id,source").all() : [];
+    const next = JSON.stringify([movies, externalIds]);
+    if (!cached || next !== signature) cached = titleGroups(db, movies, externalIds);
+    signature = next;
+    revision = current;
+    return cached;
+  };
 }
 
 export function uniqueWorks(items, workId, idOf = item => item.id) {
