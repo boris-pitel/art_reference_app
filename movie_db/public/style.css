@@ -93,12 +93,12 @@
 .catalogue-count { color: var(--muted); margin: 0; line-height: 1.6; text-align: right; }
 .catalogue-count strong { color: var(--text); }
 .catalogue-count span { display: block; font-size: 11px; max-width: 30ch; }
-.browse-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; }
+.browse-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
 .title-search { display: flex; align-items: stretch; gap: 8px; min-width: 0; }
 .title-search .search { flex: 1; min-width: 0; }
 .browse-controls label.exact-title-option { flex: 0 0 auto; flex-direction: row; align-items: center; gap: 8px; white-space: nowrap; padding: 8px 12px; }
 .exact-title-option input { width: 18px; height: 18px; accent-color: var(--accent); }
-.browse-controls label {
+.browse-controls label, .results-sort label {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -110,7 +110,7 @@
   color: var(--muted);
   font-size: 12px;
 }
-.browse-controls select { background: var(--panel); color: var(--text); border: 0; min-width: 0; max-width: 100%; padding-block: 10px; }
+.browse-controls select, .results-sort select { background: var(--panel); color: var(--text); border: 0; min-width: 0; max-width: 100%; padding-block: 10px; }
 .browse-controls input { font-size: 14px; }
 .filter-drawer { margin-top: 12px; }
 .filter-drawer > summary {
@@ -318,3 +318,6 @@
 .recent-search-panel li>button:hover,.recent-search-panel li>button:focus-visible{background:#ffffff12}
 .recent-search-panel>.text-button{margin-top:8px;padding:8px}
 .recent-search-panel>p{padding:0 8px;color:var(--muted)}
+
+.results-sort { display: flex; justify-content: flex-end; margin-bottom: 18px; }
+@media(max-width:650px) { .results-sort select { font-size: 16px; } }
