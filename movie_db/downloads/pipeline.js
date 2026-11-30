@@ -10,7 +10,11 @@ export function createPipeline({store,api,matcher,db,databasePath,indexPath,root
  async function process(job,torrent){
   if(!job.files){
    job.progress=torrent.progress;job.name=torrent.name;
-   if(!complete(torrent)){job.stage='downloading';save(job);return;}
+   if(!complete(torrent)){
+    job.stage='downloading';
+    job.message=torrent.status&16?'BitTorrent reports an error':torrent.status&2?'Checking files in BitTorrent':torrent.status&32?'Paused in BitTorrent':!(torrent.status&1)?'Stopped in BitTorrent':torrent.downloadSpeed>0?'Downloading':'Waiting for data in BitTorrent';
+    save(job);return;
+   }
    // Completion must be confirmed by the client AND every selected file's counter.
    const files=await api.files(job.hash);
    if(files.filter(f=>f.priority>0).some(f=>f.downloaded!==f.size))throw new Error('BitTorrent still reports unfinished files.');
@@ -60,6 +64,9 @@ export function createPipeline({store,api,matcher,db,databasePath,indexPath,root
   }
   // A crash after clearing the client record must not strand a fully published import.
   for(const job of store.all())if(!seen.has(job.hash)&&job.stage==='cleanup'&&job.registered&&job.indexed){job.stage='ready';job.message='Available on Synology; similar-film search is ready.';job.error=null;save(job);}
+  // A successful full client snapshot is authoritative for unfinished jobs.
+  // Retain the checkpoint so a re-added torrent can resume; never remove files.
+  for(const job of store.all())if(!seen.has(job.hash)&&['downloading','stopping'].includes(job.stage)&&!job.files&&!job.destination&&!job.registered){job.stage='absent';job.error=null;job.message='No longer in BitTorrent';save(job);}
   return {handled,observed:torrents.length};
  }};
 }

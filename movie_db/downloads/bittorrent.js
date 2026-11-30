@@ -1,7 +1,7 @@
 const fail=message=>new Error(message);
 export function parseTorrent(row){
  if(!Array.isArray(row)||!/^[a-f0-9]{40}$/i.test(row[0])||![1,3,4,8,18].every(i=>Number.isSafeInteger(row[i])&&row[i]>=0)||typeof row[2]!=='string')throw fail('Unrecognized BitTorrent status response.');
- return {hash:row[0].toUpperCase(),status:row[1],name:row[2],size:row[3],progress:row[4],uploadSpeed:row[8],remaining:row[18],directory:typeof row[26]==='string'?row[26]:null};
+ return {hash:row[0].toUpperCase(),status:row[1],name:row[2],size:row[3],progress:row[4],uploadSpeed:row[8],downloadSpeed:Number.isSafeInteger(row[9])&&row[9]>=0?row[9]:0,remaining:row[18],directory:typeof row[26]==='string'?row[26]:null};
 }
 export const complete=t=>t.progress===1000&&t.remaining===0&&t.size>0&&!(t.status&(2|4|16));
 export const stopped=t=>!(t.status&(1|2|4|16|64))&&t.uploadSpeed===0;

@@ -27,8 +27,8 @@ async function refresh(){const sequence=++refreshSequence;try{const data=await a
   if(job.stage==='ready'){liveCompleted.add(job.hash);const old=completedCards.get(job.hash);if(old?.key===JSON.stringify(job)){historyNodes.push(old.node);continue;}}
   if(job.stage==='review')liveReviews.add(job.hash);
   if(job.stage==='review'&&cached?.manifest===manifest){cached.status.textContent=job.error?'Retrying: '+job.error:stageLabel.review;nodes.push(cached.node);continue;}
-  const box=el('article'),title=el('h3',job.name),status=el('p',job.error?'Retrying: '+job.error:stageLabel[job.stage]||job.stage);box.className='watch-box'+(job.stage==='review'?' download-needs-review':'');box.id='download-'+job.hash;box.style.display='block';box.append(title,status);
-  if(job.stage==='downloading')box.append(el('p',((job.progress||0)/10).toFixed(1)+'% downloaded'));
+  const box=el('article'),title=el('h3',job.name),status=el('p',job.error?'Retrying: '+job.error:job.stage==='downloading'?(job.message||'Waiting for BitTorrent status'):stageLabel[job.stage]||job.stage);box.className='watch-box'+(job.stage==='review'?' download-needs-review':'');box.id='download-'+job.hash;box.style.display='block';box.append(title,status);
+  if(job.stage==='downloading')box.append(el('p',((job.progress||0)/10).toFixed(1)+'% complete'));
   if(job.movieId){const a=el('a','View in Frame');a.href=remoteWindows?'/api/admin/windows-download-movie?id='+job.movieId:'/?movie='+job.movieId;box.append(a);}
   if(job.path)box.append(el('p',job.path));
   if(job.stage==='review'){

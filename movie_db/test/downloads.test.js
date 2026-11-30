@@ -92,6 +92,20 @@ test('director filing preserves existing editions and recovers a move interrupte
   assert.equal(await readFile(join(persisted.destination,'Film.srt'),'utf8'),'sub');
  }finally{await f.close();}
 });
+
+test('unfinished status follows actual transfers and hides removed client jobs without losing checkpoints',async()=>{
+ const jobs=new Map(),store={get:k=>structuredClone(jobs.get(k)),put:j=>jobs.set(j.hash,structuredClone(j)),all:()=>[...jobs.values()]};
+ let torrent={...parseTorrent(row()),progress:700,remaining:2,status:201,downloadSpeed:0},present=true,offline=false;
+ const pipeline=createPipeline({store,api:{async list(){if(offline)throw Error('Client offline');return present?[torrent]:[];}}});
+ await pipeline.tick();assert.equal(jobs.get(hash).message,'Waiting for data in BitTorrent');
+ torrent.downloadSpeed=1000;await pipeline.tick();assert.equal(jobs.get(hash).message,'Downloading');
+ torrent.status=233;await pipeline.tick();assert.equal(jobs.get(hash).message,'Paused in BitTorrent');
+ torrent.status=136;await pipeline.tick();assert.equal(jobs.get(hash).message,'Stopped in BitTorrent');
+ const reviewHash='B'.repeat(40);jobs.set(reviewHash,{hash:reviewHash,stage:'review',files:[{name:'Kept.mkv'}]});
+ present=false;offline=true;await assert.rejects(pipeline.tick(),/offline/);assert.equal(jobs.get(hash).stage,'downloading');
+ offline=false;await pipeline.tick();assert.equal(jobs.get(hash).stage,'absent');assert.equal(jobs.get(hash).progress,700);assert.equal(jobs.get(reviewHash).stage,'review');
+ present=true;await pipeline.tick();assert.equal(jobs.get(hash).stage,'downloading');assert.equal(jobs.get(hash).message,'Stopped in BitTorrent');
+});
 test('flat DVD imports restore VIDEO_TS and resume interrupted moves without losing title sets',async()=>{
  const f=await fixture();try{
   assert.ok(videoFile('TheSecondCircle/VIDEO_TS.IFO'));assert.ok(videoFile('Film/VIDEO_TS/VIDEO_TS.IFO'));assert.ok(!videoFile('VTS_01_0.IFO'));assert.ok(!videoFile('VTS_01_1.VOB'));
