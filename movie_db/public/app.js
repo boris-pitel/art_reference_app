@@ -318,7 +318,7 @@ async function showDetails(id,{fromSimilar=false,trigger=null}={}) {
     facts.append(el('dt','Community rating'),ratingDetail);
     const genres = movieGenres(movie);
     const languages = movieSpokenLanguages(movie);
-    for (const [label,value] of [['Type',movie.content_type === 'series' ? 'Series' : 'Film'],['Year',movie.year || 'Not listed'],['Production country',countryName(movie.country)],['Runtime',runtime || 'Not listed'],[movie.director_scope==='series_episodes'?'Seasons (whole series)':'Seasons',movie.season_count],[movie.director_scope==='series_episodes'?'Episode directors (whole series)':'Director',displayDirectors(movie,directorLabels).join(', ') || 'Not listed'],['Genres',genres.join(', ') || 'Not listed'],[movie.director_scope==='series_episodes'?'Cast (whole series)':'Cast',displayActors(movie,actorLabels).join(', ') || 'Not listed'],['Spoken languages',languages.join(', ')],['Subtitles',movie.subtitles],['Language / subtitles',movie.language_subtitles]]) if (value) { const detail=el('dd');if(label==='Episode directors (whole series)'){const credits=el('details');credits.append(el('summary','Show aggregated episode director credits'),directorLinks(movie,true));detail.append(credits);}else detail.append(label==='Director'?directorLinks(movie):document.createTextNode(String(value)));facts.append(el('dt',label),detail); }
+    for (const [label,value] of [['Type',movie.content_type === 'series' ? 'Series' : 'Film'],['Year',movie.year || 'Not listed'],['Production country',countryName(movie.country)],['Runtime',runtime || 'Not listed'],[movie.director_scope==='series_episodes'?'Seasons (whole series)':'Seasons',movie.season_count],[movie.director_scope==='series_episodes'?'Episode directors (whole series)':'Director',displayDirectors(movie,directorLabels).join(', ') || 'Not listed'],['Genres',genres.join(', ') || 'Not listed'],[movie.director_scope==='series_episodes'?'Cast (whole series)':'Cast',displayActors(movie,actorLabels).join(', ') || 'Not listed'],['Spoken languages',languages.join(', ')],['Subtitles',movie.subtitles],['Language / subtitles',movie.language_subtitles]]) if (value) { const detail=el('dd');if(label==='Episode directors (whole series)'){const credits=el('details');credits.append(el('summary','Show aggregated episode director credits'),directorLinks(movie,true));detail.append(credits);}else detail.append(label==='Director'?directorLinks(movie):label==='Cast'||label==='Cast (whole series)'?actorLinks(movie):document.createTextNode(String(value)));facts.append(el('dt',label),detail); }
     if(movie.literarySources?.length){const sources=el('dd'),names=[...new Set(movie.literarySources.map(s=>s.name))];names.forEach((name,i)=>{if(i)sources.append(', ');const link=el('a',name);link.href='/?'+new URLSearchParams({author:name});sources.append(link);});facts.append(el('dt','Based on works by'),sources);}
     body.append(el('p',movie.description || 'A description is not available for this film.','description'),facts);
     if(movie.subjects?.length){const subjects=el('details',null,'extended-plot');subjects.append(el('summary','Subjects'),el('p',[...new Set(movie.subjects.map(s=>s.name))].join(', '),'description'));const sources=new Map(movie.subjects.map(s=>[s.source,s.sourceUrl]));for(const [source,url] of sources){const link=el('a',source==='tmdb'?'Subjects from TMDB':'Subject source');link.href=safeUrl(url);link.target='_blank';link.rel='noopener noreferrer';subjects.append(link);}body.append(subjects);}
@@ -485,6 +485,23 @@ function directorLinks(movie,showAll=false){
  const group=el('p',null,'card-director'),names=displayDirectors(movie,directorLabels);
  if(!names.length){group.textContent='Director not listed';return group;}
  names.forEach((name,index)=>{if(index)group.append(', ');const link=el('a',name,'director-link');link.href='/?'+new URLSearchParams({director:name});link.title='All films by '+name;link.onclick=event=>{if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();browseDirector(name);};group.append(link);});return group;
+}
+
+function browseActor(name){
+ $('exclude-documentaries').checked=false;
+ $('exact-title').checked=false;
+ if($('details').open)$('details').close();
+ openMovieId=null;clearIntelligentSearch(false);styleSelection='';
+ controls.forEach(id=>$(id).value=id==='sort'?'title':'');
+ $('actor').value=name;
+ document.querySelectorAll('[role=listbox]').forEach(node=>node.hidden=true);
+ renderStyleDirectors();render();
+ $('results').scrollIntoView({block:'center',behavior:'smooth'});
+}
+function actorLinks(movie){
+ const group=el('p',null,'card-director'),names=displayActors(movie,actorLabels);
+ if(!names.length){group.textContent='Cast not listed';return group;}
+ names.forEach((name,index)=>{if(index)group.append(', ');const link=el('a',name,'director-link actor-link');link.href='/?'+new URLSearchParams({actor:name});link.title='Films and series in Frame featuring '+name;link.onclick=event=>{if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();browseActor(name);};group.append(link);});return group;
 }
 
 const providerDescriptions={
