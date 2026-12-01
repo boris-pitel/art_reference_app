@@ -13,6 +13,12 @@ function setup(fetcher){
  vm.runInNewContext(request+'let smartTimer;'+source,context);return {context,nodes,events,history};
 }
 test('empty completed I-search clears prior matches and stays in search mode until Clear',async()=>{const {context,nodes,history}=setup(async()=>({ok:true,json:async()=>({results:[]})}));await context.runIntelligentSearch();assert.deepEqual(history.list('isearch'),['about painters']);assert.equal(context.smartResults.length,0);assert.equal(context.smartPhase,'complete');assert.equal(context.smartBusy,false);assert.equal(nodes['intelligent-submit'].disabled,false);assert.match(nodes['intelligent-status'].textContent,/No close matches/);context.clearIntelligentSearch();assert.equal(context.smartResults,null);assert.equal(context.smartPhase,'idle');});
+
+test('spelling corrections are disclosed while original search history is retained',async()=>{
+ const {context,nodes,history}=setup(async()=>({ok:true,json:async()=>({results:[],interpretation:{searchQuery:'russian movie about honest thief',corrections:[{from:'tief',to:'thief'}]}})}));
+ nodes.isearch={value:'russsian movei about honest tief'};
+ await context.runIntelligentSearch();assert.match(nodes['intelligent-status'].textContent,/Searching as: “russian movie about honest thief”/);assert.deepEqual(history.list('isearch'),['russsian movei about honest tief']);assert.equal(nodes.isearch.value,'russsian movei about honest tief');
+});
 test('failed requests cannot restore the catalogue or leave the submit button disabled',async()=>{const {context}=setup(async()=>{throw new Error('Network failed');});await context.runIntelligentSearch();assert.equal(context.smartResults.length,0);assert.equal(context.smartPhase,'error');assert.equal(context.smartBusy,false);});
 test('an expired Cloudflare session tells the user how to sign in again',async()=>{
  const {context,nodes}=setup(async (url,options)=>{

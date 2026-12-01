@@ -22,7 +22,7 @@ export function documents(movie,plots=[]){
  const subjectText=subjects.length?`Subjects: ${subjects.slice(0,40).join(', ').slice(0,1200)}.\n`:'';
  return chunks.map((chunk,part)=>{const text=`${subjectText}${chunk}\n${metadata}`;return {movieId:movie.id,part,text,excerpt:chunk||subjectText.trim(),hash:createHash('sha256').update(MODEL_KEY+text).digest('hex')};});
 }
-const nationalities={swedish:'Sweden',danish:'Denmark',norwegian:'Norway',finnish:'Finland',icelandic:'Iceland',french:'France',japanese:'Japan',israeli:'Israel',portuguese:'Portugal',italian:'Italy',german:'Germany',british:'United Kingdom',american:'United States',polish:'Poland',korean:'South Korea',spanish:'Spain',czech:'Czech Republic'};
+const nationalities={russian:'Russia',soviet:'Soviet Union',swedish:'Sweden',danish:'Denmark',norwegian:'Norway',finnish:'Finland',icelandic:'Iceland',french:'France',japanese:'Japan',israeli:'Israel',portuguese:'Portugal',italian:'Italy',german:'Germany',british:'United Kingdom',american:'United States',polish:'Poland',korean:'South Korea',spanish:'Spain',czech:'Czech Republic'};
 export function interpretQuery(query,movies){
  const person=personNameQuery(query);
  if(person)return {countries:[],terms:words(query),dialogue:false,person};
@@ -35,6 +35,7 @@ export function interpretQuery(query,movies){
  const asksOrigin=label=>new RegExp(`(?:^| )${label} ${productionWord}(?: |$)|(?:^| )${productionWord} (?:from|made in|produced in) ${label}(?: |$)`,'u').test(normalized);
  for(const country of countries)if(asksOrigin(normalize(country)))matches.add(country);
  for(const [word,country] of Object.entries(nationalities))if(asksOrigin(word))matches.add(country);
+ if(asksOrigin('russian'))matches.add('Soviet Union');
  return {countries:[...matches],terms:words(query),dialogue:quotedDialogue(query).length>0};
 }
 export function filterMovies(movies,filters={},saved=new Set(),indexes={}){

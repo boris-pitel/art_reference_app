@@ -6,6 +6,7 @@ import {createRetrieval} from './retrieval.js';
 import {quotedDialogue} from './dialogue.js';
 import {subjectSets,rankSimilar,plotReference} from './similar.js';
 import {openThemeProfiles,themeText,rankThemeProfiles} from './theme-profiles.js';
+import {prepareSearchQuery} from './query-spelling.js';
 let retrieval;
 const db=new DatabaseSync(workerData.indexPath,{readOnly:true});
 const catalogue=workerData.cataloguePath?new DatabaseSync(workerData.cataloguePath,{readOnly:true}):null;
@@ -15,8 +16,9 @@ db.exec('PRAGMA cache_size=-32768;PRAGMA busy_timeout=5000');
 let tail=Promise.resolve();
 parentPort.on('message',message=>{tail=tail.then(async()=>{
  const started=performance.now();
- try{const interpretation=message.seed?null:interpretQuery(message.query,message.movies);
- const topic=interpretation&&!interpretation.dialogue&&!interpretation.person&&normalize(message.query).split(' ').length===1;
+ try{const prepared=message.seed?null:prepareSearchQuery(message.query),query=prepared?.query;
+ const interpretation=message.seed?null:interpretQuery(query,message.movies);
+ const topic=interpretation&&!interpretation.dialogue&&!interpretation.person&&normalize(query).split(' ').length===1;
  let meta,candidates,vector,synced,embedded;try{
   db.exec('BEGIN');
   if(message.seed?.similarityMode!=='themes'){
@@ -53,13 +55,14 @@ parentPort.on('message',message=>{tail=tail.then(async()=>{
    return;
   }
   const named=interpretation.person;
-  if(!named)[vector]=await embed([message.query]);
+  if(!named)[vector]=await embed([query]);
   embedded=performance.now();
-  candidates=named?retrieval.selectName(db,message.query,message.movies):topic?retrieval.selectTopic(db,message.query,vector,message.movies):quotedDialogue(message.query).length?
-   retrieval.selectDialogue(db,message.query,message.movies):retrieval.select(db,message.query,vector,message.movies);db.exec('COMMIT');
+  candidates=named?retrieval.selectName(db,query,message.movies):topic?retrieval.selectTopic(db,query,vector,message.movies):quotedDialogue(query).length?
+   retrieval.selectDialogue(db,query,message.movies):retrieval.select(db,query,vector,message.movies);db.exec('COMMIT');
  }catch(error){try{db.exec('ROLLBACK');}catch{}throw error;}
  const selected=performance.now();
- const response=rank(message.query,vector,candidates.docs,candidates.movies,150,{interpretation:candidates.interpretation,dialogueCorpus:candidates.dialogueCorpus,phrases:candidates.phrases});
+ const response=rank(query,vector,candidates.docs,candidates.movies,150,{interpretation:candidates.interpretation,dialogueCorpus:candidates.dialogueCorpus,phrases:candidates.phrases});
+ if(prepared.corrections.length)Object.assign(response.interpretation,{originalQuery:message.query,searchQuery:query,corrections:prepared.corrections});
  Object.assign(candidates.stats.timings??={}, {syncMs:Math.round(synced-started),embedMs:candidates.interpretation?.person?0:Math.round(embedded-synced),rankMs:Math.round(performance.now()-selected),totalMs:Math.round(performance.now()-started)});
  parentPort.postMessage({id:message.id,response:{...response,indexedAt:meta.builtAt,retrieval:candidates.stats}});
  }catch(error){parentPort.postMessage({id:message.id,error:error.errcode===5?'The search index is updating. Please try again in a moment.':error.message,code:error.code});}
