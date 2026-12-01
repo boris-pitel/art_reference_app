@@ -339,6 +339,7 @@ async function showDetails(id,{fromSimilar=false,trigger=null}={}) {
       if(listing.details_status==='tmdb_justwatch_us_series_scope_unverified')info.append(el('p','Series-level listing; available episodes and their credits are unverified. A provider may offer only a subseries, selected seasons or individual episodes.'));
       if(listing.provider_id==='prime_video')info.append(el('p','Availability: JustWatch via TMDB. The link opens regional access options; current prices must be checked there.'));
       if(listing.provider_id==='netflix')info.append(el('p','US Netflix availability supplied by JustWatch via TMDB. The link opens the regional watch page.'));
+      if(listing.provider_id==='hbo_max')info.append(el('p','US HBO Max subscription availability supplied by JustWatch via TMDB. The link opens regional watch options; Amazon add-ons are outside this catalogue.'));
       if(listing.provider_id==='hulu')info.append(el('p','US Hulu subscription availability supplied by JustWatch via TMDB. The link opens regional watch options. Hulu Live TV and premium add-ons are outside this catalogue.'));
       info.append(el('p',`Catalogue checked: ${listing.checked_at ? new Date(listing.checked_at).toLocaleDateString() : 'Not listed'}`));
       if (listing.offers.length) info.append(el('p',`Availability snapshot: ${new Date(listing.checked_at).toLocaleDateString()}. Check the provider for current access.`));
@@ -487,6 +488,7 @@ function directorLinks(movie,showAll=false){
 }
 
 const providerDescriptions={
+ hbo_max:'US HBO Max subscription films and series. Availability supplied by JustWatch via TMDB. Amazon Channel and Cinemax subscriptions are excluded.',
  tubi:'Free films with advertisements. Frame currently includes Tubi’s Russian-language film selection available in the US. Check the playback page for available audio and subtitles.',
  synology:'Your movie files on the home Synology NAS. Open the file path on a computer, or watch in Infuse on Apple TV while connected to your home network.',
  henri:'Free films from the Cinémathèque française. Rare cinema, restored classics, shorts and documentaries. Subtitle availability varies; regional playback is not individually verified.',
