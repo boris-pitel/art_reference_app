@@ -72,3 +72,13 @@ test('HTTP Synology adds ways to watch and provider filtering without duplicate 
   assert.equal((await (await fetch(base+'/api/browse')).json()).total,2);
  }finally{await new Promise(done=>app.close(done));rmSync(folder,{recursive:true,force:true});}
 });
+
+test('reviewed Synology series retain TV identity, season count and episode credit scope',()=>{
+ const {db,folder}=fixture();try{
+ const expected={title:'A Series',year:1966,director:'A Director',content_type:'series'};
+ const item={id:1574,name:'A Series',original_name:'A Series',first_air_date:'1966-05-09',number_of_seasons:3,aggregate_credits:{crew:[{name:'A Director',jobs:[{job:'Director'}]}],cast:[]},keywords:{results:[]},episode_run_time:[55]};
+ const first=importSynologyMetadata(db,expected,item,'2026-12-01'),again=importSynologyMetadata(db,expected,item,'2026-12-01');
+ assert.equal(first.movieId,again.movieId);assert.equal(first.sourceId,'tv:1574');const row=db.prepare('SELECT * FROM movies WHERE id=?').get(first.movieId);assert.equal(row.content_type,'series');assert.equal(row.season_count,3);assert.equal(row.director_scope,'series_episodes');assert.equal(row.director,'A Director');assert.equal(row.runtime_minutes,null);assert.equal(row.duration_seconds,null);
+ assert.throws(()=>importSynologyMetadata(db,{...expected,content_type:'film'},item,'2026-12-01'));
+ }finally{db.close();rmSync(folder,{recursive:true,force:true});}
+});
