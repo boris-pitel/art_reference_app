@@ -8,7 +8,7 @@ test('actor navigation clears list, style and search restrictions',()=>{
  nodes.details={open:true,close(){closed=true;}};nodes.results={scrollIntoView(){}};
  nodes['exclude-documentaries']={checked:true};
  nodes['exact-title']={checked:true};
- const context={controls,$:id=>nodes[id],clearIntelligentSearch(){cleared=true;},document:{querySelectorAll:()=>[]},renderStyleDirectors(){},render(){rendered=true;}};
+ const context={navigation:null,controls,$:id=>nodes[id],clearIntelligentSearch(){cleared=true;},document:{querySelectorAll:()=>[]},renderStyleDirectors(){},render(){rendered=true;}};
  const source=readFileSync(new URL('../public/app.js',import.meta.url),'utf8').split('function browseActor(name)')[1].split('function actorLinks')[0];
  vm.runInNewContext('function browseActor(name)'+source,context);context.browseActor('Roger Vadim');
  assert.equal(nodes.actor.value,'Roger Vadim');assert.equal(nodes.sort.value,'title');

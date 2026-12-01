@@ -8,7 +8,7 @@ test('director navigation clears list, style and search restrictions',()=>{
  nodes.details={open:true,close(){closed=true;}};nodes.results={scrollIntoView(){}};
  nodes['exclude-documentaries']={checked:true};
  nodes['exact-title']={checked:true};
- const context={controls,$:id=>nodes[id],clearIntelligentSearch(){cleared=true;},document:{querySelectorAll:()=>[]},renderStyleDirectors(){},render(){rendered=true;}};
+ const context={navigation:null,controls,$:id=>nodes[id],clearIntelligentSearch(){cleared=true;},document:{querySelectorAll:()=>[]},renderStyleDirectors(){},render(){rendered=true;}};
  const source=readFileSync(new URL('../public/app.js',import.meta.url),'utf8').split('function browseDirector(name)')[1].split('function directorLinks')[0];
  vm.runInNewContext('function browseDirector(name)'+source,context);context.browseDirector('Roger Vadim');
  assert.equal(nodes.director.value,'Roger Vadim');assert.equal(nodes.sort.value,'title');

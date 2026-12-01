@@ -171,3 +171,5 @@ Series credit scope: Prime TV imports store TMDb aggregate episode credits as `d
 I-search conservatively corrects clear English spelling mistakes before retrieval and displays “Searching as” when it changes words. Quoted dialogue and recognized names are preserved; explicit Russian-film requests also consider Soviet production.
 
 HBO Max US subscription films and series can be refreshed with `node cli.js collect hbo_max`; see [the provider guide](providers/hbo_max/README.md) for scope, backups and review records.
+
+Navigation keeps a tab-local view history for movie, similar-film, actor, director and category drill-downs. Back, Escape and browser Back restore the previous filters, loaded cards, I-search results, dialog contents and scroll positions. Completed searches are restored without rerunning them; abandoned requests cannot replace restored results. Very old or reloaded entries fall back to their URL.

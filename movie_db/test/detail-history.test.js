@@ -29,7 +29,7 @@ test('Escape restores the list, focus, URL and scroll; closing the root finally 
  const trail=createDetailHistory(),root=trail.open(),nodes=[{filter:'Sweden',results:['A','B']}];let focused=false,prevented=false;
  const child=trail.open({id:2248,nodes,scrollTop:620,mode:'themes',controller:null,trigger:{focus(options){focused=options.preventScroll;}}});
  const listeners={},dialog={open:true,scrollTop:0,addEventListener(type,handler){listeners[type]=handler;},close(){this.open=false;listeners.close();}},content={replaceChildren(...children){this.children=children;}},close={setAttribute(name,value){this[name]=value;}};
- const context={detailHistory:trail,detailRequest:child,similarController:null,openMovieId:27911,similarityModePreference:'story',
+ const context={navigation:null,restoringView:false,detailHistory:trail,detailRequest:child,similarController:null,openMovieId:27911,similarityModePreference:'story',
   $:id=>({details:dialog,'detail-content':content,close})[id],URL,location:{href:'https://movies.painterreference.com/?movie=27911&country=Sweden'},
   history:{replaceState(_a,_b,url){context.location.href=new URL(url,context.location.href).href;}},requestAnimationFrame:callback=>callback()};
  const app=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
@@ -46,3 +46,5 @@ test('Escape restores the list, focus, URL and scroll; closing the root finally 
  assert.equal(new URL(context.location.href).searchParams.has('movie'),false);
  assert.equal(new URL(context.location.href).searchParams.get('country'),'Sweden');
 });
+
+test('saved detail trails restore their handlers while request numbers stay unique',()=>{const h=createDetailHistory(),root=h.open(),child=h.open({id:1}),saved=h.snapshot();h.close();const fresh=h.open();h.restore(saved);assert.equal(h.request,child);assert.equal(h.back().id,1);assert.equal(h.request,root);assert.ok(h.refresh()>fresh);});

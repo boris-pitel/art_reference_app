@@ -84,6 +84,7 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     const home = await fetch(base+'/');
     assert.equal(home.status,200); assert.match(await home.text(),/Your movie library/);
     const detailHistory=await fetch(base+'/detail-history.js');assert.equal(detailHistory.status,200);
+    const viewHistory=await fetch(base+'/view-history.js');assert.equal(viewHistory.status,200);assert.match(await viewHistory.text(),/createViewHistory/);
     assert.match(detailHistory.headers.get('content-type'),/text\/javascript/);
     assert.match(await detailHistory.text(),/export function createDetailHistory/);
   } finally {
