@@ -104,7 +104,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
           return send(404,{error:'Administration page not found'});
         }
         if(url.pathname!=='/api/admin/sessions/revoke'||req.method!=='POST')return send(405,{error:'Method not allowed'});
-        if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN))return send(403,{error:'Only same-origin JSON requests are allowed'});
+        if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin))return send(403,{error:'Only same-origin JSON requests are allowed'});
         const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>2048)return send(413,{error:'Request is too large'});chunks.push(chunk);}
         let body;try{body=JSON.parse(Buffer.concat(chunks));}catch{return send(400,{error:'Invalid JSON'});}
         return send(200,admin.revokeSessions(account.email,body?.email));
@@ -123,7 +123,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       if(url.pathname==='/api/categories'||url.pathname.startsWith('/api/categories/')){
         const groups=browsing.groups();
         if(url.pathname==='/api/categories'&&req.method==='GET'){const movie=Number(url.searchParams.get('movieId'));return send(200,{categories:categories.list(user.id,groups).map(c=>({...c,...(movie?{contains:categories.ids(user.id,c.id).some(id=>groups.workId(id)===groups.workId(movie))}:{})}))});}
-        if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN))return send(403,{error:'Only same-origin JSON requests are allowed'});
+        if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin))return send(403,{error:'Only same-origin JSON requests are allowed'});
         const match=/^\/api\/categories\/(\d+)(\/items)?$/.exec(url.pathname);
         if(match&&!match[2]&&req.method==='DELETE'){categories.delete(user.id,Number(match[1]));return send(200,{deleted:true});}
         if(!(url.pathname==='/api/categories'&&req.method==='POST')&&!(match?.[2]&&['PUT','DELETE'].includes(req.method)))return send(405,{error:'Method not allowed'});
@@ -140,7 +140,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         const local=['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)&&/^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(req.headers.host||'')&&!Object.keys(req.headers).some(k=>k.startsWith('cf-')||k.startsWith('x-forwarded-')||k==='forwarded');
         if(req.method==='GET'&&url.pathname==='/api/downloads')return send(200,{...downloads.status(),local});
         if(req.method!=='POST')return send(405,{error:'Method not allowed'});
-        if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN))return send(403,{error:'Only same-origin JSON requests are allowed'});
+        if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin))return send(403,{error:'Only same-origin JSON requests are allowed'});
         if(url.pathname==='/api/downloads/config'&&!local)return send(403,{error:'Enter BitTorrent credentials only in Frame on this computer at http://127.0.0.1:4318/downloads.'});
         const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>4096)return send(413,{error:'Request is too large'});chunks.push(chunk);}
         let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{return send(400,{error:'Invalid JSON'});}
@@ -167,7 +167,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         if(url.pathname==='/api/synology')return req.method==='GET'?send(200,{canEdit,root:synologyRoot}):send(405,{error:'Method not allowed'});
         if(!['POST','DELETE'].includes(req.method))return send(405,{error:'Method not allowed'});
         if(!canEdit)return send(403,{error:'Only the catalogue owner can manage Synology files.'});
-        if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN))return send(403,{error:'Only same-origin JSON requests are allowed'});
+        if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin))return send(403,{error:'Only same-origin JSON requests are allowed'});
         const id=Number(url.pathname.split('/')[3]),groups=browsing.groups();
         if(!db.prepare('SELECT 1 FROM movies WHERE id=?').get(id))return send(404,{error:'Movie not found'});
         if(req.method==='DELETE'){
@@ -191,7 +191,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         return send(200,{user:{email:user.email},items});
       }
       if (/^\/api\/(?:watchlist|recommendations)\/\d+$/.test(url.pathname) && ['PUT','DELETE'].includes(req.method)) {
-        if (!isSameOriginWrite(req.headers, options.publicOrigin ?? process.env.PUBLIC_ORIGIN)) return send(403,{error:'Only same-origin JSON requests are allowed'});
+        if (!isSameOriginWrite(req.headers, options.publicOrigin ?? process.env.PUBLIC_ORIGIN ?? accounts.publicOrigin)) return send(403,{error:'Only same-origin JSON requests are allowed'});
         const id = Number(url.pathname.split('/').pop());
         if (!Number.isSafeInteger(id) || !db.prepare('SELECT id FROM movies WHERE id=?').get(id)) return send(404,{error:'Movie not found'});
         const {workId,members}=browsing.groups();
@@ -207,7 +207,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         if(req.method==='GET')return send(200,{record:themeProfiles.get(key),canEdit,localOnly:true});
         if(req.method!=='POST')return send(405,{error:'Method not allowed'});
         if(!canEdit)return send(403,{error:'Only the catalogue owner can review shared theme profiles.'});
-        if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN))return send(403,{error:'Only same-origin JSON requests are allowed'});
+        if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin))return send(403,{error:'Only same-origin JSON requests are allowed'});
         const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>32768)return send(413,{error:'Profile review is too large'});chunks.push(chunk);}
         let value;try{value=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{return send(400,{error:'Invalid JSON'});}
         return send(200,{record:themeProfiles.review(key,value,user.email),canEdit,localOnly:true});

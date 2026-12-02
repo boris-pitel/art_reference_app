@@ -16,6 +16,7 @@ export function createAccounts(db,{configPath,config:injected,provider:injectedP
  function issue(res,req,user){const result=sessions.issue(user.email,{secure:!isLocalAccountRequest(req)});res.setHeader('Set-Cookie',result.cookie);return {signedIn:true,user:{email:user.email},expiresAt:result.expiresAt};}
  return {
   get mode(){return config().mode;},
+  get publicOrigin(){return config().publicOrigin;},
   async identify(req,legacy){const current=sessions.identify(req);if(current)return current;if(config().mode==='frame'&&!isLocalAccountRequest(req))throw fail('Please sign in to Frame.',401);return legacy(req);},
   async handle(req,res,path){const c=config();if(path==='/api/auth/config'&&req.method==='GET')return {enabled:c.mode!=='cloudflare',mode:c.mode,note:c.note||''};
    if(path==='/api/auth/session'&&req.method==='GET'){const user=sessions.identify(req);return {user:user?{email:user.email}:null,mode:c.mode};}
