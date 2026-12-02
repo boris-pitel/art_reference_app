@@ -5,7 +5,7 @@ export function createRecentSearches(storage){
  function read(kind){
   if(!scope)return [];
   try{const saved=JSON.parse(storage.getItem(key(kind))||'[]');if(Array.isArray(saved))memory[kind]=saved.filter(x=>typeof x==='string'&&x.trim()&&x.length<=600).slice(0,12);}catch{}
-  return [...memory[kind]];
+  return [...(memory[kind]||[])];
  }
  function write(kind,values){memory[kind]=values;try{storage.setItem(key(kind),JSON.stringify(values));}catch{}}
  return {
@@ -45,6 +45,8 @@ export function setupRecentSearches({titleInput,intelligentInput,onTitle,onIntel
  titleInput.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){clearTimeout(timer);store.remember('title',titleInput.value);}});
  return {
   setScope(value){store.setScope(value);for(const {menu,draw}of menus.values()){menu.open=false;draw();}},
+  recentNames(kind){return store.list(kind);},
+  rememberName(kind,value){store.remember(kind,value);},
   rememberTitle(value){clearTimeout(timer);timer=setTimeout(()=>{if(titleInput.value.trim()===value.trim())store.remember('title',value);},1200);},
   rememberIntelligent(value){store.remember('isearch',value);}
  };

@@ -373,6 +373,7 @@ load();
 for(const field of ['director','actor','author'])setupPeopleHints({
  input:$(field),list:$(field+'-hints'),normalize:directorKey,
  timeoutMs:field==='author'?45000:12000,
+ getRecent:()=>recentSearches.recentNames(field),remember:name=>recentSearches.rememberName(field,name),
  fetchMatches:async(query,signal)=>{const response=await frameFetch('/api/people?'+new URLSearchParams({kind:field,q:query}),{signal});if(!response.ok)throw Error('Name lookup failed');return (await response.json()).names;},
  onSelect:()=>{render();if(smartResults||smartBusy)scheduleIntelligentSearch();}
 });
@@ -490,6 +491,7 @@ function browseDirector(name){
  if($('details').open)$('details').close();
  openMovieId=null;clearIntelligentSearch(false);styleSelection='';
  controls.forEach(id=>$(id).value=id==='sort'?'title':'');
+ recentSearches.rememberName('director',name);
  $('director').value=name;
  document.querySelectorAll('[role=listbox]').forEach(node=>node.hidden=true);
  renderStyleDirectors();render();
@@ -509,6 +511,7 @@ function browseActor(name){
  if($('details').open)$('details').close();
  openMovieId=null;clearIntelligentSearch(false);styleSelection='';
  controls.forEach(id=>$(id).value=id==='sort'?'title':'');
+ recentSearches.rememberName('actor',name);
  $('actor').value=name;
  document.querySelectorAll('[role=listbox]').forEach(node=>node.hidden=true);
  renderStyleDirectors();render();
