@@ -31,11 +31,4 @@ async function start(mode='auto',subtitleStreamIndex=Number(subtitleSelect.value
 video.addEventListener('error',()=>{status.textContent='This video format could not be played. Try compatible playback.';});
 video.addEventListener('ended',stop);window.addEventListener('pagehide',stop);document.querySelector('#compatible').onclick=()=>start('compatible',Number(subtitleSelect.value),true);
 subtitleSelect.onchange=()=>start(currentMode,Number(subtitleSelect.value),true);
-if(main.dataset.owner==='true'){
- document.querySelector('#access').hidden=false;
- const message=document.querySelector('#grant-status');
- async function grants(){const data=await request('/api/playback/grants');const list=document.querySelector('#grants');list.replaceChildren();for(const row of data.grants){const li=document.createElement('li'),label=document.createElement('span'),button=document.createElement('button');label.textContent=row.email;button.textContent='Revoke streaming';button.onclick=async()=>{try{await request('/api/playback/grants',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:row.email})});await grants();message.textContent='Streaming access revoked.';}catch(e){message.textContent=e.message;}};li.append(label,button);list.append(li);}}
- document.querySelector('#grant-form').onsubmit=async e=>{e.preventDefault();try{await request('/api/playback/grants',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:document.querySelector('#email').value})});await grants();message.textContent='Streaming access enabled.';}catch(e){message.textContent=e.message;}};
- grants().catch(e=>{message.textContent=e.message;});
-}
 start();
