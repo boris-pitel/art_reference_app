@@ -24,7 +24,7 @@ export function synologySection(movie,{fetcher=fetch,onChanged=()=>{}}={}){
    }else if(playback?.enabled){
     info.append(element('p',playback.available?'Browser playback is waiting for this copy to appear in Jellyfin.':playback.message));
    }
-   if(/Win/i.test(navigator.userAgentData?.platform||navigator.platform||'')){
+   if(canEdit&&/Win/i.test(navigator.userAgentData?.platform||navigator.platform||'')){
     const play=element('a','Play in VLC','watch-link');play.href=`frame-vlc://play/${file.id}`;
     play.title='Open this Synology copy in VLC on this Windows computer';actions.prepend(play);
     info.append(element('p','Play in VLC opens on this computer. Requires the Frame VLC helper and access to your home Synology. Allow the browser’s Open prompt if asked.'));
