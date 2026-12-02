@@ -36,7 +36,8 @@ test('Frame playback scopes every stream to a verified session and grant, rewrit
  const base='http://127.0.0.1:'+service.address().port;
  async function request(path,{email=owner,method='GET',body}={}){return fetch(base+path,{method,headers:{'X-Forwarded-Proto':'https',...(email?{Cookie:'frame_session='+token(email)}:{}),...(method==='GET'?{}:{Origin:base,'Content-Type':'application/json'})},body:body?JSON.stringify(body):undefined,redirect:'manual'});}
  assert.equal((await request('/watch/7',{email:null})).status,303);
- assert.equal((await request('/watch/7',{email:viewer})).status,403);
+ const deniedPage=await request('/watch/7',{email:viewer});assert.equal(deniedPage.status,403);assert.match(deniedPage.headers.get('content-type'),/text\/html/);const deniedHtml=await deniedPage.text();assert.match(deniedHtml,/Streaming access is not enabled/);assert.match(deniedHtml,/Back to Frame library/);assert.ok(!deniedHtml.includes('private-jellyfin-key'));
+ const deniedStart=await request('/api/playback/sessions',{email:viewer,method:'POST',body:{fileId:7}});assert.equal(deniedStart.status,403);assert.match(deniedStart.headers.get('content-type'),/application\/json/);assert.match((await deniedStart.json()).error,/not enabled/);
  assert.equal((await request('/api/playback/grants',{email:viewer})).status,403);
  assert.equal((await request('/api/playback/dvds',{email:viewer})).status,403);
  assert.equal((await request('/api/playback/dvds/retry',{email:viewer,method:'POST',body:{fileId:8}})).status,403);

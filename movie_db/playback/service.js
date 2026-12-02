@@ -208,6 +208,12 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
    if(res.destroyed)return;
    if(res.headersSent){res.destroy();return;}
    if(error.statusCode===401&&req.url.startsWith('/watch/')){res.writeHead(303,{Location:'/login?next='+encodeURIComponent(req.url),'Cache-Control':'no-store'});return res.end();}
+   if(req.method==='GET'&&/^\/watch\/\d+(?:\?|$)/.test(req.url)){
+    const denied=error.statusCode===403,title=denied?'Streaming access is not enabled':'Unable to open this movie';
+    const message=denied?'Your Frame account does not have permission to stream the Synology library. Ask the library owner to enable streaming for your account.':error.statusCode?error.message:'Playback is temporarily unavailable. Please try again.';
+    res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'");
+    return send(res,error.statusCode||502,`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · Frame</title><style>body{margin:0;background:#111210;color:#eee9df;font:18px system-ui,sans-serif}main{max-width:640px;margin:12vh auto;padding:28px}h1{font:36px Georgia,serif}p{line-height:1.6}a{display:inline-block;margin-top:16px;padding:12px 18px;background:#e9b665;color:#141410;border-radius:6px;text-decoration:none}</style></head><body><main><p>Frame</p><h1>${escape(title)}</h1><p>${escape(message)}</p><a href="/">Back to Frame library</a></main></body></html>`,'text/html');
+   }
    send(res,error.statusCode||502,{error:error.statusCode?error.message:'Playback is temporarily unavailable. Please try again.'});
   }
  });
