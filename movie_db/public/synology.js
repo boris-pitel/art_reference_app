@@ -20,7 +20,7 @@ export function synologySection(movie,{fetcher=fetch,onChanged=()=>{}}={}){
    }
    const browserLink=playback?.links?.find(link=>link.fileId===file.id);
    if(browserLink){
-    const play=element('a','Watch in browser','watch-link');play.href=browserLink.url;play.target='_blank';play.rel='noopener noreferrer';
+    const play=element('a','Watch in browser','watch-link');play.href=playback.frame?browserLink.url+'?returnTo='+encodeURIComponent(location.pathname+location.search+location.hash):browserLink.url;play.target='_blank';play.rel='noopener noreferrer';
     play.title=playback.frame?'Watch this movie with your Frame account':'Open this movie in Jellyfin on your home network';actions.prepend(play);
     info.append(element('p',playback.frame?'Watch directly in Frame. The library owner must enable streaming for your account.':'Watch in your browser with Jellyfin on your home network. Sign in to Jellyfin if asked, then press Play.'));
    }else if(playback?.enabled){
