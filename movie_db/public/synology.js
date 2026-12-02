@@ -14,8 +14,10 @@ export function synologySection(movie,{fetcher=fetch,onChanged=()=>{}}={}){
    if(file.note)info.append(element('p',file.note));
    const path=element('input');path.readOnly=true;path.value=file.path;path.setAttribute('aria-label','Synology file path');path.className='synology-path';path.onclick=()=>path.select();
    info.append(path,element('p',`On a computer, paste this path into File Explorer and open the video in VLC or your media player. Verified ${new Date(file.checkedAt).toLocaleDateString()}; Synology must be connected.`));
+   if(canEdit){
    const copy=element('button','Copy file path','watch-link');copy.type='button';
    copy.onclick=async()=>{try{await navigator.clipboard.writeText(file.path);copy.textContent='Copied';}catch{path.focus();path.select();copy.textContent='Select and copy the path';}};actions.append(copy);
+   }
    const browserLink=playback?.links?.find(link=>link.fileId===file.id);
    if(browserLink){
     const play=element('a','Watch in browser','watch-link');play.href=browserLink.url;play.target='_blank';play.rel='noopener noreferrer';
