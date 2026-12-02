@@ -1,3 +1,4 @@
+import {createUserRecommendations} from './core/user-recommendations.js';
 import {ensureCreditScope} from './core/credit-scope.js';
 import {ensureLearning,browseCourses} from './learning/store.js';
 import { createServer, request as httpRequest } from 'node:http';
@@ -46,6 +47,8 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   const accounts=createAccounts(db,{configPath:resolve(dirname(databasePath),'frame-auth.json'),verifyLegacy:legacyIdentify,...options.accounts});
   const identify=req=>accounts.identify(req,legacyIdentify);
   const watchlist=createUserWatchlist(db,localEmail);
+  const recommendations=createUserRecommendations(db);
+  const savedListIds=(params,userId)=>(params.get('list')==='recommendations'?recommendations:watchlist).ids(userId);
   const categories=createCategories(db);
   const admin=createAdmin(db,{dataPath:dirname(databasePath),...options.admin});
   ensureCreditScope(db);
@@ -106,7 +109,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         let body;try{body=JSON.parse(Buffer.concat(chunks));}catch{return send(400,{error:'Invalid JSON'});}
         return send(200,admin.revokeSessions(account.email,body?.email));
       }
-      const personal = url.pathname === '/api/watchlist' || url.pathname.startsWith('/api/watchlist/') || url.pathname === '/api/categories' || url.pathname.startsWith('/api/categories/') || url.pathname === '/api/browse' || url.pathname === '/api/isearch' || /^\/api\/movies\/\d+\/(similar|theme-profile)$/.test(url.pathname);
+      const personal = url.pathname === '/api/recommendations' || url.pathname.startsWith('/api/recommendations/') || url.pathname === '/api/watchlist' || url.pathname.startsWith('/api/watchlist/') || url.pathname === '/api/categories' || url.pathname.startsWith('/api/categories/') || url.pathname === '/api/browse' || url.pathname === '/api/isearch' || /^\/api\/movies\/\d+\/(similar|theme-profile)$/.test(url.pathname);
       const user = personal ? await identify(req) : null;
       if(user&&req.method==='GET'){
         searchEvent=describeSearch(url.pathname,url.searchParams);searchUser=user;
@@ -114,7 +117,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         await prepareAuthor(url.searchParams);
       }
       if(user){
-        const activity=url.pathname==='/api/browse'?'browse':url.pathname==='/api/isearch'?'story-search':/^\/api\/movies\/\d+\/similar$/.test(url.pathname)?'similar-films':req.method!=='GET'&&url.pathname.startsWith('/api/watchlist/')?'watchlist-change':req.method!=='GET'&&url.pathname.startsWith('/api/categories')?'category-change':null;
+        const activity=url.pathname==='/api/browse'?'browse':url.pathname==='/api/isearch'?'story-search':/^\/api\/movies\/\d+\/similar$/.test(url.pathname)?'similar-films':req.method!=='GET'&&url.pathname.startsWith('/api/watchlist/')?'watchlist-change':req.method!=='GET'&&url.pathname.startsWith('/api/recommendations/')?'recommendation-change':req.method!=='GET'&&url.pathname.startsWith('/api/categories')?'category-change':null;
         if(activity)res.once('finish',()=>{if(res.statusCode>=200&&res.statusCode<300)try{admin.record(user.email,activity);}catch(error){console.error('Could not record account activity:',error.message);}});
       }
       if(url.pathname==='/api/categories'||url.pathname.startsWith('/api/categories/')){
@@ -127,7 +130,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         const chunks=[];let bytes=0;for await(const chunk of req){bytes+=chunk.length;if(bytes>250000)return send(413,{error:'Category request is too large'});chunks.push(chunk);}let body;try{body=JSON.parse(Buffer.concat(chunks).toString());if(!body||typeof body!=='object'||Array.isArray(body))throw Error();}catch{return send(400,{error:'Invalid JSON'});}
         if(url.pathname==='/api/categories')return send(201,{category:categories.create(user.id,body.name)});
         const id=Number(match[1]);categories.owned(user.id,id);let movies;
-        if(req.method==='PUT'&&typeof body.filterQuery==='string'){if(body.filterQuery.length>200000)return send(400,{error:'Search is too large'});const filters=new URLSearchParams(body.filterQuery);await prepareAuthor(filters);movies=browsing.eligible(categoryParams(filters,user.id),watchlist.ids(user.id)).map(m=>m.id);}
+        if(req.method==='PUT'&&typeof body.filterQuery==='string'){if(body.filterQuery.length>200000)return send(400,{error:'Search is too large'});const filters=new URLSearchParams(body.filterQuery);await prepareAuthor(filters);movies=browsing.eligible(categoryParams(filters,user.id),savedListIds(filters,user.id)).map(m=>m.id);}
         else{if(!Array.isArray(body.movieIds)||body.movieIds.length>20000||body.movieIds.some(id=>!Number.isSafeInteger(id)||id<1))return send(400,{error:'Select valid movie IDs'});movies=body.movieIds;const count=db.prepare('SELECT count(*) n FROM movies WHERE id IN (SELECT value FROM json_each(?))').get(JSON.stringify([...new Set(movies)])).n;if(count!==new Set(movies).size)return send(404,{error:'Movie not found'});}
         return send(200,req.method==='PUT'?categories.add(user.id,id,movies,groups):categories.remove(user.id,id,movies,groups));
       }
@@ -180,20 +183,21 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         browsing.invalidate();
         return send(200,{files:readSynologyFiles(db,groups.members(id),options.synology?.root)});
       }
-      if (url.pathname === '/api/watchlist' && req.method === 'GET') {
+      const personalList=url.pathname.startsWith('/api/recommendations')?recommendations:watchlist;
+      if (['/api/watchlist','/api/recommendations'].includes(url.pathname) && req.method === 'GET') {
         const {workId}=browsing.groups();
-        const items=uniqueWorks(watchlist.items(user.id),workId,item=>item.movie_id)
+        const items=uniqueWorks(personalList.items(user.id),workId,item=>item.movie_id)
           .map(item=>({...item,movie_id:workId(item.movie_id)}));
         return send(200,{user:{email:user.email},items});
       }
-      if (/^\/api\/watchlist\/\d+$/.test(url.pathname) && ['PUT','DELETE'].includes(req.method)) {
+      if (/^\/api\/(?:watchlist|recommendations)\/\d+$/.test(url.pathname) && ['PUT','DELETE'].includes(req.method)) {
         if (!isSameOriginWrite(req.headers, options.publicOrigin ?? process.env.PUBLIC_ORIGIN)) return send(403,{error:'Only same-origin JSON requests are allowed'});
         const id = Number(url.pathname.split('/').pop());
         if (!Number.isSafeInteger(id) || !db.prepare('SELECT id FROM movies WHERE id=?').get(id)) return send(404,{error:'Movie not found'});
         const {workId,members}=browsing.groups();
         if (req.method === 'PUT') {
-          if (!watchlist.items(user.id).some(item=>workId(item.movie_id)===workId(id))) watchlist.save(user.id,workId(id));
-        } else watchlist.removeMany(user.id,members(id));
+          if (!personalList.items(user.id).some(item=>workId(item.movie_id)===workId(id))) personalList.save(user.id,workId(id));
+        } else personalList.removeMany(user.id,members(id));
         return send(200,{saved:req.method==='PUT',movieId:id});
       }
       if(/^\/api\/movies\/\d+\/theme-profile$/.test(url.pathname)){
@@ -212,11 +216,11 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       if(url.pathname==='/api/learning')return send(200,browseCourses(db,url.searchParams));
       if(/^\/api\/learning\/\d+$/.test(url.pathname)){const row=db.prepare('SELECT id,record_json FROM learning_courses WHERE id=?').get(Number(url.pathname.split('/').pop()));return row?send(200,{...JSON.parse(row.record_json),id:row.id}):send(404,{error:'Course not found'});}
       if(url.pathname==='/api/browse/meta')return send(200,browsing.meta());
-      if(url.pathname==='/api/browse')return send(200,browsing.browse(categoryParams(url.searchParams,user.id),watchlist.ids(user.id),{preserveIdsOrder:url.searchParams.has('ids')}));
+      if(url.pathname==='/api/browse')return send(200,browsing.browse(categoryParams(url.searchParams,user.id),savedListIds(url.searchParams,user.id),{preserveIdsOrder:url.searchParams.has('ids')}));
       if(url.pathname==='/api/people'){const kind=url.searchParams.get('kind'),q=url.searchParams.get('q')||'';if(!['actor','director','author'].includes(kind)||q.length>200)return send(400,{error:'Invalid people search'});if(kind==='author'){if(await authors.ensure(q))browsing.invalidateQueries();return send(200,{names:authors.suggestions(q)});}return send(200,{names:browsing.people(kind,q)});}
       if (url.pathname === '/api/isearch') {
         const query=(url.searchParams.get('q')||'').trim();if(!query||query.length>600)return send(400,{error:'Describe what you want to find in 1–600 characters.'});
-        const saved=watchlist.ids(user.id);
+        const saved=savedListIds(url.searchParams,user.id);
         const eligible=browsing.eligible(categoryParams(url.searchParams,user.id),saved);
         try {
           const {workId}=browsing.groups();
@@ -233,7 +237,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         const mode=url.searchParams.get('mode')||'story';
         if(!['story','themes'].includes(mode))return send(400,{error:'Unknown similarity mode'});
         const seed={...movie,workId:groups.workId(id),memberIds:groups.members(id),similarityMode:mode,themeKey:profileKey(db,movie.id)};
-        const eligible=browsing.eligible(categoryParams(url.searchParams,user.id),watchlist.ids(user.id)).filter(candidate=>
+        const eligible=browsing.eligible(categoryParams(url.searchParams,user.id),savedListIds(url.searchParams,user.id)).filter(candidate=>
           groups.workId(candidate.id)!==seed.workId&&(candidate.content_type??'film')===(seed.content_type??'film')&&
           isDocumentary(candidate)===isDocumentary(seed));
         try{

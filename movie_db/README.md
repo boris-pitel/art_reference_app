@@ -173,3 +173,5 @@ I-search conservatively corrects clear English spelling mistakes before retrieva
 HBO Max US subscription films and series can be refreshed with `node cli.js collect hbo_max`; see [the provider guide](providers/hbo_max/README.md) for scope, backups and review records.
 
 Navigation keeps a tab-local view history for movie, similar-film, actor, director and category drill-downs. Back, Escape and browser Back restore the previous filters, loaded cards, I-search results, dialog contents and scroll positions. Completed searches are restored without rerunning them; abandoned requests cannot replace restored results. Very old or reloaded entries fall back to their URL.
+
+My recommendations is a separate private per-account saved list. Use + Recommend on a card or in movie details, and open My recommendations in the header or List filter. Saves are unique per film across provider duplicates and independent of To Watch. Browse, I-search, similar-film eligibility and category bulk additions use the selected private list. No public sharing or other-user list lookup is exposed.
