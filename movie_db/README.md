@@ -147,6 +147,8 @@ Every title card has a visible View full details affordance. Opening details add
 
 OMDb extended plots: see [setup, trial and source attribution](enrichment/OMDB.md). Existing provider descriptions remain intact; verified longer plots appear in an expandable spoiler section and participate in I-search.
 
+To try **Explain these picks**, set `OPENAI_API_KEY` in the Frame server process environment and restart Frame. Run a story search in I-search, then select **Explain these picks**. This sends the query and catalog metadata for up to five of the highest-ranked matches to OpenAI's GPT-6 Luna. The request excludes account information and watch links. Frame displays the explanations beside the search controls and keeps its own ranking and availability. The button is hidden when the key is unset.
+
 I-search searches the meaning of saved plots and metadata locally, without consuming OMDb requests. Build or update its separate index with `npm run index:isearch`. See [intelligent search setup and limitations](isearch/README.md).
 
 ### Style discovery

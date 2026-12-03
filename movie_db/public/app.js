@@ -115,6 +115,7 @@ async function load() {
   } catch (error) { $('error').hidden = false; $('error-message').textContent = error.message; $('results').textContent = 'Collection unavailable'; }
 }
 function render(more=false,delay=120){
+ if(smartPhase!=='complete')resetPickExplanations();
  $('categorize-results').disabled=true;
  clearTimeout(browseTimer);browseController?.abort();const sequence=++browseSequence;
  if(!more){catalogue=[];$('grid').replaceChildren();$('load-more').hidden=true;$('empty').hidden=true;}
@@ -413,7 +414,34 @@ async function toggleWatch(id,title,kind='watchlist') {
   finally { busy.delete(id); document.querySelectorAll('.watchlist-button').forEach(updateWatchButton); }
 }
 
-let smartTimer;
+let smartTimer, explanationParams;
+function resetPickExplanations(params=null){
+ explanationParams=params;
+ $('pick-explanations').hidden=!params;
+ $('explain-picks').disabled=false;
+ $('pick-explanation-status').textContent='';
+ $('pick-explanation-list').replaceChildren();
+}
+$('explain-picks').onclick=async()=>{
+ const params=explanationParams,sequence=smartSequence;
+ if(!params)return;
+ const button=$('explain-picks'), status=$('pick-explanation-status'), list=$('pick-explanation-list');
+ button.disabled=true;status.textContent='Writing explanations…';list.replaceChildren();
+ try{
+  const response=await frameFetch('/api/isearch?'+params,{method:'POST',headers:{'Content-Type':'application/json'},signal:smartController?.signal});
+  const data=await response.json();
+  if(sequence!==smartSequence)return;
+  if(!response.ok)throw new Error(data.error||'Could not load explanations.');
+  list.replaceChildren(...data.picks.map(({title,year,reason})=>{
+   const row=el('li');row.append(el('strong',year?title+' ('+year+')':title),el('p',reason));return row;
+  }));
+  status.textContent=data.picks.length?'Explanations ready.':'No matches to explain.';
+ }catch(error){
+  if(sequence===smartSequence)status.textContent=error.message;
+ }finally{
+  if(sequence===smartSequence)button.disabled=false;
+ }
+};
 function scheduleIntelligentSearch(){clearTimeout(smartTimer);smartSequence++;smartController?.abort();smartResults=[];smartPhase='searching';smartBusy=true;$('intelligent-status').hidden=false;$('intelligent-status').textContent='Updating matches for your filters…';render();smartTimer=setTimeout(runIntelligentSearch,350);}
 async function runIntelligentSearch(){
  clearTimeout(smartTimer);smartController?.abort();const query=$('isearch').value.trim();if(!query){clearIntelligentSearch();return;}
@@ -427,11 +455,12 @@ async function runIntelligentSearch(){
   const response=await frameFetch('/api/isearch?'+params,{signal:smartController.signal}),data=await response.json();if(sequence!==smartSequence)return;if(!response.ok)throw new Error(data.error||'Intelligent search failed.');
   if(!Array.isArray(data.results))throw new Error('Invalid search response. Please try again.');
   smartResults=data.results;smartPhase='complete';
+  resetPickExplanations(data.canExplain?params.toString():null);
   $('intelligent-status').textContent=(data.interpretation?.corrections?.length?'Searching as: “'+data.interpretation.searchQuery+'”. ':'')+(data.interpretation?.person?(data.results.length?'Name matches in indexed titles, descriptions or credits. ':'No indexed title, description or credit matches this name with these filters. '):data.interpretation?.dialogue?(data.results.length?'Matches to quoted dialogue in indexed subtitles. ':'No matching dialogue in indexed subtitles with these filters. Try a longer quote or remove quotes to search the story. '):(data.results.length ? 'Closest matches by meaning. ' : 'No close matches in the current selection. '))+(data.interpretation?.countries?.length?'Country preference: '+data.interpretation.countries.join(', ')+'. ':'')+'Your filters apply; clear them to search more titles.'+(data.interpretation?.person?'':' Matches are suggestions, not confirmed scenes.');
  }catch(error){if(sequence!==smartSequence||error.name==='AbortError')return;smartResults=[];smartPhase='error';$('intelligent-status').textContent=error.message;}
  finally{if(sequence===smartSequence){smartBusy=false;$('intelligent-submit').disabled=false;render();}}
 }
-function clearIntelligentSearch(redraw=true){clearTimeout(smartTimer);smartSequence++;smartController?.abort();smartResults=null;smartPhase='idle';smartBusy=false;$('isearch').value='';$('intelligent-status').hidden=true;$('intelligent-submit').disabled=false;if(redraw)render();}
+function clearIntelligentSearch(redraw=true){clearTimeout(smartTimer);smartSequence++;smartController?.abort();smartResults=null;smartPhase='idle';smartBusy=false;resetPickExplanations();$('isearch').value='';$('intelligent-status').hidden=true;$('intelligent-submit').disabled=false;if(redraw)render();}
 $('intelligent-form').onsubmit=event=>{event.preventDefault();runIntelligentSearch();};
 $('intelligent-clear').onclick=()=>clearIntelligentSearch();
 $('exclude-documentaries').addEventListener('change',()=>{render();if(smartResults||smartBusy)scheduleIntelligentSearch();});
@@ -569,7 +598,7 @@ function captureView(){
  return {values:Object.fromEntries(controls.map(id=>[id,$(id).value])),checks:[$('exclude-documentaries').checked,$('exact-title').checked],drawer:document.querySelector('.filter-drawer').open,
   grid:[...$('grid').childNodes],styleNodes:[...$('style-directors').childNodes],styleHidden:$('style-directors').hidden,details:[...$('detail-content').childNodes],detailsOpen:$('details').open,detailScroll:$('details').scrollTop,detailLoading:!!$('detail-content').querySelector('.detail-loading'),
   categoriesOpen:$('categories-dialog').open,categoriesNodes:[...$('categories-content').childNodes],categoriesScroll:$('categories-dialog').scrollTop,
-  properties,emptyTitle:$('empty').querySelector('h3').textContent,emptyText:$('empty').querySelector('p').textContent,
+  properties,explanationParams,explanations:[...$('pick-explanation-list').childNodes],emptyTitle:$('empty').querySelector('h3').textContent,emptyText:$('empty').querySelector('p').textContent,
   catalogue,visibleLimit,lastResultQuery,lastResultTotal,smartResults,smartPhase,smartBusy,styleSelection,similarityModePreference,openMovieId,detailRequest,detailTrail:detailHistory.snapshot(),scroll:window.scrollY,focus:document.activeElement,
   pendingBrowse:$('results').textContent==='Loading titles…',pendingMore:catalogue.length>0};
 }
@@ -578,6 +607,8 @@ function restoreView(view){
  for(const [id,value]of Object.entries(view.values))$(id).value=value;
  [$('exclude-documentaries').checked,$('exact-title').checked]=view.checks;document.querySelector('.filter-drawer').open=view.drawer;
  ({catalogue,visibleLimit,lastResultQuery,lastResultTotal,smartResults,smartPhase,smartBusy,styleSelection,similarityModePreference,openMovieId,detailRequest}=view);
+ smartController=null;resetPickExplanations(view.explanationParams);
+ $('pick-explanation-list').replaceChildren(...view.explanations);
  detailHistory.restore(view.detailTrail);$('grid').replaceChildren(...view.grid);$('style-directors').replaceChildren(...view.styleNodes);$('style-directors').hidden=view.styleHidden;$('detail-content').replaceChildren(...view.details);
  for(const [id,props]of Object.entries(view.properties)){const node=$(id);node.hidden=props.hidden;if(props.disabled!==undefined)node.disabled=props.disabled;if(props.text!==undefined)node.textContent=props.text;}
  $('empty').querySelector('h3').textContent=view.emptyTitle;$('empty').querySelector('p').textContent=view.emptyText;

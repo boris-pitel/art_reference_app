@@ -30,7 +30,15 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
   importCourses(db,{id:'proko',name:'Proko',website:'https://www.proko.com/'},[{providerId:'proko',externalId:'fixture',title:'Drawing Basics',instructors:['Instructor'],levels:['beginner'],captions:['English'],access:'paid',freeLessonCount:2,lessonCount:10,url:'https://www.proko.com/course/drawing-basics',description:'Charcoal portraits',checkedAt:'2026-11-01T12:00:00Z'}]);
   db.close();
   let searched=null;
-  const app = createApp(path,{searchIndexPath,intelligentSearch:{async search(query,movies){searched={query,ids:movies.map(m=>m.id)};return {results:movies.map(m=>({id:m.id,score:0.5,reasons:[],excerpt:m.description})),interpretation:{countries:[]}};},close(){}}});
+  let modelInput, failModel=false;
+  const app = createApp(path,{searchIndexPath,pickExplanations:{apiKey:'fixture',async request(url,options){
+    assert.equal(url,'https://api.openai.com/v1/responses');
+    const body=JSON.parse(options.body);
+    assert.equal(body.model,'gpt-6-luna');assert.equal(body.store,false);
+    modelInput=JSON.parse(body.input);
+    const picks=[{id:failModel?movieId+1:movieId,reason:'A catalog-based explanation.'}];
+    return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({picks})}]}]});
+  }},intelligentSearch:{async search(query,movies){searched={query,ids:movies.map(m=>m.id)};return {results:movies.map(m=>({id:m.id,score:0.5,reasons:[],excerpt:m.description})),interpretation:{countries:[]}};},close(){}}});
   try {
     app.listen(0,'127.0.0.1'); await once(app,'listening');
     const base = `http://127.0.0.1:${app.address().port}`;
@@ -68,6 +76,19 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     assert.ok(catalogue.movies[0].search_text.includes('painting'));assert.equal(details.subjects[0].name,'painting');assert.equal(details.subjects[0].source,'tmdb');
     const smart=await (await fetch(base+'/api/isearch?q=lonely%20on%20shore&provider=test')).json();
     assert.equal(smart.results[0].id,movieId);assert.deepEqual(searched,{query:'lonely on shore',ids:[movieId]});
+    assert.equal(smart.canExplain,true);assert.equal(modelInput,undefined);
+    const explain=(origin=base,provider='test')=>fetch(base+'/api/isearch?q=lonely%20on%20shore&provider='+provider,{
+      method:'POST',headers:{Origin:origin,'Content-Type':'application/json'}
+    });
+    assert.equal((await explain('https://example.org')).status,403);
+    assert.deepEqual(await (await explain(base,'missing')).json(),{picks:[]});
+    assert.equal(modelInput,undefined);
+    assert.deepEqual(await (await explain()).json(),{picks:[{id:movieId,title:'Fixture film',year:2024,reason:'A catalog-based explanation.'}]});
+    assert.equal(modelInput.query,'lonely on shore');
+    assert.equal(modelInput.movies[0].description,'Film description');
+    assert.deepEqual(Object.keys(modelInput.movies[0]),['id','title','year','director','country','genres_json','description']);
+    failModel=true;
+    assert.equal((await explain()).status,502);
     const titleOnly=await(await fetch(base+'/api/isearch?q=artist&search=lighthouse')).json();assert.equal(titleOnly.results.length,0);
     const noDocumentaries=await(await fetch(base+'/api/isearch?q=artist&excludeDocumentaries=1')).json();assert.equal(noDocumentaries.results.length,0);assert.equal(noDocumentaries.eligible,0);
     const rentable=await(await fetch(base+'/api/isearch?q=artist&access=rent')).json();assert.equal(rentable.eligible,1);const subscription=await(await fetch(base+'/api/isearch?q=artist&access=subscription')).json();assert.equal(subscription.eligible,0);assert.equal(details.access_options.length,2);

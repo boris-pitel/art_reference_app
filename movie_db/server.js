@@ -11,6 +11,7 @@ import { searchText,isDocumentary } from './public/catalogue.js';
 import {createBrowserCatalogue} from './core/browse.js';
 import {uniqueWorks,canonicalPresentation} from './core/title-groups.js';
 import {createIntelligentSearch,hasIndexedSubtitles} from './isearch/service.js';
+import {createPickExplainer} from './isearch/explanations.js';
 import {readSubjects} from './enrichment/tmdb-store.js';
 import {readAccessOptions} from './core/access.js';
 import {isSameOriginWrite} from './core/request-origin.js';
@@ -34,6 +35,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   const themeProfilesPath=options.themeProfilesPath??resolve(dirname(databasePath),'theme-profiles.sqlite');
   const themeProfiles=openThemeProfiles(themeProfilesPath);
   const intelligent = options.intelligentSearch || createIntelligentSearch(searchIndexPath,{cataloguePath:databasePath,themeProfilesPath});
+  const explainPicks = createPickExplainer(options.pickExplanations);
   const db = new DatabaseSync(databasePath);
   db.exec('PRAGMA busy_timeout=5000');
   db.exec('CREATE INDEX IF NOT EXISTS movies_director_search ON movies(director)');
@@ -118,7 +120,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       }
       if(user){
         const activity=url.pathname==='/api/browse'?'browse':url.pathname==='/api/isearch'?'story-search':/^\/api\/movies\/\d+\/similar$/.test(url.pathname)?'similar-films':req.method!=='GET'&&url.pathname.startsWith('/api/watchlist/')?'watchlist-change':req.method!=='GET'&&url.pathname.startsWith('/api/recommendations/')?'recommendation-change':req.method!=='GET'&&url.pathname.startsWith('/api/categories')?'category-change':null;
-        if(activity)res.once('finish',()=>{if(res.statusCode>=200&&res.statusCode<300)try{admin.record(user.email,activity);}catch(error){console.error('Could not record account activity:',error.message);}});
+        if(activity&&!(url.pathname==='/api/isearch'&&req.method==='POST'))res.once('finish',()=>{if(res.statusCode>=200&&res.statusCode<300)try{admin.record(user.email,activity);}catch(error){console.error('Could not record account activity:',error.message);}});
       }
       if(url.pathname==='/api/categories'||url.pathname.startsWith('/api/categories/')){
         const groups=browsing.groups();
@@ -212,22 +214,38 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         let value;try{value=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{return send(400,{error:'Invalid JSON'});}
         return send(200,{record:themeProfiles.review(key,value,user.email),canEdit,localOnly:true});
       }
-      if (req.method !== 'GET') return send(405, { error: 'Method not allowed' });
+      if (req.method !== 'GET' && !(url.pathname === '/api/isearch' && req.method === 'POST')) return send(405, { error: 'Method not allowed' });
       if(url.pathname==='/api/learning')return send(200,browseCourses(db,url.searchParams));
       if(/^\/api\/learning\/\d+$/.test(url.pathname)){const row=db.prepare('SELECT id,record_json FROM learning_courses WHERE id=?').get(Number(url.pathname.split('/').pop()));return row?send(200,{...JSON.parse(row.record_json),id:row.id}):send(404,{error:'Course not found'});}
       if(url.pathname==='/api/browse/meta')return send(200,browsing.meta());
       if(url.pathname==='/api/browse')return send(200,browsing.browse(categoryParams(url.searchParams,user.id),savedListIds(url.searchParams,user.id),{preserveIdsOrder:url.searchParams.has('ids')}));
       if(url.pathname==='/api/people'){const kind=url.searchParams.get('kind'),q=url.searchParams.get('q')||'';if(!['actor','director','author'].includes(kind)||q.length>200)return send(400,{error:'Invalid people search'});if(kind==='author'){if(await authors.ensure(q))browsing.invalidateQueries();return send(200,{names:authors.suggestions(q)});}return send(200,{names:browsing.people(kind,q)});}
       if (url.pathname === '/api/isearch') {
+        const explaining = req.method === 'POST';
+        if (explaining) {
+          if (!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin)) return send(403,{error:'Only same-origin JSON requests are allowed'});
+          if (!explainPicks) return send(503,{error:'Movie explanations are not configured.'});
+          await prepareAuthor(url.searchParams);
+        }
         const query=(url.searchParams.get('q')||'').trim();if(!query||query.length>600)return send(400,{error:'Describe what you want to find in 1–600 characters.'});
         const saved=savedListIds(url.searchParams,user.id);
         const eligible=browsing.eligible(categoryParams(url.searchParams,user.id),saved);
         try {
           const {workId}=browsing.groups();
           const result=await intelligent.search(query,eligible);
-          return send(200,{...result,results:uniqueWorks(result.results,workId),query,eligible:new Set(eligible.map(movie=>workId(movie.id))).size});
+          const results=uniqueWorks(result.results,workId);
+          const storySearch=!result.interpretation?.dialogue&&!result.interpretation?.person;
+          if (explaining) {
+            if (!storySearch) return send(422,{error:'Explanations are available for story searches.'});
+            const lookup=db.prepare('SELECT id,title,year,director,country,genres_json,description FROM movies WHERE id=?');
+            const movies=results.slice(0,5).map(({id})=>lookup.get(id)).filter(Boolean)
+              .map(movie=>({...movie,description:movie.description?.slice(0,1000)??''}));
+            return send(200,{picks:movies.length?await explainPicks(query,movies):[]});
+          }
+          return send(200,{...result,results,query,eligible:new Set(eligible.map(movie=>workId(movie.id))).size,
+            ...(explainPicks&&storySearch&&results.length?{canExplain:true}:{})});
         }
-        catch(error){return send(503,{error:error.message});}
+        catch(error){return send(error.statusCode??503,{error:error.message});}
       }
       if(/^\/api\/movies\/\d+\/similar$/.test(url.pathname)){
         const id=Number(url.pathname.split('/')[3]),groups=browsing.groups();
