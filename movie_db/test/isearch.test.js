@@ -86,6 +86,16 @@ test('index documents include extended plots, hash changes and preserve chunk ev
  assert.equal(documents(movies[0])[0].hash,plain[0].hash);
  assert.ok(documents({...movies[0],description:'word '.repeat(300)}).length>1);
 });
+test('reviewed synopses are embedded independently of the existing plot and each other',()=>{
+ const movie=movies[0],base=documents(movie)[0];
+ const ru={source:'reviewed-synopsis:ru',plot:'История о собаке.'};
+ const en={source:'reviewed-synopsis:en',plot:'A story about a dog.'};
+ const [original,russian,english]=documents(movie,[ru,en]);
+ assert.deepEqual(original,base);
+ assert.equal(russian.excerpt,ru.plot);
+ assert.equal(english.excerpt,en.plot);
+ assert.ok(!english.text.includes(ru.plot));
+});
 test('sourced subjects enter semantic text and invalidate only the affected title hash',()=>{const plain=documents(movies[0]);assert.equal(documents({...movies[0],subjects:[]})[0].hash,plain[0].hash);const enriched=documents({...movies[0],subjects:[{id:1,name:'painting',source:'tmdb'},{id:2,name:'artist biography',source:'tmdb'}]});assert.match(enriched[0].text,/Subjects: painting, artist biography/);assert.notEqual(enriched[0].hash,plain[0].hash);assert.equal(enriched[0].excerpt,plain[0].excerpt);});
 test('weak subject similarities produce an empty list even with country boosts',()=>{const weak=movies.map(m=>({movieId:m.id,text:m.description,excerpt:m.description,vector:new Float32Array([0.251,Math.sqrt(1-0.251**2)])}));assert.equal(rank('holocaust',new Float32Array([1,0]),weak,movies).results.length,0);assert.equal(rank('holocaust Sweden',new Float32Array([1,0]),weak,movies).results.length,0);const strong=[{...weak[0],vector:new Float32Array([0.6,0.8])}];assert.equal(rank('isolated woman on the coast',new Float32Array([1,0]),strong,movies).results[0].id,1);assert.equal(rank('The Shore',new Float32Array([1,0]),weak,movies).results[0].id,1);});
 

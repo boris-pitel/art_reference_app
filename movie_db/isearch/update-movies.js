@@ -17,7 +17,7 @@ export async function indexMovies({databasePath,indexPath,movieIds,embedder=embe
   index.exec('PRAGMA busy_timeout=5000');check();
   const movies=db.prepare('SELECT * FROM movies WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id').all(JSON.stringify(ids));
   if(movies.length!==ids.length)throw new Error('One or more movies do not exist.');
-  const subjects=readSubjects(db),getPlots=db.prepare("SELECT 1 FROM sqlite_master WHERE name='movie_plots'").get()?db.prepare('SELECT plot FROM movie_plots WHERE movie_id=? ORDER BY source'):null;
+  const subjects=readSubjects(db),getPlots=db.prepare("SELECT 1 FROM sqlite_master WHERE name='movie_plots'").get()?db.prepare('SELECT source,plot FROM movie_plots WHERE movie_id=? ORDER BY source'):null;
   const docs=movies.flatMap(movie=>documents({...movie,subjects:subjects.get(movie.id)||[]},getPlots?.all(movie.id)||[]));
   const existing=index.prepare('SELECT movie_id,part,hash FROM documents WHERE movie_id IN (SELECT value FROM json_each(?))').all(JSON.stringify(ids));
   const old=new Map(existing.map(row=>[row.movie_id+':'+row.part,row.hash]));

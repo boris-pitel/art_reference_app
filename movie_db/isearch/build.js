@@ -11,7 +11,7 @@ const db=new DatabaseSync(resolve(root,'data/movies.sqlite'),{readOnly:true}),in
 try{
  index.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS documents(movie_id INTEGER,part INTEGER,hash TEXT,text TEXT,excerpt TEXT,embedding BLOB,PRIMARY KEY(movie_id,part)); CREATE TABLE IF NOT EXISTS metadata(key TEXT PRIMARY KEY,value TEXT)');
  const put=index.prepare('INSERT OR REPLACE INTO metadata VALUES (?,?)');put.run('ready','false');put.run('model',MODEL_KEY);
- const rows=db.prepare('SELECT * FROM movies ORDER BY id').all(),plots=db.prepare("SELECT name FROM sqlite_master WHERE name='movie_plots'").get()?db.prepare('SELECT movie_id,plot FROM movie_plots ORDER BY source').all():[];
+ const rows=db.prepare('SELECT * FROM movies ORDER BY id').all(),plots=db.prepare("SELECT name FROM sqlite_master WHERE name='movie_plots'").get()?db.prepare('SELECT movie_id,source,plot FROM movie_plots ORDER BY source').all():[];
  const byMovie=new Map();for(const plot of plots)byMovie.set(plot.movie_id,[...(byMovie.get(plot.movie_id)??[]),plot]);
  const subjects=readSubjects(db);for(const row of rows)row.subjects=subjects.get(row.id)||[];
  const all=rows.flatMap(row=>documents(row,byMovie.get(row.id))),existing=new Map(index.prepare('SELECT movie_id,part,hash FROM documents').all().map(d=>[`${d.movie_id}:${d.part}`,d.hash]));

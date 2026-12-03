@@ -13,9 +13,14 @@ export const normalize=value=>searchText(value).replace(/[^\p{L}\p{N}]+/gu,' ').
 const stop=new Set('a an the on in at of to and or with from for is are was about find movie film films show me i want something where who'.split(' '));
 export const words=value=>[...new Set(normalize(value).split(' ').filter(w=>w.length>1&&!stop.has(w)))];
 export function documents(movie,plots=[]){
- const body=[movie.description,...plots.map(p=>p.plot)].filter(Boolean).join('\n').replace(/\s+/g,' ').trim();
- const tokens=body.split(' '),chunks=[];
- for(let i=0;i<tokens.length&&chunks.length<16;i+=85)chunks.push(tokens.slice(i,i+110).join(' '));
+ const separate=plots.filter(p=>p.source?.startsWith('reviewed-synopsis:'));
+ const body=[movie.description,...plots.filter(p=>!separate.includes(p)).map(p=>p.plot)].filter(Boolean).join('\n');
+ const chunks=[];
+ for(const passage of [body,...separate.map(p=>p.plot)]){
+  const tokens=passage.replace(/\s+/g,' ').trim().split(' ');
+  if(!tokens[0])continue;
+  for(let i=0;i<tokens.length&&chunks.length<16;i+=85)chunks.push(tokens.slice(i,i+110).join(' '));
+ }
  if(!chunks.length)chunks.push('');
  const metadata=[`Title: ${movie.title}`,movie.year,`Type: ${movie.content_type??'film'}`,movie.country,`Genres: ${movieGenres(movie).join(', ')}`,movie.director,`Cast: ${(movie.cast_text??'').slice(0,450)}`].filter(Boolean).join('. ');
  const subjects=[...new Set((movie.subjects||[]).map(s=>typeof s==='string'?s:s.name).filter(Boolean))];

@@ -34,6 +34,8 @@ npm start
 
 The normal index build also prepares the candidate cache. To add/rebuild retrieval for an existing semantic index without re-embedding anything, run `npm run index:retrieval`. An absent or incompatible cache produces that setup message instead of starting a long build inside the first search request.
 
+The Mukhtar pilot adds short, reviewed English and Russian synopses based on the official Mosfilm plot. I-search embeds each synopsis separately and keeps the original catalogue description as a passage. Apply the pilot to an existing catalogue with `node scripts/index-mukhtar-synopses.js`, then prepare its candidate cache with `npm run index:retrieval`.
+
 ## Candidate retrieval
 
 `data/isearch.sqlite.candidates.sqlite` is a disposable SQLite cache of the original index. It combines an external-content FTS5 text index with per-vector scaled signed 8-bit semantic vectors. Query and passage vectors retain every dimension; quantization reduces the in-memory vector storage to one quarter of float32. The final ranker fetches the original text, provenance and float32 vectors from `isearch.sqlite`, so final similarity scores and evidence use the original data.
