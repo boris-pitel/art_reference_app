@@ -2,7 +2,12 @@ const main=document.querySelector('main'),video=document.querySelector('video'),
 let session=null,hls=null,currentMode='auto';
 const subtitleSelect=document.querySelector('#subtitles');
 async function request(path,options){const r=await fetch(path,options);const data=await r.json();if(!r.ok)throw Error(data.error||'Playback is unavailable.');return data;}
-async function stop(){if(!session)return;const id=session.id;session=null;try{await fetch(`/api/playback/sessions/${id}`,{method:'DELETE',headers:{'Content-Type':'application/json'},keepalive:true});}catch{}}
+let playbackState='paused';
+async function reportProgress(keepalive=false){if(!session)return;const position=Number.isFinite(video.currentTime)?video.currentTime:0;try{await fetch(`/api/playback/sessions/${session.id}/progress`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({state:playbackState,positionSeconds:position}),keepalive});}catch{}}
+for(const [event,state]of [['playing','playing'],['pause','paused'],['waiting','buffering'],['seeking','buffering'],['ended','ended']])video.addEventListener(event,()=>{playbackState=state;void reportProgress();});
+const progressTimer=setInterval(()=>{void reportProgress();},15000);
+window.addEventListener('pagehide',()=>clearInterval(progressTimer));
+async function stop(){if(!session)return;await reportProgress(true);if(!session)return;const id=session.id;session=null;try{await fetch(`/api/playback/sessions/${id}`,{method:'DELETE',headers:{'Content-Type':'application/json'},keepalive:true});}catch{}}
 async function start(mode='auto',subtitleStreamIndex=Number(subtitleSelect.value),resume=false){
  const position=resume?video.currentTime:0,wasPlaying=resume&&!video.paused;currentMode=mode;
  subtitleSelect.disabled=true;

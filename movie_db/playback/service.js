@@ -1,3 +1,4 @@
+import {createPlaybackHistory} from './history.js';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
@@ -27,6 +28,7 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
  const dvdPreparation=injectedDvdPreparation||(config.dvdPreparation?.enabled?(config.dvdPreparation.workerToken?createDvdWorkerClient(config.dvdPreparation):createDvdPreparation({mediaRoot:config.dvdPreparation.mediaRoot,jellyfinMediaRoot:config.mediaRoot||'/media/movies',cacheRoot:config.dvdPreparation.cacheRoot,stateRoot:resolve(dirname(databasePath),'dvd-preparation'),probePath:config.dvdPreparation.probePath})):null);
  const db=new DatabaseSync(databasePath,{readOnly:true});db.exec('PRAGMA busy_timeout=1000');
  const grants=new DatabaseSync(grantsPath);grants.exec('PRAGMA busy_timeout=1000; CREATE TABLE IF NOT EXISTS streaming_grants(email TEXT PRIMARY KEY,granted_at INTEGER NOT NULL)');
+ const playbackHistory=createPlaybackHistory(grants,{now});
  const owner=config.ownerEmail.trim().toLowerCase(),sessions=new Map(),starting=new Set();
  const headers=(device='frame-playback')=>({Authorization:`MediaBrowser Client="Frame", Device="Frame playback", DeviceId="${device}", Version="1.0", Token="${config.token}"`});
  function identify(req){
@@ -75,8 +77,9 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
   }
   return `/api/playback/sessions/${s.id}/resource/${s.resources.get(url.href)}`;
  }
- async function stop(s){
+ async function stop(s,reason='stopped'){
   if(!sessions.delete(s.id))return;
+  playbackHistory.finish(s.historyId,reason);
   for(const controller of s.controllers)controller.abort();
   try{await jsonRequest('Sessions/Playing/Stopped',{method:'POST',device:s.device,body:{ItemId:s.itemId,MediaSourceId:s.sourceId,PlaySessionId:s.playSessionId,PositionTicks:0}});}catch{}
  }
@@ -101,6 +104,12 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
     void jsonRequest(`Users/${config.userId}/Items/${id}`).then(item=>dvdPreparation.prepare(row,item.MediaSources?.[0]||{})).catch(()=>{});
     return send(res,202,{queued:true});
    }
+   if(url.pathname==='/api/playback/history'&&req.method==='GET'){
+    if(identify(req).email!==owner)throw failure('Only the library owner can view playback history.',403);
+    return send(res,200,playbackHistory.list({email:url.searchParams.get('email')||'',since:url.searchParams.get('since')||'',before:Number(url.searchParams.get('before')||0)}));
+   }
+   const progress=/^\/api\/playback\/sessions\/([\w-]+)\/progress$/.exec(url.pathname);
+   if(progress&&req.method==='POST'){const s=getSession(req,progress[1]);playbackHistory.update(s.historyId,await body(req));return send(res,200,{recorded:true});}
    if(url.pathname==='/api/playback/grants'){
     const user=identify(req);if(user.email!==owner)throw failure('Only the library owner can manage streaming access.',403);
     if(['PUT','DELETE'].includes(req.method)){
@@ -171,6 +180,7 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
      target.searchParams.set('SubtitleStreamIndex',String(subtitleIndex));target.searchParams.set('SubtitleMethod','Encode');target.searchParams.set('AllowVideoStreamCopy','false');stream=target.href;
     }
     const src=resource(s,stream),subtitles=(source.MediaStreams||[]).filter(x=>x.Type==='Subtitle'&&x.IsTextSubtitleStream&&x.DeliveryUrl).map(x=>({label:x.DisplayTitle||x.Language||'Subtitles',language:x.Language||'',src:resource(s,x.DeliveryUrl)}));
+    s.historyId=playbackHistory.begin(user,row);
     sessions.set(s.id,s);
     try{await jsonRequest('Sessions/Playing',{method:'POST',device,body:{ItemId:itemId,MediaSourceId:source.Id,PlaySessionId:s.playSessionId,PlayMethod:direct?'DirectPlay':'Transcode',CanSeek:true}});}catch{}
     return send(res,201,{id:s.id,src,type:direct?'direct':'hls',subtitles,subtitleChoices:config.enableImageSubtitles?choices:[],selectedSubtitle:subtitleIndex,preparationWarning,expiresAt:s.expires});
@@ -219,7 +229,7 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
    send(res,error.statusCode||502,{error:error.statusCode?error.message:'Playback is temporarily unavailable. Please try again.'});
   }
  });
- const cleanup=setInterval(()=>{for(const s of sessions.values())if(s.expires<=now()||(!s.controllers.size&&now()-s.seen>180000))void stop(s);},10000);cleanup.unref();
+ const cleanup=setInterval(()=>{for(const s of sessions.values())if(s.expires<=now()||(!s.controllers.size&&now()-s.seen>180000))void stop(s,'expired');},10000);cleanup.unref();
  server.on('close',()=>{clearInterval(cleanup);for(const s of sessions.values())void stop(s);db.close();grants.close();});
  return server;
 }
