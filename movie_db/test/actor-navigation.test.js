@@ -8,9 +8,11 @@ test('actor navigation clears list, style and search restrictions',()=>{
  nodes.details={open:true,close(){closed=true;}};nodes.results={scrollIntoView(){}};
  nodes['exclude-documentaries']={checked:true};
  nodes['exact-title']={checked:true};
- const context={navigation:null,controls,$:id=>nodes[id],clearIntelligentSearch(){cleared=true;},document:{querySelectorAll:()=>[]},renderStyleDirectors(){},render(){rendered=true;}};
+ const remembered=[];
+ const context={recentSearches:{rememberName:(...args)=>remembered.push(args)},navigation:null,controls,$:id=>nodes[id],clearIntelligentSearch(){cleared=true;},document:{querySelectorAll:()=>[]},renderStyleDirectors(){},render(){rendered=true;}};
  const source=readFileSync(new URL('../public/app.js',import.meta.url),'utf8').split('function browseActor(name)')[1].split('function actorLinks')[0];
  vm.runInNewContext('function browseActor(name)'+source,context);context.browseActor('Roger Vadim');
+ assert.deepEqual(remembered,[['actor','Roger Vadim']]);
  assert.equal(nodes.actor.value,'Roger Vadim');assert.equal(nodes.sort.value,'title');
  for(const id of controls.filter(id=>!['actor','sort'].includes(id)))assert.equal(nodes[id].value,'');
  assert.equal(context.styleSelection,'');assert.equal(context.openMovieId,null);assert.ok(closed&&cleared&&rendered);
