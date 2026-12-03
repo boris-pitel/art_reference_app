@@ -36,6 +36,8 @@ The normal index build also prepares the candidate cache. To add/rebuild retriev
 
 The Mukhtar pilot adds short, reviewed English and Russian synopses based on the official Mosfilm plot. I-search embeds each synopsis separately and keeps the original catalogue description as a passage. Apply the pilot to an existing catalogue with `node scripts/index-mukhtar-synopses.js`, then prepare its candidate cache with `npm run index:retrieval`.
 
+Run `node scripts/benchmark-isearch-clues.js http://127.0.0.1:4320` from the Frame directory to compare the current ranking with a plot evidence check. The experiment uses manually specified clue phrases, looks for them together in an indexed plot passage, and retains the current order among qualifying titles. It reports the target film's rank, top-five evidence coverage, and additional results that would appear under Show more. Mood queries keep the full ranking as controls. The benchmark reads local data and makes no changes to search behavior.
+
 ## Candidate retrieval
 
 `data/isearch.sqlite.candidates.sqlite` is a disposable SQLite cache of the original index. It combines an external-content FTS5 text index with per-vector scaled signed 8-bit semantic vectors. Query and passage vectors retain every dimension; quantization reduces the in-memory vector storage to one quarter of float32. The final ranker fetches the original text, provenance and float32 vectors from `isearch.sqlite`, so final similarity scores and evidence use the original data.
