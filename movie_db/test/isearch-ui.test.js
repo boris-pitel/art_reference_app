@@ -64,22 +64,13 @@ test('film identification can run before I-search and sends the selected filters
  assert.equal(nodes['identify-film'].disabled,false);
 });
 
-test('the preview opens a separate window and displays the payload as text',async()=>{
- const payload={model:'gpt-6-luna',input:JSON.stringify({query:'about painters',filters:{}})};
- const {context,nodes}=setup(async(url,options)=>{
-  const params=new URL(url,'http://frame.local').searchParams;
-  assert.equal(options.method,'POST');
-  assert.equal(new URL(url,'http://frame.local').pathname,'/api/isearch/identify-preview');
-  assert.equal(params.get('q'),'about painters');
-  return {ok:true,json:async()=>({payload})};
- });
- const element=()=>({style:{},children:[],append(...children){this.children.push(...children);}});
- const preview={document:{body:element(),createElement:element}};
- context.window={open(){return preview;}};
- await nodes['preview-identify'].onclick();
- assert.match(preview.document.title,/AI request preview/);
- const [,note,input,details]=preview.document.body.children;
- assert.match(note.textContent,/Preview only/);
- assert.deepEqual(JSON.parse(input.textContent),JSON.parse(payload.input));
- assert.deepEqual(JSON.parse(details.children[1].textContent),payload);
+test('the preview opens a real Frame page in a separate tab with the hint',()=>{
+ const {context,nodes}=setup(()=>assert.fail('The main page should not fetch the preview.'));
+ let opened;
+ context.window={open(...args){opened=args;}};
+ nodes['preview-identify'].onclick();
+ const [url,target,features]=opened,preview=new URL(url,'http://frame.local');
+ assert.equal(preview.pathname,'/api/isearch/identify-preview');
+ assert.equal(preview.searchParams.get('q'),'about painters');
+ assert.equal(target,'_blank');assert.equal(features,'noopener');
 });

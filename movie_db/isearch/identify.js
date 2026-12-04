@@ -23,6 +23,21 @@ export function filmIdentificationPayload(query, params) {
   };
 }
 
+export function renderIdentificationPreview(payload) {
+  const escape = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  const input = JSON.parse(payload.input);
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frame · AI request preview</title>
+<style>body{margin:24px auto;padding:0 20px;max-width:760px;font:16px/1.6 system-ui;color-scheme:dark;background:#1b201b;color:#f0f4eb}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#252d23;padding:16px;border-radius:6px}summary{cursor:pointer}</style>
+</head><body><main><h1>Identify this film</h1>
+<p>Preview only. Frame sends this to OpenAI when you click Identify this film.</p>
+<h2>Your hint</h2><pre>${escape(input.query)}</pre>
+<h2>Film filters sent to OpenAI</h2><pre>${escape(Object.keys(input.filters).length ? JSON.stringify(input.filters,null,2) : 'None selected')}</pre>
+<details><summary>Full request body</summary><pre>${escape(JSON.stringify(payload,null,2))}</pre></details>
+</main></body></html>`;
+}
+
 export function createFilmIdentifier({ apiKey = process.env.OPENAI_API_KEY, request = fetch } = {}) {
   if (!apiKey?.trim()) return null;
   let busy = false;

@@ -60,9 +60,14 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     const meta=await (await fetch(base+'/api/browse/meta')).json();assert.equal(meta.total,1);
     assert.equal(meta.canIdentify,true);
     const previewParams=new URLSearchParams({q:'a story I remember',director:'Director',language:'French',provider:'test',access:'rent'});
-    const previewResponse=await fetch(base+'/api/isearch/identify-preview?'+previewParams,{method:'POST',headers:{Origin:base,'Content-Type':'application/json'}});
+    const previewResponse=await fetch(base+'/api/isearch/identify-preview?'+previewParams);
     assert.equal(previewResponse.status,200);
-    const {payload}=await previewResponse.json();
+    assert.match(previewResponse.headers.get('content-type'),/text\/html/);
+    const previewHtml=await previewResponse.text();
+    assert.match(previewHtml,/<h2>Your hint<\/h2><pre>a story I remember<\/pre>/);
+    const payload=JSON.parse(previewHtml.match(/<summary>Full request body<\/summary><pre>([\s\S]+?)<\/pre>/)[1]);
+    const escaped=await fetch(base+'/api/isearch/identify-preview?q='+encodeURIComponent('<script>no</script>')).then(r=>r.text());
+    assert.match(escaped,/<pre>&lt;script&gt;no&lt;\/script&gt;<\/pre>/);
     assert.equal(identifyBody,undefined);
     assert.equal((await fetch(base+'/api/isearch?identify=1&preview=1&q=clue',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'}})).status,400);
     assert.equal(identifyBody,undefined);

@@ -442,36 +442,12 @@ function resetIdentification(){
  $('identify-film-status').textContent='';
  $('identify-film-results').replaceChildren();
 }
-$('preview-identify').onclick=async()=>{
- const params=intelligentParams(), status=$('identify-film-status');
+$('preview-identify').onclick=()=>{
+ const params=intelligentParams(),status=$('identify-film-status');
  if(!params.get('q')){status.textContent='Enter a hint to preview the request.';$('isearch').focus();return;}
- const preview=window.open('','_blank','popup,width=760,height=640');
- if(!preview){status.textContent='Allow pop-ups for Frame to open the request preview.';return;}
- preview.opener=null;
- const doc=preview.document;
- doc.title='Frame · AI request preview';
- doc.body.style.cssText='margin:24px;max-width:850px;font:16px system-ui;color-scheme:dark;background:#1b201b;color:#f0f4eb';
- const heading=doc.createElement('h1'), note=doc.createElement('p');
- const input=doc.createElement('pre'), details=doc.createElement('details');
- const summary=doc.createElement('summary'), body=doc.createElement('pre');
- heading.textContent='Identify this film';
- note.textContent='Loading the request preview…';
- summary.textContent='Full request body';
- input.style.whiteSpace=body.style.whiteSpace='pre-wrap';
- input.style.overflowWrap=body.style.overflowWrap='anywhere';
- details.append(summary,body);details.hidden=true;
- doc.body.append(heading,note,input,details);
- try{
-  const response=await frameFetch('/api/isearch/identify-preview?'+params,{method:'POST',headers:{'Content-Type':'application/json'}});
-  const data=await response.json();
-  if(response.status===404||response.status===405)throw new Error('Restart local Frame and refresh the page to enable the request preview.');
-  if(!response.ok)throw new Error(data.error||'Could not load the preview.');
-  note.textContent='Preview only. Frame sends this to OpenAI when you click Identify this film.';
-  input.textContent=JSON.stringify(JSON.parse(data.payload.input),null,2);
-  body.textContent=JSON.stringify(data.payload,null,2);
-  details.hidden=false;
- }catch(error){note.textContent=error.message;}
+ window.open('/api/isearch/identify-preview?'+params,'_blank','noopener');
 };
+
 $('identify-film').onclick=async()=>{
  resetIdentification();
  const params=intelligentParams(),status=$('identify-film-status'),list=$('identify-film-results');

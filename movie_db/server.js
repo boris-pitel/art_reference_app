@@ -13,7 +13,7 @@ import {uniqueWorks,canonicalPresentation} from './core/title-groups.js';
 import {createIntelligentSearch,hasIndexedSubtitles} from './isearch/service.js';
 import {createPickExplainer} from './isearch/explanations.js';
 import {judgePlotClues,prioritizeSupported} from './isearch/clue-reranking.js';
-import {createFilmIdentifier,filmIdentificationPayload,matchIdentifiedFilms} from './isearch/identify.js';
+import {createFilmIdentifier,filmIdentificationPayload,matchIdentifiedFilms,renderIdentificationPreview} from './isearch/identify.js';
 import {readSubjects} from './enrichment/tmdb-store.js';
 import {readAccessOptions} from './core/access.js';
 import {isSameOriginWrite} from './core/request-origin.js';
@@ -118,7 +118,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       }
       const personal = url.pathname === '/api/recommendations' || url.pathname.startsWith('/api/recommendations/') || url.pathname === '/api/watchlist' || url.pathname.startsWith('/api/watchlist/') || url.pathname === '/api/categories' || url.pathname.startsWith('/api/categories/') || url.pathname === '/api/browse' || url.pathname === '/api/isearch' || url.pathname === '/api/isearch/identify-preview' || /^\/api\/movies\/\d+\/(similar|theme-profile)$/.test(url.pathname);
       const user = personal ? await identify(req) : null;
-      if(user&&req.method==='GET'){
+      if(user&&req.method==='GET'&&url.pathname!=='/api/isearch/identify-preview'){
         searchEvent=describeSearch(url.pathname,url.searchParams);searchUser=user;
         if(searchEvent)res.once('finish',()=>{try{admin.recordSearch(searchUser.email,{...searchEvent,durationMs:performance.now()-requestStarted});}catch(error){console.error('Could not record search history:',error.message);}});
         await prepareAuthor(url.searchParams);
@@ -220,12 +220,11 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         return send(200,{record:themeProfiles.review(key,value,user.email),canEdit,localOnly:true});
       }
       if(url.pathname==='/api/isearch/identify-preview'){
-        if(req.method!=='POST')return send(405,{error:'Method not allowed'});
-        if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin))return send(403,{error:'Only same-origin JSON requests are allowed'});
+        if(req.method!=='GET')return send(405,{error:'Method not allowed'});
         if(!identifyFilm)return send(503,{error:'Film identification is not configured.'});
         const query=(url.searchParams.get('q')||'').trim();
         if(!query||query.length>600)return send(400,{error:'Describe what you want to find in 1–600 characters.'});
-        return send(200,{payload:filmIdentificationPayload(query,url.searchParams)});
+        return send(200,renderIdentificationPreview(filmIdentificationPayload(query,url.searchParams)),'text/html; charset=utf-8');
       }
       if (req.method !== 'GET' && !(url.pathname === '/api/isearch' && req.method === 'POST')) return send(405, { error: 'Method not allowed' });
       if(url.pathname==='/api/learning')return send(200,browseCourses(db,url.searchParams));
