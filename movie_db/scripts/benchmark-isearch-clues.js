@@ -12,6 +12,8 @@ const fixtures = JSON.parse(await readFile(new URL('experiments/search-ai/cases.
 const cases = [
   { id: 'mukhtar-en', query: 'russian movie about police dog', movieId: 12453, clues: [['police dog', 'police service dog', 'police canine']] },
   { id: 'mukhtar-ru', query: 'советский фильм про милицейскую собаку', movieId: 12453, clues: [['милицейскую собаку', 'милицейская собака', 'милицейской собаки', 'милицейский питомник']] },
+  { id: 'melancholia-planet', query: 'movie about a planet approaching our Earth with catastrophic consequences', movieId: 1891,
+    clues: [['planet'], ['earth'], ['heading directly toward', 'heading towards', 'approaching', 'collide', 'collision']] },
   { ...fixtures.find(item => item.id === 'kanal-memory'), clues: [['sewer', 'sewers', 'sewage system', 'sewer system', 'канализация'], ['warsaw', 'варшава', 'варшавы', 'варшаве']] },
   { ...fixtures.find(item => item.id === 'bicycle-thieves-story'), clues: [['bicycle', 'bike'], ['stolen', 'steals', 'stole', 'theft']] },
   { ...fixtures.find(item => item.id === 'rear-window-story'), clues: [['photographer'], ['murder', 'killed', 'killing']] },
