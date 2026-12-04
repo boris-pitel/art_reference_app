@@ -4,6 +4,7 @@ import {backup} from 'node:sqlite';
 import {openDatabase,importMovies} from '../../core/database.js';
 import {saveTmdb} from '../../enrichment/tmdb-store.js';
 import {provider} from './refresh.js';
+import {indexNetflixPlots} from './index-plots.js';
 const reasons={
  'movie:199928':'Martin Zandvliet/Jared Leto yakuza drama differs from French banking drama, short family-tradition film, banking documentary and Western candidates.',
  'movie:1099532':'2023 Greek breast-cancer poem/short differs from the Borowczyk animation collection described in the undated existing record.',
@@ -44,5 +45,6 @@ try{
  const remaining=journal.results.find(r=>r.id==='tv:313172');remaining.reviewReason='Existing Chumbak tv:313227 is an unidentifiable placeholder: no cast, creator, external IDs or usable synopsis; cannot safely determine duplicate versus separate series. Full incoming Netflix record retained for review.';
  await save(journalPath,journal);status.counts={};for(const r of journal.results)status.counts[r.state]=(status.counts[r.state]||0)+1;status.reviewedAt=new Date().toISOString();await save(statusPath,status);
  await save('output/netflix-review-resolution.json',{backupPath,result,verified:18,decisions:selected.map(e=>({id:e.id,title:e.title,movieId:listing.get(e.id).movie_id,reason:reasons[e.id]})),remaining:[{id:remaining.id,title:remaining.title,reason:remaining.reviewReason}]});
- console.log(JSON.stringify({result,verified:18,counts:status.counts,remaining:remaining.title}));
+ const searchIndex=await indexNetflixPlots();
+ console.log(JSON.stringify({result,verified:18,counts:status.counts,remaining:remaining.title,searchIndex}));
 }finally{db?.close();if(lock){await lock.close();await unlink('data/netflix.lock');}}

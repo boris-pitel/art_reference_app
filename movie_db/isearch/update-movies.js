@@ -7,7 +7,7 @@ import {embed} from './model.js';
 import {readSubjects} from '../enrichment/tmdb-store.js';
 
 // Publish only selected catalogue plots. Never clear readiness or touch subtitle passages.
-export async function indexMovies({databasePath,indexPath,movieIds,embedder=embed}){
+export async function indexMovies({databasePath,indexPath,movieIds,embedder=embed,onProgress}){
  const ids=[...new Set(movieIds)];
  if(!ids.length||ids.some(id=>!Number.isSafeInteger(id)||id<1))throw new Error('Provide existing positive movie IDs.');
  const db=new DatabaseSync(databasePath,{readOnly:true}),index=new DatabaseSync(indexPath);
@@ -21,11 +21,13 @@ export async function indexMovies({databasePath,indexPath,movieIds,embedder=embe
   const docs=movies.flatMap(movie=>documents({...movie,subjects:subjects.get(movie.id)||[]},getPlots?.all(movie.id)||[]));
   const existing=index.prepare('SELECT movie_id,part,hash FROM documents WHERE movie_id IN (SELECT value FROM json_each(?))').all(JSON.stringify(ids));
   const old=new Map(existing.map(row=>[row.movie_id+':'+row.part,row.hash]));
-  const pending=docs.filter(doc=>old.get(doc.movieId+':'+doc.part)!==doc.hash),vectors=[];
+  const pending=docs.filter(doc=>old.get(doc.movieId+':'+doc.part)!==doc.hash)
+   .sort((a,b)=>a.text.length-b.text.length),vectors=[];
   for(let i=0;i<pending.length;i+=16){
    const batch=await embedder(pending.slice(i,i+16).map(doc=>doc.text));
    if(batch.length!==Math.min(16,pending.length-i))throw new Error('Embedding batch size differs.');
    for(const vector of batch){if(vector.length!==384||!Array.from(vector).every(Number.isFinite)||!Array.from(vector).some(v=>v!==0))throw new Error('Invalid plot embedding.');vectors.push(Float32Array.from(vector));}
+   onProgress?.(vectors.length,pending.length);
   }
   const valid=new Set(docs.map(doc=>doc.movieId+':'+doc.part)),stale=existing.filter(row=>!valid.has(row.movie_id+':'+row.part));
   if(!pending.length&&!stale.length)return {titles:movies.length,indexed:0,removed:0};

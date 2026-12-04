@@ -9,6 +9,7 @@ import { createTmdb } from '../../enrichment/tmdb.js';
 import { directorKey } from '../../public/catalogue.js';
 import { discoverAll } from '../prime_video/discover.js';
 import { parsePrime } from '../prime_video/parse.js';
+import { indexNetflixPlots } from './index-plots.js';
 
 const provider = { id: 'netflix', name: 'Netflix US', website: 'https://www.netflix.com/' };
 const titleKey = title => directorKey(title || '');
@@ -144,6 +145,7 @@ export async function collect(options = []) {
       }
     }
     await flush();
+    if (apply && database === resolve(data, 'movies.sqlite')) await indexNetflixPlots();
     console.log(JSON.stringify({ discovered: items.length, known, similar, unavailable,
       ...totals, previewOnly: !apply, candidates: rows.length, backupPath }, null, 2));
   } finally {

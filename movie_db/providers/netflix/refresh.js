@@ -10,6 +10,7 @@ import {directorKey} from '../../public/catalogue.js';
 import {discoverAll} from '../prime_video/discover.js';
 import {parsePrime} from '../prime_video/parse.js';
 import {compareCatalogueIds} from '../prime_video/id-diff.js';
+import {indexNetflixPlots} from './index-plots.js';
 
 export const provider={id:'netflix',name:'Netflix US',website:'https://www.netflix.com/'};
 export function chooseMatch(row,candidates){
@@ -80,7 +81,9 @@ export async function refresh(config={}){
    }catch(e){if(['AUTH','REQUEST_BUDGET'].includes(e.code))throw e;state.results.push({id,title:item.title,state:'error',error:e.code||e.message});}
    if(state.results.length%25===0)await progress();
   }
-  await flush();state.running=false;state.state=state.results.some(r=>r.state==='error')?'completed-with-errors':'complete';state.finishedAt=new Date().toISOString();await progress();
+  await flush();
+  if(provider.id==='netflix'){state.state='indexing-plots';await progress();state.searchIndex=await indexNetflixPlots();}
+  state.running=false;state.state=state.results.some(r=>r.state==='error')?'completed-with-errors':'complete';state.finishedAt=new Date().toISOString();await progress();
   await save('data/'+provider.id+'_catalogue.json',snapshot);console.log(JSON.stringify({state:state.state,discovered:items.length,checked:state.results.length,folder}));
  }catch(e){state.running=false;state.state='failed';state.error=e.code||e.message;await progress();throw e;}finally{db?.close();if(lock){await lock.close();await unlink('data/'+provider.id+'.lock');}}
 }

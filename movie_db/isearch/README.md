@@ -34,6 +34,8 @@ npm start
 
 The normal index build also prepares the candidate cache. To add/rebuild retrieval for an existing semantic index without re-embedding anything, run `npm run index:retrieval`. An absent or incompatible cache produces that setup message instead of starting a long build inside the first search request.
 
+Netflix imports into the main catalogue reconcile described films and series with the plot index after saving catalogue metadata. The reconciliation embeds only new or changed passages, commits them together, and prepares the search cache. To backfill or resume without contacting Netflix or TMDb, run `node providers/netflix/index-plots.js` from the Frame directory. The catalogue remains the source of truth for retries.
+
 The Mukhtar pilot adds short, reviewed English and Russian synopses based on the official Mosfilm plot. I-search embeds each synopsis separately and keeps the original catalogue description as a passage. Apply the pilot to an existing catalogue with `node scripts/index-mukhtar-synopses.js`, then prepare its candidate cache with `npm run index:retrieval`.
 
 Run `node scripts/benchmark-isearch-clues.js http://127.0.0.1:4320` from the Frame directory to compare the current ranking with a plot evidence check. The experiment uses manually specified clue phrases, looks for them together in an indexed plot passage, and retains the current order among qualifying titles. It reports the target film's rank, top-five evidence coverage, and additional results that would appear under Show more. Mood queries keep the full ranking as controls. The benchmark reads local data and makes no changes to search behavior.
