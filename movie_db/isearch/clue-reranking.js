@@ -54,10 +54,21 @@ export function plotCheckCandidates(db, results, clues, workId) {
 export async function checkPlotCandidates(query, candidates, options) {
   const batches = [];
   for (let i = 0; i < candidates.length; i += 20) batches.push(candidates.slice(i, i + 20));
-  const matches = await Promise.allSettled(batches.map(batch => judgePlotClues(query, batch, options)));
-  const failure = matches.find(match => match.status === 'rejected');
-  if (failure) throw failure.reason;
-  return new Map(matches.flatMap(match => [...match.value]));
+  const matches = await Promise.allSettled(batches.map(async batch => {
+    try {
+      return await judgePlotClues(query, batch, options);
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      return judgePlotClues(query, batch, options);
+    }
+  }));
+  const support = new Map();
+  let unchecked = 0;
+  for (const [index, match] of matches.entries()) {
+    if (match.status === 'rejected') unchecked += batches[index].length;
+    else for (const [id, strength] of match.value) support.set(id, strength);
+  }
+  return { support, unchecked };
 }
 
 export async function judgePlotClues(query, candidates, { apiKey, request = fetch, model = 'gpt-6-luna' } = {}) {

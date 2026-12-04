@@ -276,9 +276,11 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
             if (!storySearch) return send(422,{error:'Plot checks are available for story searches.'});
             const {candidates,additional}=plotCheckCandidates(db,results,result.plotClues??[],workId);
             try{
-              const support=await checkPlotCandidates(query,candidates,{apiKey:plotApiKey,request:options.plotMatches?.request});
+              const {support,unchecked}=await checkPlotCandidates(query,candidates,{apiKey:plotApiKey,request:options.plotMatches?.request});
+              const checked=candidates.length-unchecked;
+              if(!checked&&unchecked)return send(502,{error:'Could not check any plot matches. Your original results are still available.',unchecked});
               const ids=prioritizeSupported(candidates,support).filter(row=>support.has(row.id)).map(row=>row.id);
-              return send(200,{ids,checked:candidates.length,additional:additional.filter(row=>support.has(row.id))});
+              return send(200,{ids,checked,additional:additional.filter(row=>support.has(row.id)),...(unchecked?{unchecked}:{})});
             }catch{
               return send(502,{error:'Could not check plot matches. Your original results are still available.'});
             }

@@ -503,6 +503,7 @@ $('check-plots').onclick=async()=>{
   plotMatchIds=new Set([...ids].filter(id=>available.has(id)));
   jumpToPlotMatches=plotMatchIds.size>0;
   status.textContent=plotMatchIds.size?`Found plot evidence for ${plotMatchIds.size} of ${data.checked} checked.`:'No supporting plot evidence found. Showing the original results.';
+  if(data.unchecked)status.textContent+=` Could not check ${data.unchecked} of ${data.checked+data.unchecked} candidates.`;
   if(plotMatchIds.size||previous.size)render();
  }catch(error){
   if(sequence===smartSequence)status.textContent=error.message;

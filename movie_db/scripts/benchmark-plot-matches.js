@@ -13,6 +13,8 @@ const cases = [
 const models = ['gpt-6-luna', 'gpt-6.1-terra'];
 const apiKey = process.env.OPENAI_API_KEY?.trim();
 const dryRun = process.argv.includes('--dry-run');
+const requested = process.argv.slice(2).find(arg => !arg.startsWith('--'));
+if (requested && !cases.some(item => item.id === requested)) throw new Error('Unknown benchmark case: ' + requested);
 if (!dryRun && !apiKey) {
   console.error('Set OPENAI_API_KEY in this terminal before running the comparison.');
   process.exitCode = 1;
@@ -26,7 +28,7 @@ if (!dryRun && !apiKey) {
     const { workId } = createTitleGroupCache(db)();
     const movies = db.prepare('SELECT id,title,year,country FROM movies ORDER BY id').all();
     const byId = new Map(movies.map(movie => [movie.id, movie]));
-    for (const item of cases) {
+    for (const item of cases.filter(item => !requested || item.id === requested)) {
       let candidates, targets;
       try {
         targets = new Set(movies.filter(movie => movie.title === item.title && movie.year === item.year).map(movie => workId(movie.id)));
@@ -44,13 +46,13 @@ if (!dryRun && !apiKey) {
       for (const model of models) {
         const started = performance.now();
         try {
-          const support = await checkPlotCandidates(item.hint, candidates, { apiKey, model });
+          const { support, unchecked } = await checkPlotCandidates(item.hint, candidates, { apiKey, model });
           const ranked = prioritizeSupported(candidates, support).filter(row => support.has(row.id));
           const rank = ranked.findIndex(row => targets.has(workId(row.id))) + 1;
           const top = ranked.slice(0, 8).map(({ id }) => ({
             title: byId.get(id).title, year: byId.get(id).year, strength: support.get(id) === 2 ? 'full' : 'partial',
           }));
-          console.log(JSON.stringify({ id: item.id, model, rank: rank || null, supported: ranked.length,
+          console.log(JSON.stringify({ id: item.id, model, rank: rank || null, checked: candidates.length - unchecked, unchecked, supported: ranked.length,
             full: [...support.values()].filter(score => score === 2).length,
             ms: Math.round(performance.now() - started), top }));
         } catch (error) {
