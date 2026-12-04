@@ -12,6 +12,7 @@ import {createBrowserCatalogue} from './core/browse.js';
 import {uniqueWorks,canonicalPresentation} from './core/title-groups.js';
 import {createIntelligentSearch,hasIndexedSubtitles} from './isearch/service.js';
 import {createPickExplainer} from './isearch/explanations.js';
+import {judgePlotClues} from './isearch/clue-reranking.js';
 import {readSubjects} from './enrichment/tmdb-store.js';
 import {readAccessOptions} from './core/access.js';
 import {isSameOriginWrite} from './core/request-origin.js';
@@ -36,6 +37,8 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   const themeProfiles=openThemeProfiles(themeProfilesPath);
   const intelligent = options.intelligentSearch || createIntelligentSearch(searchIndexPath,{cataloguePath:databasePath,themeProfilesPath});
   const explainPicks = createPickExplainer(options.pickExplanations);
+  const plotApiKey=(options.plotMatches?.apiKey??process.env.OPENAI_API_KEY)?.trim();
+  let checkingPlots=false;
   const db = new DatabaseSync(databasePath);
   db.exec('PRAGMA busy_timeout=5000');
   db.exec('CREATE INDEX IF NOT EXISTS movies_director_search ON movies(director)');
@@ -222,19 +225,42 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       if(url.pathname==='/api/people'){const kind=url.searchParams.get('kind'),q=url.searchParams.get('q')||'';if(!['actor','director','author'].includes(kind)||q.length>200)return send(400,{error:'Invalid people search'});if(kind==='author'){if(await authors.ensure(q))browsing.invalidateQueries();return send(200,{names:authors.suggestions(q)});}return send(200,{names:browsing.people(kind,q)});}
       if (url.pathname === '/api/isearch') {
         const explaining = req.method === 'POST';
+        const checking=explaining&&url.searchParams.get('plotMatches')==='1';
         if (explaining) {
           if (!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin)) return send(403,{error:'Only same-origin JSON requests are allowed'});
-          if (!explainPicks) return send(503,{error:'Movie explanations are not configured.'});
+          if (checking&&!plotApiKey) return send(503,{error:'Plot checks are not configured.'});
+          if (!checking&&!explainPicks) return send(503,{error:'Movie explanations are not configured.'});
           await prepareAuthor(url.searchParams);
         }
         const query=(url.searchParams.get('q')||'').trim();if(!query||query.length>600)return send(400,{error:'Describe what you want to find in 1–600 characters.'});
         const saved=savedListIds(url.searchParams,user.id);
         const eligible=browsing.eligible(categoryParams(url.searchParams,user.id),saved);
+        if(checking){
+          if(checkingPlots)return send(429,{error:'Another plot check is running. Try again shortly.'});
+          checkingPlots=true;
+        }
         try {
           const {workId}=browsing.groups();
           const result=await intelligent.search(query,eligible);
           const results=uniqueWorks(result.results,workId);
           const storySearch=!result.interpretation?.dialogue&&!result.interpretation?.person;
+          if (checking) {
+            if (!storySearch) return send(422,{error:'Plot checks are available for story searches.'});
+            const hasPlots=db.prepare("SELECT 1 FROM sqlite_master WHERE name='movie_plots'").get();
+            const sourced=hasPlots?db.prepare('SELECT plot FROM movie_plots WHERE movie_id=? ORDER BY source LIMIT 2'):null;
+            const movie=db.prepare('SELECT description FROM movies WHERE id=?');
+            const candidates=results.slice(0,80).map(({id})=>({id,passages:[movie.get(id)?.description,...(sourced?.all(id)??[]).map(row=>row.plot)]
+              .filter(Boolean).map(plot=>plot.slice(0,700))})).filter(row=>row.passages.length);
+            const batches=[];
+            for(let i=0;i<candidates.length;i+=20)batches.push(candidates.slice(i,i+20));
+            try{
+              const matches=await Promise.allSettled(batches.map(batch=>judgePlotClues(query,batch,{apiKey:plotApiKey,request:options.plotMatches?.request})));
+              if(matches.some(match=>match.status==='rejected'))throw new Error('Plot check failed');
+              return send(200,{ids:matches.flatMap(match=>[...match.value]),checked:candidates.length});
+            }catch{
+              return send(502,{error:'Could not check plot matches. Your original results are still available.'});
+            }
+          }
           if (explaining) {
             if (!storySearch) return send(422,{error:'Explanations are available for story searches.'});
             const lookup=db.prepare('SELECT id,title,year,director,country,genres_json,description FROM movies WHERE id=?');
@@ -243,9 +269,11 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
             return send(200,{picks:movies.length?await explainPicks(query,movies):[]});
           }
           return send(200,{...result,results,query,eligible:new Set(eligible.map(movie=>workId(movie.id))).size,
-            ...(explainPicks&&storySearch&&results.length?{canExplain:true}:{})});
+            ...(explainPicks&&storySearch&&results.length?{canExplain:true}:{}),
+            ...(plotApiKey&&storySearch&&results.length?{canCheckPlots:true}:{})});
         }
         catch(error){return send(error.statusCode??503,{error:error.message});}
+        finally{if(checking)checkingPlots=false;}
       }
       if(/^\/api\/movies\/\d+\/similar$/.test(url.pathname)){
         const id=Number(url.pathname.split('/')[3]),groups=browsing.groups();

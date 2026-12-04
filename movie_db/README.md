@@ -149,6 +149,8 @@ OMDb extended plots: see [setup, trial and source attribution](enrichment/OMDB.m
 
 To try **Explain these picks**, set `OPENAI_API_KEY` in the Frame server process environment and restart Frame. Run a story search in I-search, then select **Explain these picks**. This sends the query and catalog metadata for up to five of the highest-ranked matches to OpenAI's GPT-6 Luna. The request excludes account information and watch links. Frame displays the explanations beside the search controls and keeps its own ranking and availability. The button is hidden when the key is unset.
 
+With the same key, **Check plot matches** sends the story query and short catalogue plot passages for up to 80 retrieved films to GPT-6 Luna. Frame groups films with verified quotes under **Plot matches** and keeps other films under **More results**. When the check finds no supporting passage, the original result list stays in place.
+
 I-search searches the meaning of saved plots and metadata locally, without consuming OMDb requests. Build or update its separate index with `npm run index:isearch`. See [intelligent search setup and limitations](isearch/README.md).
 
 ### Style discovery

@@ -115,10 +115,10 @@ async function load() {
   } catch (error) { $('error').hidden = false; $('error-message').textContent = error.message; $('results').textContent = 'Collection unavailable'; }
 }
 function render(more=false,delay=120){
- if(smartPhase!=='complete')resetPickExplanations();
+ if(smartPhase!=='complete'){resetPickExplanations();resetPlotMatches();}
  $('categorize-results').disabled=true;
  clearTimeout(browseTimer);browseController?.abort();const sequence=++browseSequence;
- if(!more){catalogue=[];$('grid').replaceChildren();$('load-more').hidden=true;$('empty').hidden=true;}
+ if(!more){catalogue=[];$('grid').replaceChildren();$('plot-grid').replaceChildren();updatePlotSections();$('load-more').hidden=true;$('empty').hidden=true;}
  $('results').textContent=smartBusy?'Searching by meaning…':'Loading titles…';browseTimer=setTimeout(()=>fetchPage(more,sequence),delay);
 }
 async function fetchPage(more,sequence){
@@ -127,6 +127,7 @@ async function fetchPage(more,sequence){
  if($('exact-title').checked)request.set('exactTitle','1');
  if($('exclude-documentaries').checked)request.set('excludeDocumentaries','1');if($('style').value&&styleSelection)request.set('styleDirectors',styleSelection);
  if(smartResults!==null)request.set('ids',smartResults.map(r=>r.id).join(','));request.set('offset',String(more?catalogue.length:0));request.set('limit','48');
+ if(plotMatchIds.size)request.set('plotFirst',[...plotMatchIds].join(','));
  const response=await frameFetch('/api/browse?'+request,{signal:browseController.signal});if(!response.ok)throw new Error('Could not load titles. Please try again.');
  const data=await response.json();if(sequence!==browseSequence)return;let rows=data.movies;catalogue=more?[...catalogue,...rows]:rows;catalogueTotal=data.catalogueTotal;
  if(!more&&request.get('search'))recentSearches.rememberTitle(request.get('search'));
@@ -166,8 +167,9 @@ async function fetchPage(more,sequence){
     let evidence;
     if(smartMatch){ evidence=el('details',null,'smart-evidence'); evidence.append(el('summary','Why this match?')); if(smartMatch.reasons.length)evidence.append(el('p',smartMatch.reasons.join(' · '))); if(smartMatch.excerpt)evidence.append(el('p',smartMatch.excerpt)); else evidence.append(el('p','Closest match from the available metadata; no plot is stored.')); if(smartMatch.source==='subtitle'&&safeUrl(smartMatch.sourceUrl)){const source=el('a','Subtitle source ↗');source.href=safeUrl(smartMatch.sourceUrl);source.target='_blank';source.rel='noopener noreferrer';evidence.append(source);} }
     card.append(el('span','View full details ↗','view-details'));
-    card.onclick = () => showDetails(movie.id); const item = el('div',null,'catalogue-item'); item.append(card,directorLinks(movie)); if(evidence)item.append(evidence); item.append(watchButton(movie),watchButton(movie,'recommendations'),categoryButton(movie)); $('grid').append(item);
+    card.onclick = () => showDetails(movie.id); const item = el('div',null,'catalogue-item'); item.append(card,directorLinks(movie)); if(evidence)item.append(evidence); item.append(watchButton(movie),watchButton(movie,'recommendations'),categoryButton(movie)); $(plotMatchIds.has(movie.id)?'plot-grid':'grid').append(item);
   }
+  updatePlotSections();
   $('load-more').hidden = catalogue.length >= data.total;
   $('load-more').textContent = `Show more titles (${catalogue.length} of ${data.total})`;
   const params = new URLSearchParams(); controls.forEach(id => { if ($(id).value && !(id === 'sort' && $(id).value === 'title')) params.set(id,$(id).value); });
@@ -414,7 +416,40 @@ async function toggleWatch(id,title,kind='watchlist') {
   finally { busy.delete(id); document.querySelectorAll('.watchlist-button').forEach(updateWatchButton); }
 }
 
-let smartTimer, explanationParams;
+let smartTimer;
+let explanationParams,plotParams,plotMatchIds=new Set();
+function updatePlotSections(){
+ $('plot-matches-section').hidden=!$('plot-grid').childElementCount;
+ $('more-results-heading').hidden=!$('plot-grid').childElementCount||!$('grid').childElementCount;
+}
+function resetPlotMatches(params=null){
+ plotParams=params;
+ plotMatchIds=new Set();
+ $('plot-check').hidden=!params;
+ $('check-plots').disabled=false;
+ $('plot-check-status').textContent='';
+}
+$('check-plots').onclick=async()=>{
+ if(!plotParams)return;
+ const sequence=smartSequence,params=new URLSearchParams(plotParams),button=$('check-plots');
+ const status=$('plot-check-status');
+ params.set('plotMatches','1');
+ button.disabled=true;status.textContent='Checking plot evidence…';
+ try{
+  const response=await frameFetch('/api/isearch?'+params,{method:'POST',headers:{'Content-Type':'application/json'},signal:smartController?.signal});
+  const data=await response.json();
+  if(sequence!==smartSequence)return;
+  if(!response.ok)throw new Error(data.error||'Could not check plot matches.');
+  const ids=new Set(data.ids),previous=plotMatchIds;
+  plotMatchIds=new Set(smartResults.filter(({id})=>ids.has(id)).map(({id})=>id));
+  status.textContent=plotMatchIds.size?`Found plot evidence for ${plotMatchIds.size} of ${data.checked} checked.`:'No supporting plot evidence found. Showing the original results.';
+  if(plotMatchIds.size||previous.size)render();
+ }catch(error){
+  if(sequence===smartSequence)status.textContent=error.message;
+ }finally{
+  if(sequence===smartSequence)button.disabled=false;
+ }
+};
 function resetPickExplanations(params=null){
  explanationParams=params;
  $('pick-explanations').hidden=!params;
@@ -456,11 +491,12 @@ async function runIntelligentSearch(){
   if(!Array.isArray(data.results))throw new Error('Invalid search response. Please try again.');
   smartResults=data.results;smartPhase='complete';
   resetPickExplanations(data.canExplain?params.toString():null);
+  resetPlotMatches(data.canCheckPlots?params.toString():null);
   $('intelligent-status').textContent=(data.interpretation?.corrections?.length?'Searching as: “'+data.interpretation.searchQuery+'”. ':'')+(data.interpretation?.person?(data.results.length?'Name matches in indexed titles, descriptions or credits. ':'No indexed title, description or credit matches this name with these filters. '):data.interpretation?.dialogue?(data.results.length?'Matches to quoted dialogue in indexed subtitles. ':'No matching dialogue in indexed subtitles with these filters. Try a longer quote or remove quotes to search the story. '):(data.results.length ? 'Closest matches by meaning. ' : 'No close matches in the current selection. '))+(data.interpretation?.countries?.length?'Country preference: '+data.interpretation.countries.join(', ')+'. ':'')+'Your filters apply; clear them to search more titles.'+(data.interpretation?.person?'':' Matches are suggestions, not confirmed scenes.');
  }catch(error){if(sequence!==smartSequence||error.name==='AbortError')return;smartResults=[];smartPhase='error';$('intelligent-status').textContent=error.message;}
  finally{if(sequence===smartSequence){smartBusy=false;$('intelligent-submit').disabled=false;render();}}
 }
-function clearIntelligentSearch(redraw=true){clearTimeout(smartTimer);smartSequence++;smartController?.abort();smartResults=null;smartPhase='idle';smartBusy=false;resetPickExplanations();$('isearch').value='';$('intelligent-status').hidden=true;$('intelligent-submit').disabled=false;if(redraw)render();}
+function clearIntelligentSearch(redraw=true){clearTimeout(smartTimer);smartSequence++;smartController?.abort();smartResults=null;smartPhase='idle';smartBusy=false;resetPickExplanations();resetPlotMatches();$('isearch').value='';$('intelligent-status').hidden=true;$('intelligent-submit').disabled=false;if(redraw)render();}
 $('intelligent-form').onsubmit=event=>{event.preventDefault();runIntelligentSearch();};
 $('intelligent-clear').onclick=()=>clearIntelligentSearch();
 $('exclude-documentaries').addEventListener('change',()=>{render();if(smartResults||smartBusy)scheduleIntelligentSearch();});
@@ -596,7 +632,7 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape')document.que
 function captureView(){
  const properties={};for(const id of ['results','load-more','empty','reset','error','error-message','intelligent-status','intelligent-clear','intelligent-submit','intelligent-toggle','intelligent-form','categorize-results','provider-label','watch-status']){const node=$(id);properties[id]={hidden:node.hidden,disabled:node.disabled};if(!['empty','intelligent-form','error'].includes(id))properties[id].text=node.textContent;}
  return {values:Object.fromEntries(controls.map(id=>[id,$(id).value])),checks:[$('exclude-documentaries').checked,$('exact-title').checked],drawer:document.querySelector('.filter-drawer').open,
-  grid:[...$('grid').childNodes],styleNodes:[...$('style-directors').childNodes],styleHidden:$('style-directors').hidden,details:[...$('detail-content').childNodes],detailsOpen:$('details').open,detailScroll:$('details').scrollTop,detailLoading:!!$('detail-content').querySelector('.detail-loading'),
+  grid:[...$('grid').childNodes],plotGrid:[...$('plot-grid').childNodes],plotParams,plotMatchIds,plotStatus:$('plot-check-status').textContent,styleNodes:[...$('style-directors').childNodes],styleHidden:$('style-directors').hidden,details:[...$('detail-content').childNodes],detailsOpen:$('details').open,detailScroll:$('details').scrollTop,detailLoading:!!$('detail-content').querySelector('.detail-loading'),
   categoriesOpen:$('categories-dialog').open,categoriesNodes:[...$('categories-content').childNodes],categoriesScroll:$('categories-dialog').scrollTop,
   properties,explanationParams,explanations:[...$('pick-explanation-list').childNodes],emptyTitle:$('empty').querySelector('h3').textContent,emptyText:$('empty').querySelector('p').textContent,
   catalogue,visibleLimit,lastResultQuery,lastResultTotal,smartResults,smartPhase,smartBusy,styleSelection,similarityModePreference,openMovieId,detailRequest,detailTrail:detailHistory.snapshot(),scroll:window.scrollY,focus:document.activeElement,
@@ -608,8 +644,12 @@ function restoreView(view){
  [$('exclude-documentaries').checked,$('exact-title').checked]=view.checks;document.querySelector('.filter-drawer').open=view.drawer;
  ({catalogue,visibleLimit,lastResultQuery,lastResultTotal,smartResults,smartPhase,smartBusy,styleSelection,similarityModePreference,openMovieId,detailRequest}=view);
  smartController=null;resetPickExplanations(view.explanationParams);
+ resetPlotMatches(view.plotParams);plotMatchIds=view.plotMatchIds;
+ $('plot-check-status').textContent=view.plotStatus;
+ $('plot-grid').replaceChildren(...view.plotGrid);
  $('pick-explanation-list').replaceChildren(...view.explanations);
  detailHistory.restore(view.detailTrail);$('grid').replaceChildren(...view.grid);$('style-directors').replaceChildren(...view.styleNodes);$('style-directors').hidden=view.styleHidden;$('detail-content').replaceChildren(...view.details);
+ updatePlotSections();
  for(const [id,props]of Object.entries(view.properties)){const node=$(id);node.hidden=props.hidden;if(props.disabled!==undefined)node.disabled=props.disabled;if(props.text!==undefined)node.textContent=props.text;}
  $('empty').querySelector('h3').textContent=view.emptyTitle;$('empty').querySelector('p').textContent=view.emptyText;
  if(view.detailsOpen){if(!$('details').open)$('details').showModal();}else if($('details').open)$('details').close();

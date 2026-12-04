@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {createRecentSearches} from '../public/recent-searches.js';
 function setup(fetcher){
  const values=new Map(),history=createRecentSearches({getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)});history.setScope('test@example.com');
- const events={},nodes={};const $=id=>nodes[id]??=( {value:id==='isearch'?'about painters':'',hidden:false,disabled:false,textContent:'',addEventListener(name,handler){events[id+':'+name]=handler;}} );
+ const events={},nodes={};const $=id=>nodes[id]??=( {value:id==='isearch'?'about painters':'',hidden:false,disabled:false,textContent:'',replaceChildren(){},addEventListener(name,handler){events[id+':'+name]=handler;}} );
  const context={$,controls:['isearch','sort'],smartResults:[{id:1}],smartSequence:0,smartBusy:false,smartPhase:'complete',smartController:null,styleSelection:'',fetch:fetcher,AbortController,URLSearchParams,clearTimeout,setTimeout,render(){},events,recentSearches:{rememberIntelligent:value=>history.remember('isearch',value)}};
  const app=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
  const request=app.slice(app.indexOf('async function frameFetch'),app.indexOf('async function json'));
@@ -33,3 +33,17 @@ test('an expired Cloudflare session tells the user how to sign in again',async()
 });
 test('editing results clears old cards and stale responses cannot repopulate them',async()=>{let complete;const {context,nodes,events}=setup(()=>new Promise(resolve=>complete=resolve));const pending=context.runIntelligentSearch();nodes.isearch.value='another description';events['isearch:input']();assert.equal(context.smartResults.length,0);assert.equal(context.smartPhase,'edited');complete({ok:true,json:async()=>({results:[{id:99}]})});await pending;assert.equal(context.smartResults.length,0);assert.equal(context.smartPhase,'edited');assert.equal(context.smartBusy,false);});
 test('recognized-name results explain their evidence rather than claiming plot similarity',async()=>{const {context,nodes}=setup(async()=>({ok:true,json:async()=>({results:[{id:1}],interpretation:{person:{name:'Dostoevsky'}}})}));await context.runIntelligentSearch();assert.match(nodes['intelligent-status'].textContent,/Name matches/);assert.doesNotMatch(nodes['intelligent-status'].textContent,/Closest matches by meaning/);});
+
+test('plot checking uses the current search, preserves all results, and ignores foreign IDs',async()=>{
+ const {context,nodes}=setup(async(url,options)=>({ok:true,json:async()=>{
+  if(options.method!=='POST')return {results:[{id:1},{id:2}],canCheckPlots:true};
+  assert.equal(new URL(url,'http://frame.local').searchParams.get('plotMatches'),'1');
+  return {ids:[2,999],checked:2};
+ }}));
+ await context.runIntelligentSearch();
+ await nodes['check-plots'].onclick();
+ assert.equal(context.smartResults.length,2);
+ assert.match(nodes['plot-check-status'].textContent,/Found plot evidence for 1 of 2/);
+ context.clearIntelligentSearch();
+ assert.equal(nodes['plot-check'].hidden,true);
+});

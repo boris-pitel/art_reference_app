@@ -38,6 +38,10 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     modelInput=JSON.parse(body.input);
     const picks=[{id:failModel?movieId+1:movieId,reason:'A catalog-based explanation.'}];
     return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({picks})}]}]});
+  }},plotMatches:{apiKey:'fixture',async request(url,options){
+    const {candidates}=JSON.parse(JSON.parse(options.body).input);
+    assert.deepEqual(candidates,[{id:movieId,passages:['Film description','Extended synopsis with a lighthouse.']}]);
+    return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({matches:[{id:movieId,quote:'synopsis with a lighthouse'}]})}]}]});
   }},intelligentSearch:{async search(query,movies){searched={query,ids:movies.map(m=>m.id)};return {results:movies.map(m=>({id:m.id,score:0.5,reasons:[],excerpt:m.description})),interpretation:{countries:[]}};},close(){}}});
   try {
     app.listen(0,'127.0.0.1'); await once(app,'listening');
@@ -77,6 +81,12 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     const smart=await (await fetch(base+'/api/isearch?q=lonely%20on%20shore&provider=test')).json();
     assert.equal(smart.results[0].id,movieId);assert.deepEqual(searched,{query:'lonely on shore',ids:[movieId]});
     assert.equal(smart.canExplain,true);assert.equal(modelInput,undefined);
+    assert.equal(smart.canCheckPlots,true);
+    const plotCheck=await fetch(base+'/api/isearch?q=lighthouse&provider=test&plotMatches=1',{
+      method:'POST',headers:{Origin:base,'Content-Type':'application/json'}
+    });
+    assert.equal(plotCheck.status,200);
+    assert.deepEqual(await plotCheck.json(),{ids:[movieId],checked:1});
     const explain=(origin=base,provider='test')=>fetch(base+'/api/isearch?q=lonely%20on%20shore&provider='+provider,{
       method:'POST',headers:{Origin:origin,'Content-Type':'application/json'}
     });
@@ -173,6 +183,12 @@ test('provider listings share one result and saved title while remakes stay sepa
     assert.deepEqual(search.results.map(result=>result.id),[alias,remake]);
     const rankedCards=await get('/api/browse?'+new URLSearchParams({ids:search.results.map(result=>result.id).join(',')}));
     assert.deepEqual(rankedCards.movies.map(movie=>movie.id),[alias,remake]);
+    const plotPage=new URLSearchParams({ids:[alias,remake].join(','),plotFirst:String(remake),sort:'oldest',limit:'1'});
+    const plotFirst=await get('/api/browse?'+plotPage);
+    plotPage.set('offset','1');
+    const moreResults=await get('/api/browse?'+plotPage);
+    assert.equal(plotFirst.total,2);
+    assert.deepEqual([plotFirst.movies[0].id,moreResults.movies[0].id],[remake,alias]);
     assert.equal(rankedCards.movies[0].title,'The Return');
     assert.equal(rankedCards.movies[0].year,1980);
     assert.deepEqual(rankedCards.movies[0].providers.map(provider=>provider.id).sort(),['a','b','d']);
