@@ -153,7 +153,7 @@ To try **Explain these picks**, set `OPENAI_API_KEY` in the Frame server process
 
 **Preview AI request** opens a separate browser window showing the hint, film filters, and full identification request body. Previewing stays on Frame and makes no OpenAI call.
 
-With the same key, **Check plot matches** sends the story query and short catalogue plot passages to GPT-6 Luna. It checks up to 80 ranked results and up to 40 additional candidates whose synopsis contains nearby clue words. Films from the additional pool appear only if Luna supplies supporting text found in their plot. Frame takes you to **Plot matches** after the check, with full-premise matches before partial matches. Other original results remain under **More results**. When the check finds no supporting passage, the original result list stays in place.
+With the same key, **Check plot matches** sends the story query and short catalogue plot passages to GPT-6.1 Terra. It checks up to 80 ranked results and up to 40 additional candidates whose synopsis contains nearby clue words. Films from the additional pool appear only if Terra supplies supporting text found in their plot. Frame takes you to **Plot matches** after the check, with full-premise matches before partial matches. Other original results remain under **More results**. When the check finds no supporting passage, the original result list stays in place.
 
 If a model batch returns invalid JSON, Frame retries that batch once. If some batches still fail, Frame shows the verified matches it received and reports how many candidates it could not check.
 

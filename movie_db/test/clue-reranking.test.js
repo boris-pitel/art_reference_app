@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { checkPlotCandidates, judgePlotClues, prioritizeSupported } from '../isearch/clue-reranking.js';
 
-test('Luna can promote only retrieved IDs with evidence quoted from their own plot', async () => {
+test('Terra can promote only retrieved IDs with evidence quoted from their own plot', async () => {
   const candidates = [
     { id: 1, passages: ['A dog escapes into the city.'] },
     { id: 2, passages: ['A police dog helps its handler.'] },
@@ -13,7 +13,7 @@ test('Luna can promote only retrieved IDs with evidence quoted from their own pl
     async request(url, options) {
       assert.equal(url, 'https://api.openai.com/v1/responses');
       const body = JSON.parse(options.body);
-      assert.equal(body.model, 'gpt-6-luna');
+      assert.equal(body.model, 'gpt-6.1-terra');
       assert.equal(body.store, false);
       assert.deepEqual(JSON.parse(body.input).candidates, candidates);
       const matches = [

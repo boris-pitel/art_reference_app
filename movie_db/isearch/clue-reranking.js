@@ -71,7 +71,7 @@ export async function checkPlotCandidates(query, candidates, options) {
   return { support, unchecked };
 }
 
-export async function judgePlotClues(query, candidates, { apiKey, request = fetch, model = 'gpt-6-luna' } = {}) {
+export async function judgePlotClues(query, candidates, { apiKey, request = fetch, model = 'gpt-6.1-terra' } = {}) {
   const response = await request('https://api.openai.com/v1/responses', {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },

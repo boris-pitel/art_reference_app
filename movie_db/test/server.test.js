@@ -48,7 +48,9 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     const picks=[{id:failModel?movieId+1:movieId,reason:'A catalog-based explanation.'}];
     return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({picks})}]}]});
   }},plotMatches:{apiKey:'fixture',async request(url,options){
-    const {candidates}=JSON.parse(JSON.parse(options.body).input);
+    const body=JSON.parse(options.body);
+    assert.equal(body.model,'gpt-6.1-terra');
+    const {candidates}=JSON.parse(body.input);
     assert.deepEqual(candidates,[{id:movieId,passages:['Film description','Extended synopsis with a lighthouse.']}]);
     return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({matches:[{id:movieId,quote:'synopsis with a lighthouse',strength:'full'}]})}]}]});
   }},intelligentSearch:{async search(query,movies){searched={query,ids:movies.map(m=>m.id)};return {results:movies.map(m=>({id:m.id,score:0.5,reasons:[],excerpt:m.description})),interpretation:{countries:[]}};},close(){}}});
