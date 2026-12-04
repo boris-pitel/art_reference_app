@@ -5,6 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { createTitleGroupCache } from '../core/title-groups.js';
 import { normalize } from '../isearch/core.js';
 import { queryPhrases } from '../isearch/phrases.js';
+import { judgePlotClues, prioritizeSupported } from '../isearch/clue-reranking.js';
 
 const root = new URL('../', import.meta.url);
 const fixtures = JSON.parse(await readFile(new URL('experiments/search-ai/cases.json', root), 'utf8'));
@@ -19,9 +20,12 @@ const cases = [
   { id: 'melancholy-mood', query: 'melancholy' },
 ];
 const base = process.argv[2] ?? 'http://127.0.0.1:4320';
-const archived = base === '--archived';
+const useLuna = base === '--luna';
+const archived = useLuna || base === '--archived';
 const requested = process.argv[3];
 if (requested && !cases.some(({ id }) => id === requested)) throw new Error('Unknown benchmark case: ' + requested);
+const apiKey = process.env.OPENAI_API_KEY?.trim();
+if (useLuna && !apiKey) throw new Error('Set OPENAI_API_KEY in this terminal before running --luna.');
 const catalogue = new DatabaseSync(fileURLToPath(new URL('data/movies.sqlite', root)), { readOnly: true });
 const index = new DatabaseSync(fileURLToPath(new URL('data/isearch.sqlite', root)), { readOnly: true });
 catalogue.exec('PRAGMA busy_timeout=5000');
@@ -94,13 +98,28 @@ try {
     const searchMs = archived ? null : Math.round(performance.now() - start);
     const baseline = data.results;
     const rerankStart = performance.now();
-    const passages = new Map(baseline.map(({ id }) => [id,
-      plots.all(id).map(({ excerpt }) => ` ${normalize(excerpt)} `)]));
+    const original = new Map(baseline.map(({ id }) => [id, plots.all(id).map(({ excerpt }) => excerpt)]));
+    const passages = new Map([...original].map(([id, texts]) => [id, texts.map(text => ` ${normalize(text)} `)]));
     const supports = item.clues ? supportChecker(item.clues, passages) : null;
     const main = supports ? baseline.filter(supports) : baseline;
     const inferred = inferClue(item.query, baseline, passages);
     const automatic = inferred ? baseline.filter(supportChecker([[inferred.phrase]], passages)) : baseline;
     const evidenceMs = Math.round(performance.now() - rerankStart);
+    let model;
+    if (useLuna) {
+      const start = performance.now();
+      const candidates = baseline.slice(0, 80).map(({ id }) => ({
+        id, passages: original.get(id).filter(Boolean).slice(0, 3).map(passage => passage.slice(0, 700)),
+      })).filter(candidate => candidate.passages.length);
+      const supported = new Set();
+      for (let i = 0; i < candidates.length; i += 20) {
+        for (const id of await judgePlotClues(item.query, candidates.slice(i, i + 20), { apiKey })) supported.add(id);
+      }
+      model = {
+        checked: candidates.length, supported: supported.size, ms: Math.round(performance.now() - start),
+        ...summarize(prioritizeSupported(baseline, supported), supports, item.movieId),
+      };
+    }
     console.log(JSON.stringify({
       id: item.id, query: item.query, searchMs, evidenceMs,
       ...(archived ? { archivedIndex: data.indexedAt } : {}),
@@ -110,6 +129,7 @@ try {
       inferred,
       automatic: summarize(automatic, supports, item.movieId),
       automaticShowMore: baseline.length - automatic.length,
+      ...(model ? { model } : {}),
     }));
   }
 } finally {

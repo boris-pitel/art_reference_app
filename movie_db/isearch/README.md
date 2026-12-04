@@ -42,6 +42,8 @@ The automatic comparison reuses I-search's literal phrase generator. It chooses 
 
 Use `node scripts/benchmark-isearch-clues.js --archived` when the frozen search trial files are available locally. That mode replays the saved candidate IDs against the current plot index and omits live search timing. In this replay, automatic phrases retained Bicycle Thieves at rank 1, left Rear Window at rank 67, and excluded the baseline's first-ranked Kanal and Citizen Kane. Compare any model-based experiment against these failures and measure whether it preserves the intended film.
 
+Use `node scripts/benchmark-isearch-clues.js --luna` from a terminal with `OPENAI_API_KEY` to run the model comparison on those archived cases. It sends the benchmark query and up to three short indexed passages per candidate to GPT-6 Luna, in batches from the first 80 results. A candidate moves ahead only when the model cites text found in its own passages. The benchmark retains every original result and reports model time and target rank. It makes no changes to Frame's ranking or databases.
+
 ## Candidate retrieval
 
 `data/isearch.sqlite.candidates.sqlite` is a disposable SQLite cache of the original index. It combines an external-content FTS5 text index with per-vector scaled signed 8-bit semantic vectors. Query and passage vectors retain every dimension; quantization reduces the in-memory vector storage to one quarter of float32. The final ranker fetches the original text, provenance and float32 vectors from `isearch.sqlite`, so final similarity scores and evidence use the original data.
