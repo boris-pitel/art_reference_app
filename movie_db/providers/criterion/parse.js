@@ -7,11 +7,16 @@ export function durationSeconds(value) {
 }
 const array = value => value == null ? [] : Array.isArray(value) ? value : [value];
 const names = value => array(value).map(item => typeof item === 'string' ? item : item?.name).filter(Boolean);
+export function criterionReleaseYear(mediaId, year) {
+  // Criterion's listing uses a later release date for this 1967 film.
+  // https://www.criterionchannel.com/brief-encounters
+  return mediaId === 'QwKskvpe' ? 1967 : year;
+}
 export function catalogueOnly(item, checkedAt) {
   const seconds = Number.isInteger(item.duration) && item.duration > 0 ? item.duration : null;
   return {
     providerId: 'criterion', providerMovieId: item.mediaid, title: item.title,
-    year: /^\d{4}/.test(item.release_date || '') ? Number(item.release_date.slice(0,4)) : null,
+    year: criterionReleaseYear(item.mediaid, /^\d{4}/.test(item.release_date || '') ? Number(item.release_date.slice(0,4)) : null),
     durationSeconds: seconds, runtimeMinutes: seconds ? Math.max(1,Math.round(seconds / 60)) : null,
     director: null, country: null, cast: null, genres: null, spokenLanguages: null,
     posterUrl: null, description: null, subtitles: null, languageSubtitles: null,
@@ -37,7 +42,7 @@ export function parseDetails(html, item, checkedAt) {
   const artwork = array(movie.image || video.thumbnailUrl)[0];
   return {
     providerId: 'criterion', providerMovieId: item.mediaid, title: movie.name,
-    year, director: names(movie.director || video.director).join(', ') || null,
+    year: criterionReleaseYear(item.mediaid, year), director: names(movie.director || video.director).join(', ') || null,
     country: names(movie.countryOfOrigin).join(' / ') || null,
     cast: names(movie.actor || video.actor).join(', ') || null,
     durationSeconds: seconds, runtimeMinutes: seconds ? Math.max(1, Math.round(seconds / 60)) : null,

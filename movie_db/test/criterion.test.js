@@ -30,6 +30,13 @@ test('multipart film has video metadata, unknown duration and original catalogue
   const row = parseDetails(script({...video,name:'Multipart',url:'https://www.criterionchannel.com/series/abcd1234/multipart',duration:'PT0S'}),{...item,contentType:'series',duration:0},'2026-10-27T00:00:00Z');
   assert.equal(row.year,1980); assert.equal(row.durationSeconds,null); assert.equal(row.rawSource.movie,null);
 });
+test('Brief Encounters retains its original year across Criterion collection and reimport', () => {
+  const listing = {...item, mediaid:'QwKskvpe', title:'Brief Encounters', release_date:'2023-01-01'};
+  const detail = {...movie, name:listing.title, url:'https://www.criterionchannel.com/films/QwKskvpe/brief-encounters', datePublished:listing.release_date};
+  assert.equal(catalogueOnly(listing,'').year,1967);
+  assert.equal(parseDetails(script(detail)+script(video),listing,'').year,1967);
+  assert.equal(normalize({providerMovieId:listing.mediaid,year:2023}).year,1967);
+});
 test('catalogue pagination reconciles unique IDs and rejects loops, duplicates and changing totals', async () => {
   const first = {items:[item],total:2,paging:{next_pagination_key:'next'}};
   const second = {items:[{...item,mediaid:'second'}],total:2,paging:{}};

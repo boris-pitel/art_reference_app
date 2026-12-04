@@ -1,3 +1,4 @@
+import { criterionReleaseYear } from './parse.js';
 export { collect } from './collect.js';
 export const provider = { id: 'criterion', name: 'Criterion Channel', website: 'https://www.criterionchannel.com/' };
 export const inputFile = 'data/criterion_movies.json';
@@ -8,4 +9,4 @@ export function readExport(payload, { forImport = false } = {}) {
   }
   return payload.records;
 }
-export function normalize(row) { return { ...row, providerId: provider.id, offers: [] }; }
+export function normalize(row) { return { ...row, year: criterionReleaseYear(row.providerMovieId, row.year), providerId: provider.id, offers: [] }; }
