@@ -7,7 +7,7 @@ const autumn = {
   hint: 'about mother famous musician and her 2 daughters. one of the daughters is a cripple .confrontation between mother and daughter started',
 };
 const suite = [
-  { id: 'mukhtar', titles: ['Ко мне, Мухтар!', 'Give Me a Paw, Mukhtar!', 'Come Here, Mukhtar!', 'Ko mne, Mukhtar!'], year: 1964, hint: 'russian movie about police dog' },
+  { id: 'mukhtar', titles: ['Ко мне, Мухтар!', 'Give Me a Paw, Mukhtar!', 'Come Here, Mukhtar!', 'Come to Me, Mukhtar!', 'To Me, Mukhtar!', 'Ko mne, Mukhtar!'], year: 1964, hint: 'russian movie about police dog' },
   { id: 'melancholia', titles: ['Melancholia'], year: 2011, hint: 'movie about a planet approaching our Earth with catastrophic consequences' },
   { id: 'some-like-it-hot', titles: ['Some Like It Hot'], year: 1959, hint: 'about group of men running from mafia, they dressed as women and started a jazz band' },
   { id: 'queens-gambit', titles: ["The Queen's Gambit", "Queen's Gambit"], year: 2020, hint: 'i girl named Liza becomes a chess prodigy and chess world champion' },
