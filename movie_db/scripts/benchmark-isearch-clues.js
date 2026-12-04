@@ -14,6 +14,8 @@ const cases = [
   { id: 'mukhtar-ru', query: 'советский фильм про милицейскую собаку', movieId: 12453, clues: [['милицейскую собаку', 'милицейская собака', 'милицейской собаки', 'милицейский питомник']] },
   { id: 'melancholia-planet', query: 'movie about a planet approaching our Earth with catastrophic consequences', movieId: 1891,
     clues: [['planet'], ['earth'], ['heading directly toward', 'heading towards', 'approaching', 'collide', 'collision']] },
+  { id: 'some-like-it-hot-jazz', query: 'about group of men running from mafia, they dressed as women and started a jazz band', movieId: 22277,
+    clues: [['mob', 'mafia', 'gang', 'gangsters'], ['disguise', 'disguised', 'dressed', 'women'], ['band', 'musicians']] },
   { ...fixtures.find(item => item.id === 'kanal-memory'), clues: [['sewer', 'sewers', 'sewage system', 'sewer system', 'канализация'], ['warsaw', 'варшава', 'варшавы', 'варшаве']] },
   { ...fixtures.find(item => item.id === 'bicycle-thieves-story'), clues: [['bicycle', 'bike'], ['stolen', 'steals', 'stole', 'theft']] },
   { ...fixtures.find(item => item.id === 'rear-window-story'), clues: [['photographer'], ['murder', 'killed', 'killing']] },
@@ -113,9 +115,9 @@ try {
       const candidates = baseline.slice(0, 80).map(({ id }) => ({
         id, passages: original.get(id).filter(Boolean).slice(0, 3).map(passage => passage.slice(0, 700)),
       })).filter(candidate => candidate.passages.length);
-      const supported = new Set();
+      const supported = new Map();
       for (let i = 0; i < candidates.length; i += 20) {
-        for (const id of await judgePlotClues(item.query, candidates.slice(i, i + 20), { apiKey })) supported.add(id);
+        for (const [id, strength] of await judgePlotClues(item.query, candidates.slice(i, i + 20), { apiKey })) supported.set(id, strength);
       }
       model = {
         checked: candidates.length, supported: supported.size, ms: Math.round(performance.now() - start),

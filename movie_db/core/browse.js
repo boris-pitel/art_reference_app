@@ -66,7 +66,10 @@ export function createBrowserCatalogue(db,{actorCachePath}={}){
     const counts=filters.style?directorCounts(base,state.groups.workId):{};
     let rows=filters.style?filterMovies(base,{style:filters.style,styleDirectors:filters.styleDirectors},saved,state.indexes):base;
     if(preserveIdsOrder&&params.has('ids')&&sort==='title'){const positions=new Map(params.get('ids').split(',').map((id,index)=>[Number(id),index]));rows.sort((a,b)=>positions.get(a.id)-positions.get(b.id));}else rows.sort((a,b)=>compareMovies(a,b,sort)||a.id-b.id);
-    if(plotFirst){const supported=new Set(plotFirst.split(',').map(Number));rows.sort((a,b)=>Number(supported.has(b.id))-Number(supported.has(a.id)));}
+    if(plotFirst){
+     const positions=new Map(plotFirst.split(',').map((id,index)=>[Number(id),index]));
+     rows.sort((a,b)=>(positions.get(a.id)??positions.size)-(positions.get(b.id)??positions.size));
+    }
     result={rows:uniqueWorks(rows,state.groups.workId),counts};if(queries.size>=12)queries.delete(queries.keys().next().value);queries.set(key,result);
    }
    const offset=Math.max(0,Number(params.get('offset'))||0),limit=Math.min(96,Math.max(1,Number(params.get('limit'))||48));

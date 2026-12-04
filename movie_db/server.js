@@ -12,7 +12,7 @@ import {createBrowserCatalogue} from './core/browse.js';
 import {uniqueWorks,canonicalPresentation} from './core/title-groups.js';
 import {createIntelligentSearch,hasIndexedSubtitles} from './isearch/service.js';
 import {createPickExplainer} from './isearch/explanations.js';
-import {judgePlotClues} from './isearch/clue-reranking.js';
+import {judgePlotClues,prioritizeSupported} from './isearch/clue-reranking.js';
 import {readSubjects} from './enrichment/tmdb-store.js';
 import {readAccessOptions} from './core/access.js';
 import {isSameOriginWrite} from './core/request-origin.js';
@@ -269,8 +269,9 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
             try{
               const matches=await Promise.allSettled(batches.map(batch=>judgePlotClues(query,batch,{apiKey:plotApiKey,request:options.plotMatches?.request})));
               if(matches.some(match=>match.status==='rejected'))throw new Error('Plot check failed');
-              const ids=new Set(matches.flatMap(match=>[...match.value]));
-              return send(200,{ids:[...ids],checked:candidates.length,additional:additional.filter(row=>ids.has(row.id))});
+              const support=new Map(matches.flatMap(match=>[...match.value]));
+              const ids=prioritizeSupported(candidates,support).filter(row=>support.has(row.id)).map(row=>row.id);
+              return send(200,{ids,checked:candidates.length,additional:additional.filter(row=>support.has(row.id))});
             }catch{
               return send(502,{error:'Could not check plot matches. Your original results are still available.'});
             }

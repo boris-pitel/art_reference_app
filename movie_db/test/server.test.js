@@ -41,7 +41,7 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
   }},plotMatches:{apiKey:'fixture',async request(url,options){
     const {candidates}=JSON.parse(JSON.parse(options.body).input);
     assert.deepEqual(candidates,[{id:movieId,passages:['Film description','Extended synopsis with a lighthouse.']}]);
-    return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({matches:[{id:movieId,quote:'synopsis with a lighthouse'}]})}]}]});
+    return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({matches:[{id:movieId,quote:'synopsis with a lighthouse',strength:'full'}]})}]}]});
   }},intelligentSearch:{async search(query,movies){searched={query,ids:movies.map(m=>m.id)};return {results:movies.map(m=>({id:m.id,score:0.5,reasons:[],excerpt:m.description})),interpretation:{countries:[]}};},close(){}}});
   try {
     app.listen(0,'127.0.0.1'); await once(app,'listening');
@@ -155,7 +155,7 @@ test('provider listings share one result and saved title while remakes stay sepa
   const app = createApp(path, {identity:{localEmail:'owner@example.com'},plotMatches:{apiKey:'fixture',async request(url,options){
     const {candidates}=JSON.parse(JSON.parse(options.body).input);
     assert.deepEqual(candidates.map(row=>row.id),[remake]);
-    const matches=[{id:remake,quote:'confronts an unresolved disappearance'}];
+    const matches=[{id:remake,quote:'confronts an unresolved disappearance',strength:'full'}];
     return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({matches})}]}]});
   }},intelligentSearch:{async search(query,movies,{plotClues}={}){
     if(query==='unresolved disappearance')return {results:[{id:alias}],plotClues:plotClues?[
@@ -198,7 +198,7 @@ test('provider listings share one result and saved title while remakes stay sepa
     ]});
     const rankedCards=await get('/api/browse?'+new URLSearchParams({ids:search.results.map(result=>result.id).join(',')}));
     assert.deepEqual(rankedCards.movies.map(movie=>movie.id),[alias,remake]);
-    const plotPage=new URLSearchParams({ids:[alias,remake].join(','),plotFirst:String(remake),sort:'oldest',limit:'1'});
+    const plotPage=new URLSearchParams({ids:[alias,remake].join(','),plotFirst:[remake,alias].join(','),sort:'oldest',limit:'1'});
     const plotFirst=await get('/api/browse?'+plotPage);
     plotPage.set('offset','1');
     const moreResults=await get('/api/browse?'+plotPage);

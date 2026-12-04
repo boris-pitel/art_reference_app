@@ -17,9 +17,9 @@ test('Luna can promote only retrieved IDs with evidence quoted from their own pl
       assert.equal(body.store, false);
       assert.deepEqual(JSON.parse(body.input).candidates, candidates);
       const matches = [
-        { id: 2, quote: 'police dog helps its handler' },
-        { id: 1, quote: 'police dog' },
-        { id: 999, quote: 'police dog' },
+        { id: 2, quote: 'police dog helps its handler', strength: 'full' },
+        { id: 1, quote: 'police dog', strength: 'full' },
+        { id: 999, quote: 'police dog', strength: 'full' },
       ];
       return Response.json({
         status: 'completed',
@@ -27,7 +27,28 @@ test('Luna can promote only retrieved IDs with evidence quoted from their own pl
       });
     },
   });
-  assert.deepEqual([...supported], [2]);
+  assert.deepEqual([...supported], [[2, 2]]);
   assert.deepEqual(prioritizeSupported(candidates, supported).map(({ id }) => id), [2, 1, 3]);
-  assert.deepEqual(prioritizeSupported(candidates, new Set()), candidates);
+  assert.deepEqual(prioritizeSupported(candidates, new Map()), candidates);
+});
+
+test('a full remembered premise outranks a partial match and preserves unchecked results', async () => {
+  const candidates = [
+    { id: 1, passages: ['Musicians disguise themselves as women.'] },
+    { id: 2, passages: ['Two musicians flee the mob by disguising themselves as women and joining a band.'] },
+    { id: 3, passages: ['A clarinettist finds a new job.'] },
+  ];
+  const supported = await judgePlotClues('musicians flee the mafia dressed as women and join a band', candidates, {
+    apiKey: 'fixture',
+    async request() {
+      const matches = [
+        { id: 1, quote: candidates[0].passages[0], strength: 'partial' },
+        { id: 2, quote: candidates[1].passages[0], strength: 'full' },
+      ];
+      return Response.json({ status: 'completed', output: [
+        { content: [{ type: 'output_text', text: JSON.stringify({ matches }) }] },
+      ] });
+    },
+  });
+  assert.deepEqual(prioritizeSupported(candidates, supported).map(({ id }) => id), [2, 1, 3]);
 });

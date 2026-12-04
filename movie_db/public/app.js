@@ -170,6 +170,14 @@ async function fetchPage(more,sequence){
     card.onclick = () => showDetails(movie.id); const item = el('div',null,'catalogue-item'); item.append(card,directorLinks(movie)); if(evidence)item.append(evidence); item.append(watchButton(movie),watchButton(movie,'recommendations'),categoryButton(movie)); $(plotMatchIds.has(movie.id)?'plot-grid':'grid').append(item);
   }
   updatePlotSections();
+  if(jumpToPlotMatches){
+   jumpToPlotMatches=false;
+   if(!$('plot-matches-section').hidden && !$('details').open && !$('categories-dialog').open){
+    const heading=$('plot-matches-heading');
+    heading.focus({preventScroll:true});
+    heading.scrollIntoView({block:'start'});
+   }
+  }
   $('load-more').hidden = catalogue.length >= data.total;
   $('load-more').textContent = `Show more titles (${catalogue.length} of ${data.total})`;
   const params = new URLSearchParams(); controls.forEach(id => { if ($(id).value && !(id === 'sort' && $(id).value === 'title')) params.set(id,$(id).value); });
@@ -417,15 +425,17 @@ async function toggleWatch(id,title,kind='watchlist') {
 }
 
 let smartTimer;
-let explanationParams,plotParams,plotMatchIds=new Set(),plotExtras=[];
+let explanationParams,plotParams,plotMatchIds=new Set(),plotExtras=[],jumpToPlotMatches=false;
 function updatePlotSections(){
  $('plot-matches-section').hidden=!$('plot-grid').childElementCount;
+ $('plot-matches-heading').textContent=`Plot matches (${plotMatchIds.size})`;
  $('more-results-heading').hidden=!$('plot-grid').childElementCount||!$('grid').childElementCount;
 }
 function resetPlotMatches(params=null){
  plotParams=params;
  plotMatchIds=new Set();
  plotExtras=[];
+ jumpToPlotMatches=false;
  $('plot-check').hidden=!params;
  $('check-plots').disabled=false;
  $('plot-check-status').textContent='';
@@ -443,7 +453,9 @@ $('check-plots').onclick=async()=>{
   if(!response.ok)throw new Error(data.error||'Could not check plot matches.');
   const ids=new Set(data.ids),previous=plotMatchIds;
   plotExtras=(data.additional??[]).filter(({id})=>ids.has(id));
-  plotMatchIds=new Set([...smartResults,...plotExtras].filter(({id})=>ids.has(id)).map(({id})=>id));
+  const available=new Set([...smartResults,...plotExtras].map(({id})=>id));
+  plotMatchIds=new Set([...ids].filter(id=>available.has(id)));
+  jumpToPlotMatches=plotMatchIds.size>0;
   status.textContent=plotMatchIds.size?`Found plot evidence for ${plotMatchIds.size} of ${data.checked} checked.`:'No supporting plot evidence found. Showing the original results.';
   if(plotMatchIds.size||previous.size)render();
  }catch(error){
