@@ -38,6 +38,10 @@ The Mukhtar pilot adds short, reviewed English and Russian synopses based on the
 
 Run `node scripts/benchmark-isearch-clues.js http://127.0.0.1:4320` from the Frame directory to compare the current ranking with a plot evidence check. The experiment uses manually specified clue phrases, looks for them together in an indexed plot passage, and retains the current order among qualifying titles. It reports the target film's rank, top-five evidence coverage, and additional results that would appear under Show more. Mood queries keep the full ranking as controls. The benchmark reads local data and makes no changes to search behavior.
 
+The automatic comparison reuses I-search's literal phrase generator. It chooses a two- or three-word query phrase found in at most one fifth of the returned films' plot text, preferring longer phrases and then fewer matches. It applies the same heuristic to remembered-film and mood queries. The manually reviewed clues measure plot support independently of that selection, and the expected movie is used only to report its rank. This is a local baseline for evaluating clue extraction before adding a model call.
+
+Use `node scripts/benchmark-isearch-clues.js --archived` when the frozen search trial files are available locally. That mode replays the saved candidate IDs against the current plot index and omits live search timing. In this replay, automatic phrases retained Bicycle Thieves at rank 1, left Rear Window at rank 67, and excluded the baseline's first-ranked Kanal and Citizen Kane. Compare any model-based experiment against these failures and measure whether it preserves the intended film.
+
 ## Candidate retrieval
 
 `data/isearch.sqlite.candidates.sqlite` is a disposable SQLite cache of the original index. It combines an external-content FTS5 text index with per-vector scaled signed 8-bit semantic vectors. Query and passage vectors retain every dimension; quantization reduces the in-memory vector storage to one quarter of float32. The final ranker fetches the original text, provenance and float32 vectors from `isearch.sqlite`, so final similarity scores and evidence use the original data.
