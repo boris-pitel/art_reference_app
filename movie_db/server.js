@@ -13,7 +13,7 @@ import {uniqueWorks,canonicalPresentation} from './core/title-groups.js';
 import {createIntelligentSearch,hasIndexedSubtitles} from './isearch/service.js';
 import {createPickExplainer} from './isearch/explanations.js';
 import {judgePlotClues,prioritizeSupported} from './isearch/clue-reranking.js';
-import {createFilmIdentifier,matchIdentifiedFilms} from './isearch/identify.js';
+import {createFilmIdentifier,filmIdentificationPayload,matchIdentifiedFilms} from './isearch/identify.js';
 import {readSubjects} from './enrichment/tmdb-store.js';
 import {readAccessOptions} from './core/access.js';
 import {isSameOriginWrite} from './core/request-origin.js';
@@ -228,15 +228,17 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       if (url.pathname === '/api/isearch') {
         const explaining = req.method === 'POST';
         const identifying=explaining&&url.searchParams.get('identify')==='1';
+        const previewing=identifying&&url.searchParams.get('preview')==='1';
         const checking=explaining&&!identifying&&url.searchParams.get('plotMatches')==='1';
         if (explaining) {
           if (!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin)) return send(403,{error:'Only same-origin JSON requests are allowed'});
           if (checking&&!plotApiKey) return send(503,{error:'Plot checks are not configured.'});
           if (identifying&&!identifyFilm) return send(503,{error:'Film identification is not configured.'});
           if (!identifying&&!checking&&!explainPicks) return send(503,{error:'Movie explanations are not configured.'});
-          await prepareAuthor(url.searchParams);
+          if(!previewing)await prepareAuthor(url.searchParams);
         }
         const query=(url.searchParams.get('q')||'').trim();if(!query||query.length>600)return send(400,{error:'Describe what you want to find in 1–600 characters.'});
+        if(previewing)return send(200,{payload:filmIdentificationPayload(query,url.searchParams)});
         const saved=savedListIds(url.searchParams,user.id);
         const eligible=browsing.eligible(categoryParams(url.searchParams,user.id),saved);
         if(checking){

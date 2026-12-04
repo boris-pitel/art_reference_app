@@ -63,3 +63,23 @@ test('film identification can run before I-search and sends the selected filters
  assert.equal(nodes['identify-film-status'].textContent,'No likely title found.');
  assert.equal(nodes['identify-film'].disabled,false);
 });
+
+test('the preview opens a separate window and displays the payload as text',async()=>{
+ const payload={model:'gpt-6-luna',input:JSON.stringify({query:'about painters',filters:{}})};
+ const {context,nodes}=setup(async(url,options)=>{
+  const params=new URL(url,'http://frame.local').searchParams;
+  assert.equal(options.method,'POST');
+  assert.equal(params.get('identify'),'1');
+  assert.equal(params.get('preview'),'1');
+  return {ok:true,json:async()=>({payload})};
+ });
+ const element=()=>({style:{},children:[],append(...children){this.children.push(...children);}});
+ const preview={document:{body:element(),createElement:element}};
+ context.window={open(){return preview;}};
+ await nodes['preview-identify'].onclick();
+ assert.match(preview.document.title,/AI request preview/);
+ const [,note,input,details]=preview.document.body.children;
+ assert.match(note.textContent,/Preview only/);
+ assert.deepEqual(JSON.parse(input.textContent),JSON.parse(payload.input));
+ assert.deepEqual(JSON.parse(details.children[1].textContent),payload);
+});

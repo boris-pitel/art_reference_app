@@ -151,6 +151,8 @@ To try **Explain these picks**, set `OPENAI_API_KEY` in the Frame server process
 
 **Identify this film** uses the same key. Enter a remembered plot and select any actor, director, year, country, spoken language, genre, or type filters you remember, then click **Identify this film**. Luna proposes likely titles from the hint and those film filters. Frame checks each title, year, and type against the local catalogue, applies the selected filters locally, and shows verified catalogue matches alongside guesses it could not verify.
 
+**Preview AI request** opens a separate browser window showing the hint, film filters, and full identification request body. Previewing stays on Frame and makes no OpenAI call.
+
 With the same key, **Check plot matches** sends the story query and short catalogue plot passages to GPT-6 Luna. It checks up to 80 ranked results and up to 40 additional candidates whose synopsis contains nearby clue words. Films from the additional pool appear only if Luna supplies supporting text found in their plot. Frame takes you to **Plot matches** after the check, with full-premise matches before partial matches. Other original results remain under **More results**. When the check finds no supporting passage, the original result list stays in place.
 
 I-search searches the meaning of saved plots and metadata locally, without consuming OMDb requests. Build or update its separate index with `npm run index:isearch`. See [intelligent search setup and limitations](isearch/README.md).

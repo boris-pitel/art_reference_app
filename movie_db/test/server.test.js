@@ -30,11 +30,11 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
   importCourses(db,{id:'proko',name:'Proko',website:'https://www.proko.com/'},[{providerId:'proko',externalId:'fixture',title:'Drawing Basics',instructors:['Instructor'],levels:['beginner'],captions:['English'],access:'paid',freeLessonCount:2,lessonCount:10,url:'https://www.proko.com/course/drawing-basics',description:'Charcoal portraits',checkedAt:'2026-11-01T12:00:00Z'}]);
   db.close();
   let searched=null;
-  let modelInput, identifyInput, failModel=false;
+  let modelInput, identifyInput, identifyBody, failModel=false;
   const app = createApp(path,{searchIndexPath,filmIdentification:{apiKey:'fixture',async request(url,options){
     assert.equal(url,'https://api.openai.com/v1/responses');
-    const body=JSON.parse(options.body);
-    assert.equal(body.store,false);identifyInput=JSON.parse(body.input);
+    identifyBody=JSON.parse(options.body);
+    assert.equal(identifyBody.store,false);identifyInput=JSON.parse(identifyBody.input);
     const guesses=[
       {title:'Fixture film',year:2024,director:'Director',type:'film',reason:'It fits the hint.'},
       {title:'Missing film',year:2024,director:'Director',type:'film',reason:'A second possibility.'},
@@ -59,6 +59,12 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     const course=await(await fetch(base+'/api/learning/'+learning.courses[0].id)).json();assert.equal(course.description,'Charcoal portraits');assert.equal((await fetch(base+'/api/learning/999999')).status,404);assert.equal((await fetch(base+'/learning')).status,200);
     const meta=await (await fetch(base+'/api/browse/meta')).json();assert.equal(meta.total,1);
     assert.equal(meta.canIdentify,true);
+    const previewParams=new URLSearchParams({identify:'1',preview:'1',q:'a story I remember',director:'Director',language:'French',provider:'test',access:'rent'});
+    const previewResponse=await fetch(base+'/api/isearch?'+previewParams,{method:'POST',headers:{Origin:base,'Content-Type':'application/json'}});
+    assert.equal(previewResponse.status,200);
+    const {payload}=await previewResponse.json();
+    assert.equal(identifyBody,undefined);
+    assert.deepEqual(JSON.parse(payload.input),{query:'a story I remember',filters:{director:'Director',language:'French'}});
     const identify=async provider=>{
       const params=new URLSearchParams({identify:'1',q:'a story I remember',director:'Director',language:'French',provider,access:'rent'});
       const response=await fetch(base+'/api/isearch?'+params,{method:'POST',headers:{Origin:base,'Content-Type':'application/json'}});
@@ -66,6 +72,7 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
       return (await response.json()).guesses;
     };
     const identified=await identify('test');
+    assert.deepEqual(identifyBody,payload);
     assert.deepEqual(identifyInput,{query:'a story I remember',filters:{director:'Director',language:'French'}});
     assert.equal(identified[0].movieId,movieId);assert.equal(identified[0].catalogStatus,'match');
     assert.equal(identified[1].catalogStatus,'unmatched');
