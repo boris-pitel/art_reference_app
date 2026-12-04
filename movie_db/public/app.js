@@ -461,10 +461,10 @@ $('preview-identify').onclick=async()=>{
  input.style.overflowWrap=body.style.overflowWrap='anywhere';
  details.append(summary,body);details.hidden=true;
  doc.body.append(heading,note,input,details);
- params.set('identify','1');params.set('preview','1');
  try{
-  const response=await frameFetch('/api/isearch?'+params,{method:'POST',headers:{'Content-Type':'application/json'}});
+  const response=await frameFetch('/api/isearch/identify-preview?'+params,{method:'POST',headers:{'Content-Type':'application/json'}});
   const data=await response.json();
+  if(response.status===404||response.status===405)throw new Error('Restart local Frame and refresh the page to enable the request preview.');
   if(!response.ok)throw new Error(data.error||'Could not load the preview.');
   note.textContent='Preview only. Frame sends this to OpenAI when you click Identify this film.';
   input.textContent=JSON.stringify(JSON.parse(data.payload.input),null,2);

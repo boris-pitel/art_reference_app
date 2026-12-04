@@ -59,10 +59,12 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     const course=await(await fetch(base+'/api/learning/'+learning.courses[0].id)).json();assert.equal(course.description,'Charcoal portraits');assert.equal((await fetch(base+'/api/learning/999999')).status,404);assert.equal((await fetch(base+'/learning')).status,200);
     const meta=await (await fetch(base+'/api/browse/meta')).json();assert.equal(meta.total,1);
     assert.equal(meta.canIdentify,true);
-    const previewParams=new URLSearchParams({identify:'1',preview:'1',q:'a story I remember',director:'Director',language:'French',provider:'test',access:'rent'});
-    const previewResponse=await fetch(base+'/api/isearch?'+previewParams,{method:'POST',headers:{Origin:base,'Content-Type':'application/json'}});
+    const previewParams=new URLSearchParams({q:'a story I remember',director:'Director',language:'French',provider:'test',access:'rent'});
+    const previewResponse=await fetch(base+'/api/isearch/identify-preview?'+previewParams,{method:'POST',headers:{Origin:base,'Content-Type':'application/json'}});
     assert.equal(previewResponse.status,200);
     const {payload}=await previewResponse.json();
+    assert.equal(identifyBody,undefined);
+    assert.equal((await fetch(base+'/api/isearch?identify=1&preview=1&q=clue',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'}})).status,400);
     assert.equal(identifyBody,undefined);
     assert.deepEqual(JSON.parse(payload.input),{query:'a story I remember',filters:{director:'Director',language:'French'}});
     const identify=async provider=>{

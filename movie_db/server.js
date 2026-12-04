@@ -116,7 +116,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         let body;try{body=JSON.parse(Buffer.concat(chunks));}catch{return send(400,{error:'Invalid JSON'});}
         return send(200,admin.revokeSessions(account.email,body?.email));
       }
-      const personal = url.pathname === '/api/recommendations' || url.pathname.startsWith('/api/recommendations/') || url.pathname === '/api/watchlist' || url.pathname.startsWith('/api/watchlist/') || url.pathname === '/api/categories' || url.pathname.startsWith('/api/categories/') || url.pathname === '/api/browse' || url.pathname === '/api/isearch' || /^\/api\/movies\/\d+\/(similar|theme-profile)$/.test(url.pathname);
+      const personal = url.pathname === '/api/recommendations' || url.pathname.startsWith('/api/recommendations/') || url.pathname === '/api/watchlist' || url.pathname.startsWith('/api/watchlist/') || url.pathname === '/api/categories' || url.pathname.startsWith('/api/categories/') || url.pathname === '/api/browse' || url.pathname === '/api/isearch' || url.pathname === '/api/isearch/identify-preview' || /^\/api\/movies\/\d+\/(similar|theme-profile)$/.test(url.pathname);
       const user = personal ? await identify(req) : null;
       if(user&&req.method==='GET'){
         searchEvent=describeSearch(url.pathname,url.searchParams);searchUser=user;
@@ -219,6 +219,14 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         let value;try{value=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{return send(400,{error:'Invalid JSON'});}
         return send(200,{record:themeProfiles.review(key,value,user.email),canEdit,localOnly:true});
       }
+      if(url.pathname==='/api/isearch/identify-preview'){
+        if(req.method!=='POST')return send(405,{error:'Method not allowed'});
+        if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin))return send(403,{error:'Only same-origin JSON requests are allowed'});
+        if(!identifyFilm)return send(503,{error:'Film identification is not configured.'});
+        const query=(url.searchParams.get('q')||'').trim();
+        if(!query||query.length>600)return send(400,{error:'Describe what you want to find in 1–600 characters.'});
+        return send(200,{payload:filmIdentificationPayload(query,url.searchParams)});
+      }
       if (req.method !== 'GET' && !(url.pathname === '/api/isearch' && req.method === 'POST')) return send(405, { error: 'Method not allowed' });
       if(url.pathname==='/api/learning')return send(200,browseCourses(db,url.searchParams));
       if(/^\/api\/learning\/\d+$/.test(url.pathname)){const row=db.prepare('SELECT id,record_json FROM learning_courses WHERE id=?').get(Number(url.pathname.split('/').pop()));return row?send(200,{...JSON.parse(row.record_json),id:row.id}):send(404,{error:'Course not found'});}
@@ -228,17 +236,16 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       if (url.pathname === '/api/isearch') {
         const explaining = req.method === 'POST';
         const identifying=explaining&&url.searchParams.get('identify')==='1';
-        const previewing=identifying&&url.searchParams.get('preview')==='1';
         const checking=explaining&&!identifying&&url.searchParams.get('plotMatches')==='1';
         if (explaining) {
           if (!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin)) return send(403,{error:'Only same-origin JSON requests are allowed'});
           if (checking&&!plotApiKey) return send(503,{error:'Plot checks are not configured.'});
           if (identifying&&!identifyFilm) return send(503,{error:'Film identification is not configured.'});
           if (!identifying&&!checking&&!explainPicks) return send(503,{error:'Movie explanations are not configured.'});
-          if(!previewing)await prepareAuthor(url.searchParams);
+          if(identifying&&url.searchParams.has('preview'))return send(400,{error:'Use the separate identification preview endpoint.'});
+          await prepareAuthor(url.searchParams);
         }
         const query=(url.searchParams.get('q')||'').trim();if(!query||query.length>600)return send(400,{error:'Describe what you want to find in 1–600 characters.'});
-        if(previewing)return send(200,{payload:filmIdentificationPayload(query,url.searchParams)});
         const saved=savedListIds(url.searchParams,user.id);
         const eligible=browsing.eligible(categoryParams(url.searchParams,user.id),saved);
         if(checking){

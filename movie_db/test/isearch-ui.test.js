@@ -69,8 +69,8 @@ test('the preview opens a separate window and displays the payload as text',asyn
  const {context,nodes}=setup(async(url,options)=>{
   const params=new URL(url,'http://frame.local').searchParams;
   assert.equal(options.method,'POST');
-  assert.equal(params.get('identify'),'1');
-  assert.equal(params.get('preview'),'1');
+  assert.equal(new URL(url,'http://frame.local').pathname,'/api/isearch/identify-preview');
+  assert.equal(params.get('q'),'about painters');
   return {ok:true,json:async()=>({payload})};
  });
  const element=()=>({style:{},children:[],append(...children){this.children.push(...children);}});
