@@ -66,6 +66,24 @@ test('plot text retrieval rescues a weak vector, scopes before limiting, and ref
  }finally{retrieval.close();db.close();}
 });
 
+test('plot clue candidates require nearby words in a plot and respect eligible works',()=>{
+ const {db,movies,meta}=fixture(),retrieval=createRetrieval(':memory:');
+ try{
+  const update=db.prepare('UPDATE documents SET excerpt=?,hash=? WHERE movie_id=?');
+  update.run('A new planet threatens to collide with Earth.','collision',20);
+  update.run('Earth is full of mysteries.','earth-only',19);
+  update.run('A planet is heading directly toward Earth.','duplicate-work',18);
+  movies[17].workId=20;
+  retrieval.sync(db,meta);
+  const query='movie about a planet approaching our Earth with catastrophic consequences';
+  const found=retrieval.selectPlotClues(db,query,movies);
+  assert.equal(found.length,1);
+  assert.ok([18,20].includes(found[0].id));
+  assert.match(found[0].plot,/planet.*Earth/);
+  assert.deepEqual(retrieval.selectPlotClues(db,query,movies.slice(0,5)),[]);
+ }finally{retrieval.close();db.close();}
+});
+
 test('single-word topics search plots independently of subtitle updates and preserve exact titles and filters',()=>{
  const {db,movies,meta}=fixture(),retrieval=createRetrieval(':memory:');
  try{

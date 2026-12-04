@@ -4,6 +4,7 @@ import {synonymTitlePattern} from './synonyms.js';
 import {readVectorSnapshot,writeVectorSnapshot} from './vector-snapshot.js';
 import {queryPhrases} from './phrases.js';
 import {quotedDialogue} from './dialogue.js';
+import {uniqueWorks} from '../core/title-groups.js';
 
 const FORMAT='compact-int8-fts-v1';
 export function quantize(vector){
@@ -351,6 +352,18 @@ export function createRetrieval(cachePath,{semanticLimit=5000,lexicalLimit=1200,
    putMeta.run('plotTextGeneration',generation);putMeta.run('plotTextFormat','body-v1');cache.exec('COMMIT');
   }catch(error){cache.exec('ROLLBACK');throw error;}
  }
+ function selectPlotClues(db,query,movies){
+  const filler=new Set(['our','their','she','her','his','they','them','who','that','про','фильм','кино']);
+  const terms=words(query).filter(term=>!filler.has(term)).slice(0,8);
+  if(terms.length<2||!movies.length)return [];
+  ensurePlotText(db);
+  const pairs=terms.flatMap((term,i)=>terms.slice(i+1,i+3).map(other=>`NEAR(${quote(term)} ${quote(other)}, 16)`));
+  const works=new Map(movies.map(({id,workId})=>[id,workId??id]));
+  const rows=cache.prepare(`SELECT p.movie_id AS id,p.body AS plot FROM plot_search_fts JOIN plot_search p ON p.id=plot_search_fts.rowid
+   WHERE plot_search_fts MATCH ? AND p.movie_id IN (SELECT value FROM json_each(?)) ORDER BY rank,p.id LIMIT 160`)
+   .all(pairs.join(' OR '),JSON.stringify([...works.keys()]));
+  return uniqueWorks(rows,id=>works.get(id)).slice(0,40);
+ }
  function selectPlots(db,query,vector,movies,{limit=400,lexicalLimit=200}={}){
   if(!Number.isSafeInteger(limit)||limit<1||limit>2000)throw new Error('Invalid plot candidate limit');
   if(!Number.isSafeInteger(lexicalLimit)||lexicalLimit<0||lexicalLimit>2000)throw new Error('Invalid plot text limit');
@@ -425,5 +438,5 @@ export function createRetrieval(cachePath,{semanticLimit=5000,lexicalLimit=1200,
   }
   return {vector,docs,stats:{candidatePlots:docs.length,sourcePassages:source.length,ms:Math.round(performance.now()-started)}};
  }
- return {sync,syncPlots,select,selectDialogue,selectName,selectTopic,selectPlots,relatedPlots,warm(){load();},warmPlots(db){ensurePlotText(db);loadPlotVectors();},isBuilt(){const meta=getMeta();return meta.format===FORMAT&&meta.model===MODEL_KEY;},close(){vectors=null;plotVectors=null;cache.close();}};
+ return {sync,syncPlots,select,selectDialogue,selectName,selectTopic,selectPlots,selectPlotClues,relatedPlots,warm(){load();},warmPlots(db){ensurePlotText(db);loadPlotVectors();},isBuilt(){const meta=getMeta();return meta.format===FORMAT&&meta.model===MODEL_KEY;},close(){vectors=null;plotVectors=null;cache.close();}};
 }

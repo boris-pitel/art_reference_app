@@ -38,12 +38,12 @@ test('plot checking uses the current search, preserves all results, and ignores 
  const {context,nodes}=setup(async(url,options)=>({ok:true,json:async()=>{
   if(options.method!=='POST')return {results:[{id:1},{id:2}],canCheckPlots:true};
   assert.equal(new URL(url,'http://frame.local').searchParams.get('plotMatches'),'1');
-  return {ids:[2,999],checked:2};
+  return {ids:[2,3,999],checked:3,additional:[{id:3,excerpt:'Plot evidence',reasons:[]}]};
  }}));
  await context.runIntelligentSearch();
  await nodes['check-plots'].onclick();
  assert.equal(context.smartResults.length,2);
- assert.match(nodes['plot-check-status'].textContent,/Found plot evidence for 1 of 2/);
+ assert.match(nodes['plot-check-status'].textContent,/Found plot evidence for 2 of 3/);
  context.clearIntelligentSearch();
  assert.equal(nodes['plot-check'].hidden,true);
 });

@@ -86,7 +86,7 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
       method:'POST',headers:{Origin:base,'Content-Type':'application/json'}
     });
     assert.equal(plotCheck.status,200);
-    assert.deepEqual(await plotCheck.json(),{ids:[movieId],checked:1});
+    assert.deepEqual(await plotCheck.json(),{ids:[movieId],checked:1,additional:[]});
     const explain=(origin=base,provider='test')=>fetch(base+'/api/isearch?q=lonely%20on%20shore&provider='+provider,{
       method:'POST',headers:{Origin:origin,'Content-Type':'application/json'}
     });
@@ -152,7 +152,15 @@ test('provider listings share one result and saved title while remakes stay sepa
   }
   db.close();
   const [original,alias,remake,fallback]=ids;
-  const app = createApp(path, {identity:{localEmail:'owner@example.com'},intelligentSearch:{async search(query,movies){
+  const app = createApp(path, {identity:{localEmail:'owner@example.com'},plotMatches:{apiKey:'fixture',async request(url,options){
+    const {candidates}=JSON.parse(JSON.parse(options.body).input);
+    assert.deepEqual(candidates.map(row=>row.id),[remake]);
+    const matches=[{id:remake,quote:'confronts an unresolved disappearance'}];
+    return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({matches})}]}]});
+  }},intelligentSearch:{async search(query,movies,{plotClues}={}){
+    if(query==='unresolved disappearance')return {results:[{id:alias}],plotClues:plotClues?[
+      {id:remake,plot:'A family returns home and confronts an unresolved disappearance.'},
+    ]:[]};
     const candidates=[alias,original,remake].map((movieId,index)=>({
       movieId,vector:[1-index*0.1],text:'return',excerpt:'return',
     }));
@@ -181,6 +189,13 @@ test('provider listings share one result and saved title while remakes stay sepa
     assert.deepEqual(details.listings.map(listing=>listing.provider_id).sort(),['a','b','d']);
     const search=await get('/api/isearch?q=return');
     assert.deepEqual(search.results.map(result=>result.id),[alias,remake]);
+    const expanded=await fetch(base+'/api/isearch?q=unresolved+disappearance&plotMatches=1',{
+      method:'POST',headers:{Origin:base,'Content-Type':'application/json'}
+    });
+    assert.equal(expanded.status,200);
+    assert.deepEqual(await expanded.json(),{ids:[remake],checked:1,additional:[
+      {id:remake,excerpt:'A family returns home and confronts an unresolved disappearance.',reasons:[]},
+    ]});
     const rankedCards=await get('/api/browse?'+new URLSearchParams({ids:search.results.map(result=>result.id).join(',')}));
     assert.deepEqual(rankedCards.movies.map(movie=>movie.id),[alias,remake]);
     const plotPage=new URLSearchParams({ids:[alias,remake].join(','),plotFirst:String(remake),sort:'oldest',limit:'1'});

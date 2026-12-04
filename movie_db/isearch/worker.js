@@ -19,7 +19,7 @@ parentPort.on('message',message=>{tail=tail.then(async()=>{
  try{const prepared=message.seed?null:prepareSearchQuery(message.query),query=prepared?.query;
  const interpretation=message.seed?null:interpretQuery(query,message.movies);
  const topic=interpretation&&!interpretation.dialogue&&!interpretation.person&&normalize(query).split(' ').length===1;
- let meta,candidates,vector,synced,embedded;try{
+ let meta,candidates,vector,synced,embedded,plotClues;try{
   db.exec('BEGIN');
   if(message.seed?.similarityMode!=='themes'){
    retrieval??=createRetrieval(workerData.indexPath+'.candidates.sqlite');
@@ -58,12 +58,14 @@ parentPort.on('message',message=>{tail=tail.then(async()=>{
   if(!named)[vector]=await embed([query]);
   embedded=performance.now();
   candidates=named?retrieval.selectName(db,query,message.movies):topic?retrieval.selectTopic(db,query,vector,message.movies):quotedDialogue(query).length?
-   retrieval.selectDialogue(db,query,message.movies):retrieval.select(db,query,vector,message.movies);db.exec('COMMIT');
+   retrieval.selectDialogue(db,query,message.movies):retrieval.select(db,query,vector,message.movies);
+  if(message.plotClues&&!interpretation.person&&!interpretation.dialogue)plotClues=retrieval.selectPlotClues(db,query,message.movies);
+  db.exec('COMMIT');
  }catch(error){try{db.exec('ROLLBACK');}catch{}throw error;}
  const selected=performance.now();
  const response=rank(query,vector,candidates.docs,candidates.movies,150,{interpretation:candidates.interpretation,dialogueCorpus:candidates.dialogueCorpus,phrases:candidates.phrases});
  if(prepared.corrections.length)Object.assign(response.interpretation,{originalQuery:message.query,searchQuery:query,corrections:prepared.corrections});
  Object.assign(candidates.stats.timings??={}, {syncMs:Math.round(synced-started),embedMs:candidates.interpretation?.person?0:Math.round(embedded-synced),rankMs:Math.round(performance.now()-selected),totalMs:Math.round(performance.now()-started)});
- parentPort.postMessage({id:message.id,response:{...response,indexedAt:meta.builtAt,retrieval:candidates.stats}});
+ parentPort.postMessage({id:message.id,response:{...response,plotClues,indexedAt:meta.builtAt,retrieval:candidates.stats}});
  }catch(error){parentPort.postMessage({id:message.id,error:error.errcode===5?'The search index is updating. Please try again in a moment.':error.message,code:error.code});}
  });});
