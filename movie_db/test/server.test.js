@@ -69,6 +69,7 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     const escaped=await fetch(base+'/api/isearch/identify-preview?q='+encodeURIComponent('<script>no</script>')).then(r=>r.text());
     assert.match(escaped,/<pre>&lt;script&gt;no&lt;\/script&gt;<\/pre>/);
     assert.equal(identifyBody,undefined);
+    assert.equal(payload.model,'gpt-6.1-terra');
     assert.equal((await fetch(base+'/api/isearch?identify=1&preview=1&q=clue',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'}})).status,400);
     assert.equal(identifyBody,undefined);
     assert.deepEqual(JSON.parse(payload.input),{query:'a story I remember',filters:{director:'Director',language:'French'}});

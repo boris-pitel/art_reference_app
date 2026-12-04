@@ -149,7 +149,7 @@ OMDb extended plots: see [setup, trial and source attribution](enrichment/OMDB.m
 
 To try **Explain these picks**, set `OPENAI_API_KEY` in the Frame server process environment and restart Frame. Run a story search in I-search, then select **Explain these picks**. This sends the query and catalog metadata for up to five of the highest-ranked matches to OpenAI's GPT-6 Luna. The request excludes account information and watch links. Frame displays the explanations beside the search controls and keeps its own ranking and availability. The button is hidden when the key is unset.
 
-**Identify this film** uses the same key. Enter a remembered plot and select any actor, director, year, country, spoken language, genre, or type filters you remember, then click **Identify this film**. Luna proposes likely titles from the hint and those film filters. Frame checks each title, year, and type against the local catalogue, applies the selected filters locally, and shows verified catalogue matches alongside guesses it could not verify.
+**Identify this film** uses the same key. Enter a remembered plot and select any actor, director, year, country, spoken language, genre, or type filters you remember, then click **Identify this film**. GPT-6.1 Terra proposes likely titles from the hint and those film filters. Frame checks each title, year, and type against the local catalogue, applies the selected filters locally, and shows verified catalogue matches alongside guesses it could not verify.
 
 **Preview AI request** opens a separate browser window showing the hint, film filters, and full identification request body. Previewing stays on Frame and makes no OpenAI call.
 
