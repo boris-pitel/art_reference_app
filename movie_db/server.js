@@ -12,7 +12,7 @@ import {createBrowserCatalogue} from './core/browse.js';
 import {uniqueWorks,canonicalPresentation} from './core/title-groups.js';
 import {createIntelligentSearch,hasIndexedSubtitles} from './isearch/service.js';
 import {createPickExplainer} from './isearch/explanations.js';
-import {judgePlotClues,prioritizeSupported} from './isearch/clue-reranking.js';
+import {checkPlotCandidates,plotCheckCandidates,prioritizeSupported} from './isearch/clue-reranking.js';
 import {createFilmIdentifier,filmIdentificationPayload,matchIdentifiedFilms,renderIdentificationPreview} from './isearch/identify.js';
 import {readSubjects} from './enrichment/tmdb-store.js';
 import {readAccessOptions} from './core/access.js';
@@ -274,30 +274,9 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
           const storySearch=!result.interpretation?.dialogue&&!result.interpretation?.person;
           if (checking) {
             if (!storySearch) return send(422,{error:'Plot checks are available for story searches.'});
-            const hasPlots=db.prepare("SELECT 1 FROM sqlite_master WHERE name='movie_plots'").get();
-            const sourced=hasPlots?db.prepare('SELECT plot FROM movie_plots WHERE movie_id=? ORDER BY source LIMIT 2'):null;
-            const movie=db.prepare('SELECT description FROM movies WHERE id=?');
-            const candidates=results.slice(0,80).map(({id})=>({id,passages:[movie.get(id)?.description,...(sourced?.all(id)??[]).map(row=>row.plot)]
-              .filter(Boolean).map(plot=>plot.slice(0,700))})).filter(row=>row.passages.length);
-            const baseline=new Map(results.map(row=>[workId(row.id),row.id]));
-            const byWork=new Map(candidates.map(candidate=>[workId(candidate.id),candidate]));
-            const additional=[];
-            for(const {id,plot} of result.plotClues??[]){
-              const work=workId(id), passage=plot.slice(0,700), existing=byWork.get(work);
-              if(existing){
-                if(!existing.passages.includes(passage))existing.passages[Math.min(existing.passages.length,2)]=passage;
-                continue;
-              }
-              const candidate={id:baseline.get(work)??id,passages:[passage]};
-              candidates.push(candidate);byWork.set(work,candidate);
-              if(!baseline.has(work))additional.push({id,excerpt:passage,reasons:[]});
-            }
-            const batches=[];
-            for(let i=0;i<candidates.length;i+=20)batches.push(candidates.slice(i,i+20));
+            const {candidates,additional}=plotCheckCandidates(db,results,result.plotClues??[],workId);
             try{
-              const matches=await Promise.allSettled(batches.map(batch=>judgePlotClues(query,batch,{apiKey:plotApiKey,request:options.plotMatches?.request})));
-              if(matches.some(match=>match.status==='rejected'))throw new Error('Plot check failed');
-              const support=new Map(matches.flatMap(match=>[...match.value]));
+              const support=await checkPlotCandidates(query,candidates,{apiKey:plotApiKey,request:options.plotMatches?.request});
               const ids=prioritizeSupported(candidates,support).filter(row=>support.has(row.id)).map(row=>row.id);
               return send(200,{ids,checked:candidates.length,additional:additional.filter(row=>support.has(row.id))});
             }catch{

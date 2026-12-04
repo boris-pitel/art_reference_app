@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { judgePlotClues, prioritizeSupported } from '../isearch/clue-reranking.js';
+import { checkPlotCandidates, judgePlotClues, prioritizeSupported } from '../isearch/clue-reranking.js';
 
 test('Luna can promote only retrieved IDs with evidence quoted from their own plot', async () => {
   const candidates = [
@@ -51,4 +51,20 @@ test('a full remembered premise outranks a partial match and preserves unchecked
     },
   });
   assert.deepEqual(prioritizeSupported(candidates, supported).map(({ id }) => id), [2, 1, 3]);
+});
+
+test('the two models receive the same plot-check request apart from the model ID', async () => {
+  const bodies = [];
+  const candidates = [{ id: 1, passages: ['An approaching planet threatens Earth.'] }];
+  async function request(url, options) {
+    bodies.push(JSON.parse(options.body));
+    return Response.json({ status: 'completed', output: [
+      { content: [{ type: 'output_text', text: '{"matches":[]}' }] },
+    ] });
+  }
+  for (const model of ['gpt-6-luna', 'gpt-6.1-terra']) {
+    await checkPlotCandidates('a planet approaches Earth', candidates, { apiKey: 'fixture', model, request });
+  }
+  assert.equal(bodies[0].model, 'gpt-6-luna');
+  assert.deepEqual(bodies[1], { ...bodies[0], model: 'gpt-6.1-terra' });
 });
