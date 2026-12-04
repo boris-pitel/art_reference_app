@@ -13,6 +13,7 @@ import {uniqueWorks,canonicalPresentation} from './core/title-groups.js';
 import {createIntelligentSearch,hasIndexedSubtitles} from './isearch/service.js';
 import {createPickExplainer} from './isearch/explanations.js';
 import {judgePlotClues,prioritizeSupported} from './isearch/clue-reranking.js';
+import {createFilmIdentifier,matchIdentifiedFilms} from './isearch/identify.js';
 import {readSubjects} from './enrichment/tmdb-store.js';
 import {readAccessOptions} from './core/access.js';
 import {isSameOriginWrite} from './core/request-origin.js';
@@ -37,6 +38,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   const themeProfiles=openThemeProfiles(themeProfilesPath);
   const intelligent = options.intelligentSearch || createIntelligentSearch(searchIndexPath,{cataloguePath:databasePath,themeProfilesPath});
   const explainPicks = createPickExplainer(options.pickExplanations);
+  const identifyFilm = createFilmIdentifier(options.filmIdentification);
   const plotApiKey=(options.plotMatches?.apiKey??process.env.OPENAI_API_KEY)?.trim();
   let checkingPlots=false;
   const db = new DatabaseSync(databasePath);
@@ -220,16 +222,18 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       if (req.method !== 'GET' && !(url.pathname === '/api/isearch' && req.method === 'POST')) return send(405, { error: 'Method not allowed' });
       if(url.pathname==='/api/learning')return send(200,browseCourses(db,url.searchParams));
       if(/^\/api\/learning\/\d+$/.test(url.pathname)){const row=db.prepare('SELECT id,record_json FROM learning_courses WHERE id=?').get(Number(url.pathname.split('/').pop()));return row?send(200,{...JSON.parse(row.record_json),id:row.id}):send(404,{error:'Course not found'});}
-      if(url.pathname==='/api/browse/meta')return send(200,browsing.meta());
+      if(url.pathname==='/api/browse/meta')return send(200,{...browsing.meta(),...(identifyFilm?{canIdentify:true}:{})});
       if(url.pathname==='/api/browse')return send(200,browsing.browse(categoryParams(url.searchParams,user.id),savedListIds(url.searchParams,user.id),{preserveIdsOrder:url.searchParams.has('ids')}));
       if(url.pathname==='/api/people'){const kind=url.searchParams.get('kind'),q=url.searchParams.get('q')||'';if(!['actor','director','author'].includes(kind)||q.length>200)return send(400,{error:'Invalid people search'});if(kind==='author'){if(await authors.ensure(q))browsing.invalidateQueries();return send(200,{names:authors.suggestions(q)});}return send(200,{names:browsing.people(kind,q)});}
       if (url.pathname === '/api/isearch') {
         const explaining = req.method === 'POST';
-        const checking=explaining&&url.searchParams.get('plotMatches')==='1';
+        const identifying=explaining&&url.searchParams.get('identify')==='1';
+        const checking=explaining&&!identifying&&url.searchParams.get('plotMatches')==='1';
         if (explaining) {
           if (!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin)) return send(403,{error:'Only same-origin JSON requests are allowed'});
           if (checking&&!plotApiKey) return send(503,{error:'Plot checks are not configured.'});
-          if (!checking&&!explainPicks) return send(503,{error:'Movie explanations are not configured.'});
+          if (identifying&&!identifyFilm) return send(503,{error:'Film identification is not configured.'});
+          if (!identifying&&!checking&&!explainPicks) return send(503,{error:'Movie explanations are not configured.'});
           await prepareAuthor(url.searchParams);
         }
         const query=(url.searchParams.get('q')||'').trim();if(!query||query.length>600)return send(400,{error:'Describe what you want to find in 1–600 characters.'});
@@ -240,7 +244,23 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
           checkingPlots=true;
         }
         try {
-          const {workId}=browsing.groups();
+          const {workId,members}=browsing.groups();
+          if(identifying){
+            const guesses=await identifyFilm(query,url.searchParams);
+            const labels={actor:'Actor',director:'Director',year:'Year',country:'Production country',language:'Spoken language',genre:'Genre',
+              type:'Type',provider:'Provider',access:'Access',list:'List',category:'Category',style:'Style',search:'Title search',author:'Literary source',excludeDocumentaries:'Exclude documentaries'};
+            const excludedFilters=id=>Object.entries(labels).filter(([key])=>{
+              const value=url.searchParams.get(key);
+              if(!value)return false;
+              const filter=new URLSearchParams({ids:members(id).join(','),[key]:value});
+              for(const related of ({style:['styleDirectors'],search:['exactTitle']}[key]??[])){
+                if(url.searchParams.has(related))filter.set(related,url.searchParams.get(related));
+              }
+              return !browsing.eligible(categoryParams(filter,user.id),saved).length;
+            }).map(([,label])=>label);
+            return send(200,{guesses:matchIdentifiedFilms(guesses,browsing.eligible(new URLSearchParams()),workId,
+              new Set(eligible.map(movie=>movie.id)),excludedFilters)});
+          }
           const result=await intelligent.search(query,eligible,{plotClues:checking});
           const results=uniqueWorks(result.results,workId);
           const storySearch=!result.interpretation?.dialogue&&!result.interpretation?.person;

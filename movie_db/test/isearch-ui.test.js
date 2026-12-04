@@ -48,3 +48,18 @@ test('plot checking uses the current search, preserves all results, and ignores 
  context.clearIntelligentSearch();
  assert.equal(nodes['plot-check'].hidden,true);
 });
+
+test('film identification can run before I-search and sends the selected filters to Frame',async()=>{
+ const {context,nodes}=setup(async(url,options)=>{
+  const params=new URL(url,'http://frame.local').searchParams;
+  assert.equal(options.method,'POST');
+  assert.equal(params.get('identify'),'1');
+  assert.equal(params.get('actor'),'Al Pacino');
+  return {ok:true,json:async()=>({guesses:[]})};
+ });
+ context.controls.push('actor');
+ context.$('actor').value='Al Pacino';
+ await nodes['identify-film'].onclick();
+ assert.equal(nodes['identify-film-status'].textContent,'No likely title found.');
+ assert.equal(nodes['identify-film'].disabled,false);
+});

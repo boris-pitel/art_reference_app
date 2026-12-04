@@ -94,6 +94,7 @@ async function load() {
   $('results').textContent = 'Loading your collection…';
   try {
     const [data,saved,recommended]=await Promise.all([json('/api/browse/meta'),json('/api/watchlist'),json('/api/recommendations'),refreshCategories().catch(()=>{})]);
+    $('identify-film-controls').hidden=!data.canIdentify;
     catalogueTotal=data.total;styleTotals=data.styleTotals;watchlist=new Set(saved.items.map(i=>i.movie_id));recommendations=new Set(recommended.items.map(i=>i.movie_id));
     if(saved.user?.email){$('watchlist-owner').textContent=`Your private lists · ${saved.user.email}`;$('watchlist-owner').hidden=false;}
     for(const id of ['genre','country','language','year'])$(id).length=1;
@@ -115,6 +116,7 @@ async function load() {
   } catch (error) { $('error').hidden = false; $('error-message').textContent = error.message; $('results').textContent = 'Collection unavailable'; }
 }
 function render(more=false,delay=120){
+ if(identifySignature&&identifySignature!==intelligentParams().toString())resetIdentification();
  if(smartPhase!=='complete'){resetPickExplanations();resetPlotMatches();}
  $('categorize-results').disabled=true;
  clearTimeout(browseTimer);browseController?.abort();const sequence=++browseSequence;
@@ -425,6 +427,44 @@ async function toggleWatch(id,title,kind='watchlist') {
 }
 
 let smartTimer;
+let identifySignature='',identifyController;
+function intelligentParams(){
+ const params=new URLSearchParams({q:$('isearch').value.trim()});
+ controls.filter(id=>!['isearch','sort'].includes(id)).forEach(id=>{if($(id).value)params.set(id,$(id).value);});
+ if($('style').value&&styleSelection)params.set('styleDirectors',styleSelection);
+ if($('exclude-documentaries').checked)params.set('excludeDocumentaries','1');
+ if($('exact-title').checked)params.set('exactTitle','1');
+ return params;
+}
+function resetIdentification(){
+ identifyController?.abort();identifyController=null;identifySignature='';
+ $('identify-film').disabled=false;
+ $('identify-film-status').textContent='';
+ $('identify-film-results').replaceChildren();
+}
+$('identify-film').onclick=async()=>{
+ resetIdentification();
+ const params=intelligentParams(),status=$('identify-film-status'),list=$('identify-film-results');
+ if(!params.get('q')){status.textContent='Enter a hint to identify a film.';$('isearch').focus();return;}
+ identifySignature=params.toString();params.set('identify','1');
+ const controller=identifyController=new AbortController();
+ $('identify-film').disabled=true;status.textContent='Identifying the film…';
+ try{
+  const response=await frameFetch('/api/isearch?'+params,{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal});
+  const data=await response.json();
+  if(identifyController!==controller)return;
+  if(!response.ok)throw new Error(data.error||'Could not identify the film.');
+  const labels={match:'In Frame',ambiguous:'Multiple catalog entries',unmatched:'No verified catalog match',filtered:'In Frame, outside the selected filters'};
+  list.replaceChildren(...data.guesses.map(guess=>{
+   const row=el('li'), title=el('strong',`${guess.title} (${guess.year})`);
+   row.append(title,el('p',[guess.director,labels[guess.catalogStatus],guess.excludedBy?.join(', ')].filter(Boolean).join(' · ')),el('p',guess.reason));
+   if(guess.movieId){const button=el('button','View in Frame');button.type='button';button.onclick=()=>showDetails(guess.movieId);row.append(button);}
+   return row;
+  }));
+  status.textContent=data.guesses.length?'Suggested titles':'No likely title found.';
+ }catch(error){if(identifyController===controller)status.textContent=error.message;}
+ finally{if(identifyController===controller)$('identify-film').disabled=false;}
+};
 let explanationParams,plotParams,plotMatchIds=new Set(),plotExtras=[],jumpToPlotMatches=false;
 function updatePlotSections(){
  $('plot-matches-section').hidden=!$('plot-grid').childElementCount;
@@ -498,9 +538,7 @@ async function runIntelligentSearch(){
  const sequence=++smartSequence;smartController=new AbortController();smartBusy=true;smartResults=[];smartPhase='searching';
  $('intelligent-submit').disabled=true;$('intelligent-status').hidden=false;$('intelligent-status').textContent='Searching the catalogue…';render();
  try{
-  const params=new URLSearchParams({q:query});controls.filter(id=>!['isearch','sort'].includes(id)).forEach(id=>{if($(id).value)params.set(id,$(id).value);}); if($('style').value && styleSelection)params.set('styleDirectors',styleSelection);
-  if($('exclude-documentaries').checked)params.set('excludeDocumentaries','1');
-  if($('exact-title').checked)params.set('exactTitle','1');
+  const params=intelligentParams();
   const response=await frameFetch('/api/isearch?'+params,{signal:smartController.signal}),data=await response.json();if(sequence!==smartSequence)return;if(!response.ok)throw new Error(data.error||'Intelligent search failed.');
   if(!Array.isArray(data.results))throw new Error('Invalid search response. Please try again.');
   smartResults=data.results;smartPhase='complete';
@@ -510,13 +548,16 @@ async function runIntelligentSearch(){
  }catch(error){if(sequence!==smartSequence||error.name==='AbortError')return;smartResults=[];smartPhase='error';$('intelligent-status').textContent=error.message;}
  finally{if(sequence===smartSequence){smartBusy=false;$('intelligent-submit').disabled=false;render();}}
 }
-function clearIntelligentSearch(redraw=true){clearTimeout(smartTimer);smartSequence++;smartController?.abort();smartResults=null;smartPhase='idle';smartBusy=false;resetPickExplanations();resetPlotMatches();$('isearch').value='';$('intelligent-status').hidden=true;$('intelligent-submit').disabled=false;if(redraw)render();}
+function clearIntelligentSearch(redraw=true){clearTimeout(smartTimer);smartSequence++;smartController?.abort();smartResults=null;smartPhase='idle';smartBusy=false;resetPickExplanations();resetPlotMatches();resetIdentification();$('isearch').value='';$('intelligent-status').hidden=true;$('intelligent-submit').disabled=false;if(redraw)render();}
 $('intelligent-form').onsubmit=event=>{event.preventDefault();runIntelligentSearch();};
 $('intelligent-clear').onclick=()=>clearIntelligentSearch();
 $('exclude-documentaries').addEventListener('change',()=>{render();if(smartResults||smartBusy)scheduleIntelligentSearch();});
 $('exact-title').addEventListener('change',()=>{render();if(smartResults||smartBusy)scheduleIntelligentSearch();});
 $('isearch').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();runIntelligentSearch();}});
-$('isearch').addEventListener('input',()=>{if(smartResults||smartBusy){if(!$('isearch').value.trim()){clearIntelligentSearch();return;}smartSequence++;smartController?.abort();smartResults=[];smartPhase='edited';smartBusy=false;$('intelligent-submit').disabled=false;$('intelligent-status').hidden=false;$('intelligent-status').textContent='Press Find matches to search your new description.';render();}});
+$('isearch').addEventListener('input',()=>{
+ if(identifySignature&&identifySignature!==intelligentParams().toString())resetIdentification();
+ if(smartResults||smartBusy){if(!$('isearch').value.trim()){clearIntelligentSearch();return;}smartSequence++;smartController?.abort();smartResults=[];smartPhase='edited';smartBusy=false;$('intelligent-submit').disabled=false;$('intelligent-status').hidden=false;$('intelligent-status').textContent='Press Find matches to search your new description.';render();}
+});
 
 function setIntelligentSearchOpen(open, focus=false) {
  $('intelligent-form').hidden = !open;
@@ -653,6 +694,7 @@ function captureView(){
   pendingBrowse:$('results').textContent==='Loading titles…',pendingMore:catalogue.length>0};
 }
 function restoreView(view){
+ resetIdentification();
  restoringView=true;clearTimeout(browseTimer);browseController?.abort();browseSequence++;clearTimeout(smartTimer);smartController?.abort();smartSequence++;similarController?.abort();similarController=null;
  for(const [id,value]of Object.entries(view.values))$(id).value=value;
  [$('exclude-documentaries').checked,$('exact-title').checked]=view.checks;document.querySelector('.filter-drawer').open=view.drawer;

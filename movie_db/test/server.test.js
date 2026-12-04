@@ -30,8 +30,17 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
   importCourses(db,{id:'proko',name:'Proko',website:'https://www.proko.com/'},[{providerId:'proko',externalId:'fixture',title:'Drawing Basics',instructors:['Instructor'],levels:['beginner'],captions:['English'],access:'paid',freeLessonCount:2,lessonCount:10,url:'https://www.proko.com/course/drawing-basics',description:'Charcoal portraits',checkedAt:'2026-11-01T12:00:00Z'}]);
   db.close();
   let searched=null;
-  let modelInput, failModel=false;
-  const app = createApp(path,{searchIndexPath,pickExplanations:{apiKey:'fixture',async request(url,options){
+  let modelInput, identifyInput, failModel=false;
+  const app = createApp(path,{searchIndexPath,filmIdentification:{apiKey:'fixture',async request(url,options){
+    assert.equal(url,'https://api.openai.com/v1/responses');
+    const body=JSON.parse(options.body);
+    assert.equal(body.store,false);identifyInput=JSON.parse(body.input);
+    const guesses=[
+      {title:'Fixture film',year:2024,director:'Director',type:'film',reason:'It fits the hint.'},
+      {title:'Missing film',year:2024,director:'Director',type:'film',reason:'A second possibility.'},
+    ];
+    return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({guesses})}]}]});
+  }},pickExplanations:{apiKey:'fixture',async request(url,options){
     assert.equal(url,'https://api.openai.com/v1/responses');
     const body=JSON.parse(options.body);
     assert.equal(body.model,'gpt-6-luna');assert.equal(body.store,false);
@@ -49,6 +58,20 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     const learning=await(await fetch(base+'/api/learning?q=charcoal')).json();assert.equal(learning.total,1);assert.equal(learning.courses[0].description,undefined);
     const course=await(await fetch(base+'/api/learning/'+learning.courses[0].id)).json();assert.equal(course.description,'Charcoal portraits');assert.equal((await fetch(base+'/api/learning/999999')).status,404);assert.equal((await fetch(base+'/learning')).status,200);
     const meta=await (await fetch(base+'/api/browse/meta')).json();assert.equal(meta.total,1);
+    assert.equal(meta.canIdentify,true);
+    const identify=async provider=>{
+      const params=new URLSearchParams({identify:'1',q:'a story I remember',director:'Director',language:'French',provider,access:'rent'});
+      const response=await fetch(base+'/api/isearch?'+params,{method:'POST',headers:{Origin:base,'Content-Type':'application/json'}});
+      assert.equal(response.status,200);
+      return (await response.json()).guesses;
+    };
+    const identified=await identify('test');
+    assert.deepEqual(identifyInput,{query:'a story I remember',filters:{director:'Director',language:'French'}});
+    assert.equal(identified[0].movieId,movieId);assert.equal(identified[0].catalogStatus,'match');
+    assert.equal(identified[1].catalogStatus,'unmatched');
+    assert.equal(searched,null);
+    const filteredGuess=(await identify('missing'))[0];
+    assert.equal(filteredGuess.catalogStatus,'filtered');assert.deepEqual(filteredGuess.excludedBy,['Provider']);
     const page=await (await fetch(base+'/api/browse?limit=1')).json();assert.equal(page.movies.length,1);assert.equal(page.total,1);assert.equal(page.movies[0].description,undefined);assert.equal(page.movies[0].subjects,undefined);
     assert.equal((await (await fetch(base+'/api/browse?ids=')).json()).total,0);
     assert.deepEqual((await (await fetch(base+'/api/people?kind=director&q=Dire')).json()).names,['Director']);
