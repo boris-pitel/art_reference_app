@@ -60,10 +60,9 @@ test('film identification can run before I-search and sends the selected filters
  });
  context.controls.push('actor');
  context.$('actor').value='Al Pacino';
- await nodes['identify-film'].onclick();
+ await context.runFilmIdentification();
  assert.equal(nodes['identify-film-status'].textContent,'No likely title found.');
- assert.equal(nodes['identify-film'].disabled,false);
- assert.equal(nodes['identify-plot-fallback'].hidden,false);
+ assert.equal(nodes['intelligent-submit'].disabled,false);
 });
 
 test('plot fallback retrieves candidates and checks their plot evidence in one action',async()=>{
@@ -75,10 +74,35 @@ test('plot fallback retrieves candidates and checks their plot evidence in one a
   return {ok:true,json:async()=>options.method==='POST'
    ?{ids:[1],checked:1}:{results:[{id:1}],canCheckPlots:true}};
  });
- await nodes['search-plot-fallback'].onclick();
+ await nodes['intelligent-submit'].onclick();
  assert.deepEqual(requests,['catalog search','plot check']);
  assert.match(nodes['plot-check-status'].textContent,/Found plot evidence for 1 of 1/);
  assert.equal(context.smartPhase,'complete');
+});
+
+test('only Enter requests identification and an older response cannot replace the submitted clue',async()=>{
+ const requests=[];
+ const {context,nodes,events}=setup(url=>new Promise(resolve=>requests.push({url,resolve})));
+ context.setTimeout=()=>assert.fail('Typing should not schedule identification.');
+ const enter=()=>events['isearch:keydown']({key:'Enter',preventDefault(){}});
+ context.$('isearch').value='first draft';
+ events['isearch:input']();
+ nodes.isearch.value='first clue';
+ events['isearch:input']();
+ assert.equal(requests.length,0);
+ enter();
+ assert.match(requests[0].url,/q=first\+clue/);
+ nodes.isearch.value='second clue';
+ events['isearch:input']();
+ enter();
+ assert.equal(requests.length,1);
+ requests[0].resolve({ok:true,json:async()=>({guesses:[]})});
+ await new Promise(setImmediate);
+ assert.match(requests[1].url,/q=second\+clue/);
+ assert.equal(nodes['identify-film-status'].textContent,'Identifying the film…');
+ requests[1].resolve({ok:true,json:async()=>({guesses:[]})});
+ await new Promise(setImmediate);
+ assert.equal(nodes['identify-film-status'].textContent,'No likely title found.');
 });
 
 test('identification puts verified links before filtered and unverified suggestions',async()=>{
@@ -91,7 +115,7 @@ test('identification puts verified links before filtered and unverified suggesti
  context.el=(tag,text)=>({tag,text,classList:{add(){}},children:[],append(...items){this.children.push(...items);}});
  let rows;
  context.$('identify-film-results').replaceChildren=(...items)=>{rows=items;};
- await nodes['identify-film'].onclick();
+ await context.runFilmIdentification();
  assert.deepEqual(rows.map(row=>row.children[0].text),['Verified (1976)','Filtered (2011)','Unverified (2017)']);
  assert.equal(rows[0].children.at(-1).text,'View in Frame');
  assert.equal(rows[1].children[2].text,'List');

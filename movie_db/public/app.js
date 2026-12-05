@@ -95,7 +95,6 @@ async function load() {
   try {
     const [data,saved,recommended]=await Promise.all([json('/api/browse/meta'),json('/api/watchlist'),json('/api/recommendations'),refreshCategories().catch(()=>{})]);
     $('identify-film-controls').hidden=!data.canIdentify;
-    $('identify-film').hidden=!data.canIdentify;
     catalogueTotal=data.total;styleTotals=data.styleTotals;watchlist=new Set(saved.items.map(i=>i.movie_id));recommendations=new Set(recommended.items.map(i=>i.movie_id));
     if(saved.user?.email){$('watchlist-owner').textContent=`Your private lists · ${saved.user.email}`;$('watchlist-owner').hidden=false;}
     for(const id of ['genre','country','language','year'])$(id).length=1;
@@ -428,7 +427,7 @@ async function toggleWatch(id,title,kind='watchlist') {
 }
 
 let smartTimer;
-let identifySignature='',identifyController;
+let identifySignature='',identifyBusy=false,identifyQueued='';
 function intelligentParams(){
  const params=new URLSearchParams({q:$('isearch').value.trim()});
  controls.filter(id=>!['isearch','sort'].includes(id)).forEach(id=>{if($(id).value)params.set(id,$(id).value);});
@@ -438,11 +437,9 @@ function intelligentParams(){
  return params;
 }
 function resetIdentification(){
- identifyController?.abort();identifyController=null;identifySignature='';
- $('identify-film').disabled=false;
+ identifyQueued='';identifySignature='';
  $('identify-film-status').textContent='';
  $('identify-film-results').replaceChildren();
- $('identify-plot-fallback').hidden=true;
 }
 $('preview-identify').onclick=()=>{
  const params=intelligentParams(),status=$('identify-film-status');
@@ -450,20 +447,22 @@ $('preview-identify').onclick=()=>{
  window.open('/api/isearch/identify-preview?'+params,'_blank','noopener');
 };
 
-$('identify-film').onclick=async()=>{
- if($('identify-film').disabled)return;
- resetIdentification();
+async function runFilmIdentification(){
+ if($('identify-film-controls').hidden)return;
  const params=intelligentParams(),status=$('identify-film-status'),list=$('identify-film-results');
- if(!params.get('q')){status.textContent='Enter a hint to identify a film.';$('isearch').focus();return;}
+ const signature=params.toString();
+ if(!params.get('q')||identifySignature===signature)return;
+ if(identifyBusy){identifyQueued=signature;return;}
+ identifyBusy=true;identifyQueued='';identifySignature=signature;
+ const isCurrent=()=>identifySignature===signature&&intelligentParams().toString()===signature;
  recentSearches.rememberIntelligent(params.get('q'));
  $('intelligent-clear').hidden=false;
- identifySignature=params.toString();params.set('identify','1');
- const controller=identifyController=new AbortController();
- $('identify-film').disabled=true;status.textContent='Identifying the film…';
+ params.set('identify','1');
+ status.textContent='Identifying the film…';
  try{
-  const response=await frameFetch('/api/isearch?'+params,{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal});
+  const response=await frameFetch('/api/isearch?'+params,{method:'POST',headers:{'Content-Type':'application/json'}});
   const data=await response.json();
-  if(identifyController!==controller)return;
+  if(!isCurrent())return;
   if(!response.ok)throw new Error(data.error||'Could not identify the film.');
   const labels={match:'In Frame',ambiguous:'Multiple catalog entries',unmatched:'No verified catalog match',filtered:'In Frame, outside the selected filters'};
   const ordered=[
@@ -483,9 +482,14 @@ $('identify-film').onclick=async()=>{
    return row;
   }));
   status.textContent=data.guesses.length?'Suggested titles':'No likely title found.';
- }catch(error){if(identifyController===controller)status.textContent=error.message;}
- finally{if(identifyController===controller){$('identify-film').disabled=false;$('identify-plot-fallback').hidden=false;}}
-};
+ }catch(error){if(isCurrent()){identifySignature='';status.textContent=error.message;}}
+ finally{
+  identifyBusy=false;
+  const queued=identifyQueued;
+  identifyQueued='';
+  if(queued&&queued===intelligentParams().toString())await runFilmIdentification();
+ }
+}
 let explanationParams,plotParams,plotMatchIds=new Set(),plotExtras=[],jumpToPlotMatches=false;
 function updatePlotSections(){
  $('plot-matches-section').hidden=!$('plot-grid').childElementCount;
@@ -578,18 +582,18 @@ async function searchCatalogByPlot(){
  if(sequence===smartSequence&&plotParams===intelligentParams().toString())await $('check-plots').onclick();
 }
 function submitFilmSearch(){
- if($('identify-film').hidden)return searchCatalogByPlot();
- return $('identify-film').onclick();
+ if($('identify-film-controls').hidden)return searchCatalogByPlot();
+ return runFilmIdentification();
 }
 $('intelligent-submit').onclick=searchCatalogByPlot;
-$('search-plot-fallback').onclick=searchCatalogByPlot;
 $('intelligent-form').onsubmit=event=>{event.preventDefault();submitFilmSearch();};
 $('intelligent-clear').onclick=()=>clearIntelligentSearch();
 $('exclude-documentaries').addEventListener('change',()=>{render();if(smartResults||smartBusy)scheduleIntelligentSearch();});
 $('exact-title').addEventListener('change',()=>{render();if(smartResults||smartBusy)scheduleIntelligentSearch();});
 $('isearch').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();submitFilmSearch();}});
 $('isearch').addEventListener('input',()=>{
- if(identifySignature&&identifySignature!==intelligentParams().toString())resetIdentification();
+ $('intelligent-clear').hidden=!$('isearch').value;
+ resetIdentification();
  if(smartResults||smartBusy){if(!$('isearch').value.trim()){clearIntelligentSearch();return;}smartSequence++;smartController?.abort();smartResults=[];smartPhase='edited';smartBusy=false;$('intelligent-submit').disabled=false;$('intelligent-status').hidden=false;$('intelligent-status').textContent='Search again to update the results.';render();}
 });
 

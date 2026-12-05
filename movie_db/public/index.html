@@ -25,23 +25,19 @@
 <form id="intelligent-form" class="intelligent-form" hidden>
   <label for="isearch">What do you remember?</label>
   <div class="intelligent-input">
-    <textarea id="isearch" name="movie-description" rows="2" maxlength="600" autocomplete="off" placeholder="Two musicians witness a mob killing and disguise themselves to join a band" aria-describedby="intelligent-help"></textarea>
+    <textarea id="isearch" name="movie-description" rows="2" maxlength="600" autocomplete="off" enterkeyhint="search" placeholder="Two musicians witness a mob killing and disguise themselves to join a band" aria-describedby="intelligent-help"></textarea>
+    <button type="button" id="intelligent-clear" class="text-button" hidden>Clear</button>
   </div>
-  <p id="intelligent-help">Describe a scene or plot. Put remembered dialogue in double quotes to search subtitles.</p>
-  <div class="film-search-actions">
-    <button type="button" id="identify-film" class="film-search-primary" hidden>Identify this film</button>
-    <button type="button" id="intelligent-submit">Search catalog by plot</button>
-    <button type="button" id="intelligent-clear" hidden>Clear</button>
-  </div>
+  <p id="intelligent-help">Describe a scene or plot and press Enter to search. For exact dialogue, use double quotes and select Search catalog by plot.</p>
   <div id="identify-film-controls" hidden>
-    <p>Your hint and selected film filters go to OpenAI. Frame checks the suggested titles against the catalog.
+    <p>Pressing Enter sends your hint and film filters to OpenAI. Frame checks the suggested titles against the catalog.
       <button type="button" id="preview-identify" class="text-button" aria-label="Preview AI request in a separate window">Preview AI request</button>
     </p>
     <p id="identify-film-status" role="status" aria-live="polite"></p>
     <ol id="identify-film-results" aria-label="Suggested titles"></ol>
-    <div id="identify-plot-fallback" hidden>
-      <button type="button" id="search-plot-fallback">Search catalog by plot</button>
-    </div>
+  </div>
+  <div class="film-search-actions">
+    <button type="button" id="intelligent-submit">Search catalog by plot</button>
   </div>
   <p id="intelligent-status" role="status" aria-live="polite" hidden></p>
   <div id="plot-check" hidden>
