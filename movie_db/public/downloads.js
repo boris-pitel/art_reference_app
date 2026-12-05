@@ -1,6 +1,18 @@
+import {trackFrameActivity} from './activity.js';
+
 const remoteWindows=await fetch('/api/admin/windows-downloads-mode').then(r=>r.ok?r.json():{}).then(d=>d.remoteWindows===true).catch(()=>false);
 const $=id=>document.getElementById(id),el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n;};
-async function api(url,body){const response=await fetch(url,{redirect:'manual',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});if(response.type==='opaqueredirect'){location.href='/downloads';throw new Error('Please sign in again.');}const data=await response.json();if(remoteWindows&&url==='/api/downloads')data.local=false;if(!response.ok)throw new Error(data.error||'Request failed');return data;}
+function api(url,body){
+ const request=async()=>{
+  const response=await fetch(url,{redirect:'manual',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
+  if(response.type==='opaqueredirect'){location.href='/downloads';throw new Error('Please sign in again.');}
+  const data=await response.json();
+  if(remoteWindows&&url==='/api/downloads')data.local=false;
+  if(!response.ok)throw new Error(data.error||'Request failed');
+  return data;
+ };
+ return body?trackFrameActivity(request):request();
+}
 let signature='',enabled=false,anchored=false,refreshSequence=0;
 const reviewCards=new Map();
 const completedCards=new Map();

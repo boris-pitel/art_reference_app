@@ -85,6 +85,8 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       if(url.pathname.startsWith('/api/auth/'))return send(200,await accounts.handle(req,res,url.pathname));
       if(url.pathname==='/login')return send(200,await readFile(resolve(root,'public/login.html')),'text/html; charset=utf-8');
       if(url.pathname==='/account.js')return send(200,await readFile(resolve(root,'public/account.js')),'text/javascript; charset=utf-8');
+      if(url.pathname==='/activity.js')return send(200,await readFile(resolve(root,'public/activity.js')),'text/javascript; charset=utf-8');
+      if(url.pathname==='/activity.css')return send(200,await readFile(resolve(root,'public/activity.css')),'text/css; charset=utf-8');
       if(accounts.mode==='frame'&&url.pathname!=='/style.css'){
         try{await identify(req);}catch(error){if(error.statusCode!==401)throw error;if(url.pathname.startsWith('/api/'))return send(401,{error:'Please sign in to Frame.'});res.writeHead(303,{'Location':'/login?next='+encodeURIComponent(url.pathname+url.search),'Cache-Control':'no-store'});return res.end();}
       }

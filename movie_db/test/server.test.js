@@ -59,6 +59,8 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
   try {
     app.listen(0,'127.0.0.1'); await once(app,'listening');
     const base = `http://127.0.0.1:${app.address().port}`;
+    assert.match((await fetch(base+'/activity.js')).headers.get('content-type'),/text\/javascript/);
+    assert.match((await fetch(base+'/activity.css')).headers.get('content-type'),/text\/css/);
     const learning=await(await fetch(base+'/api/learning?q=charcoal')).json();assert.equal(learning.total,1);assert.equal(learning.courses[0].description,undefined);
     const course=await(await fetch(base+'/api/learning/'+learning.courses[0].id)).json();assert.equal(course.description,'Charcoal portraits');assert.equal((await fetch(base+'/api/learning/999999')).status,404);assert.equal((await fetch(base+'/learning')).status,200);
     const meta=await (await fetch(base+'/api/browse/meta')).json();assert.equal(meta.total,1);

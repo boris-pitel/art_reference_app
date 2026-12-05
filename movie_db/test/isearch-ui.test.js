@@ -6,7 +6,7 @@ import {createRecentSearches} from '../public/recent-searches.js';
 function setup(fetcher){
  const values=new Map(),history=createRecentSearches({getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)});history.setScope('test@example.com');
  const events={},nodes={};const $=id=>nodes[id]??=( {value:id==='isearch'?'about painters':'',hidden:false,disabled:false,textContent:'',replaceChildren(){},addEventListener(name,handler){events[id+':'+name]=handler;}} );
- const context={$,controls:['isearch','sort'],smartResults:[{id:1}],smartSequence:0,smartBusy:false,smartPhase:'complete',smartController:null,styleSelection:'',fetch:fetcher,AbortController,URLSearchParams,clearTimeout,setTimeout,render(){},events,recentSearches:{rememberIntelligent:value=>history.remember('isearch',value)}};
+ const context={$,controls:['isearch','sort'],smartResults:[{id:1}],smartSequence:0,smartBusy:false,smartPhase:'complete',smartController:null,styleSelection:'',fetch:fetcher,trackFrameActivity:operation=>operation(),AbortController,URLSearchParams,clearTimeout,setTimeout,render(){},events,recentSearches:{rememberIntelligent:value=>history.remember('isearch',value)}};
  const app=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
  const request=app.slice(app.indexOf('async function frameFetch'),app.indexOf('async function json'));
  const source=app.split('let smartTimer;')[1].split('function setIntelligentSearchOpen')[0];

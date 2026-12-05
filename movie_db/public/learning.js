@@ -5,7 +5,9 @@ function duration(seconds){if(!seconds)return 'Duration not listed';const minute
 function access(course){if(course.access==='paid'&&!course.selling)return 'Not currently sold'+(course.freeLessonCount?' · '+course.freeLessonCount+' free '+(course.freeLessonCount===1?'lesson':'lessons'):'');if(!course.lessonCount)return 'No lessons published yet';return course.access==='free'?'Free course':`Paid course${course.freeLessonCount?' · '+course.freeLessonCount+' free lessons':''}`;}
 function levels(course){return course.levels.map(l=>l[0].toUpperCase()+l.slice(1)).join(' · ')||'Level not listed';}
 function price(course){return course.price!=null?new Intl.NumberFormat('en-US',{style:'currency',currency:course.currency}).format(course.price):'Check current price on Proko';}
-async function get(url,signal){const r=await fetch(url,{signal});if(!r.ok)throw new Error('Unable to load courses. Please try again.');return r.json();}
+import {trackFrameActivity} from './activity.js';
+
+function get(url,signal){return trackFrameActivity(async()=>{const r=await fetch(url,{signal});if(!r.ok)throw new Error('Unable to load courses. Please try again.');return r.json();});}
 let sequence=0,controller,loaded=0,timer,initialized=false,detailSequence=0;
 const startParams=new URLSearchParams(location.search);for(const [key,id]of Object.entries(fields))if(startParams.has(key))$(id).value=startParams.get(key);
 function params(){const p=new URLSearchParams();for(const [key,id]of Object.entries(fields))if($(id).value)p.set(key,$(id).value);return p;}

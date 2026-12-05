@@ -5,6 +5,7 @@ import {styles,selectedStyleDirectors,styleMatcher} from './styles.js';
 import {matchesAccess,matchesTitle,isDocumentary,ratingLabel,movieSpokenLanguages,spokenLanguageLabel} from './catalogue.js';
 import {createDetailHistory} from './detail-history.js';
 import {synologySection} from './synology.js';
+import {trackFrameActivity} from './activity.js';
 import { providerIds, matchesProviders, searchText, compareMovies, countryName, movieGenres, genreName, directorKey, directorNames, directorIndex, displayDirectors, matchesDirector, actorIndex, displayActors, matchesActor } from './catalogue.js';
 const $ = id => document.getElementById(id);
 const recentSearches=setupRecentSearches({titleInput:$('search'),intelligentInput:$('isearch'),onTitle:()=>{render();if(smartResults||smartBusy)scheduleIntelligentSearch();},onIntelligent:()=>runIntelligentSearch()});
@@ -33,22 +34,28 @@ function image(url, title) {
   return wrap;
 }
 function option(select, value, label = value) { const node = el('option',label); node.value = value; select.append(node); }
-async function frameFetch(url, options) {
-  // Cloudflare signs users in through a page navigation. Following its redirect in fetch fails across origins.
-  let response;
-  try {
-    response = await fetch(url, {...options, redirect:'manual'});
-  } catch (error) {
-    if (error.name === 'TypeError') throw new Error('Could not reach Frame. Check your connection and try again.');
-    throw error;
-  }
-  if (response.type === 'opaqueredirect' || response.status === 401) {
-    if(response.status===401){try{const config=await (await fetch('/api/auth/config',{redirect:'manual'})).json();if(config.mode==='frame'){location.assign('/login?next='+encodeURIComponent(location.pathname+location.search));}}catch{}}
-    throw new Error('Please reload this page and sign in to Frame again.');
-  }
-  return response;
+async function frameFetch(url, options, { background = false, read } = {}) {
+  const request = async () => {
+    // Cloudflare signs users in through a page navigation. Following its redirect in fetch fails across origins.
+    let response;
+    try {
+      response = await fetch(url, {...options, redirect:'manual'});
+    } catch (error) {
+      if (error.name === 'TypeError') throw new Error('Could not reach Frame. Check your connection and try again.');
+      throw error;
+    }
+    if (response.type === 'opaqueredirect' || response.status === 401) {
+      if(response.status===401){try{const config=await (await fetch('/api/auth/config',{redirect:'manual'})).json();if(config.mode==='frame'){location.assign('/login?next='+encodeURIComponent(location.pathname+location.search));}}catch{}}
+      throw new Error('Please reload this page and sign in to Frame again.');
+    }
+    return read ? read(response) : response;
+  };
+  return background ? request() : trackFrameActivity(request);
 }
-async function json(url) { const response = await frameFetch(url); if (!response.ok) { const data=await response.json().catch(()=>({}));throw new Error(data.error || 'The catalogue could not be loaded.'); } return response.json(); }
+function frameSearchResponse(url, options) {
+  return frameFetch(url, options, {read: async response => ({response, data: await response.json()})});
+}
+async function json(url) { return frameFetch(url,undefined,{read:async response=>{if (!response.ok) { const data=await response.json().catch(()=>({}));throw new Error(data.error || 'The catalogue could not be loaded.'); } return response.json();}}); }
 async function refreshAccount(){try{const data=await json('/api/auth/session');recentSearches.setScope(data.user?.email);if(data.mode==='cloudflare')return;$('account-link').hidden=!!data.user;$('account-signout').hidden=!data.user;}catch{}}
 $('account-signout').onclick=async()=>{try{await categoryWrite('/api/auth/logout','POST');location.assign('/login');}catch(error){$('account-signout').textContent=error.message;}};
 refreshAccount();
@@ -80,7 +87,7 @@ $('manage-categories').onclick=()=>showCategories();$('categorize-results').oncl
 async function refreshDownloadNotice(){
  if(document.hidden)return;
  try{
-  const response=await frameFetch('/api/downloads');if(!response.ok)return;
+  const response=await frameFetch('/api/downloads',undefined,{background:true});if(!response.ok)return;
   const data=await response.json(),waiting=(data.jobs||[]).filter(job=>job.stage==='review');
   const notice=$('download-review-notice'),link=$('downloads-link');if(!notice||!link)return;
   notice.hidden=!waiting.length;link.textContent=waiting.length?`Downloads · ${waiting.length} to review`:'Downloads';
@@ -130,8 +137,11 @@ async function fetchPage(more,sequence){
  if($('exclude-documentaries').checked)request.set('excludeDocumentaries','1');if($('style').value&&styleSelection)request.set('styleDirectors',styleSelection);
  if(smartResults!==null)request.set('ids',[...smartResults,...plotExtras].map(r=>r.id).join(','));request.set('offset',String(more?catalogue.length:0));request.set('limit','48');
  if(plotMatchIds.size)request.set('plotFirst',[...plotMatchIds].join(','));
- const response=await frameFetch('/api/browse?'+request,{signal:browseController.signal});if(!response.ok)throw new Error('Could not load titles. Please try again.');
- const data=await response.json();if(sequence!==browseSequence)return;let rows=data.movies;catalogue=more?[...catalogue,...rows]:rows;catalogueTotal=data.catalogueTotal;
+ const data=await frameFetch('/api/browse?'+request,{signal:browseController.signal},{read:response=>{
+  if(!response.ok)throw new Error('Could not load titles. Please try again.');
+  return response.json();
+ }});
+ if(sequence!==browseSequence)return;let rows=data.movies;catalogue=more?[...catalogue,...rows]:rows;catalogueTotal=data.catalogueTotal;
  if(!more&&request.get('search'))recentSearches.rememberTitle(request.get('search'));
  lastResultQuery=request.toString();lastResultTotal=data.total;$('categorize-results').disabled=!data.total||smartBusy||['edited','error'].includes(smartPhase);$('categorize-results').textContent=`Add all ${data.total.toLocaleString()} results to category`;
  const query=$('search').value.trim(),director=$('director').value.trim(),actor=$('actor').value.trim();updateStyleCounts(data.styleCounts);
@@ -460,8 +470,7 @@ async function runFilmIdentification(){
  params.set('identify','1');
  status.textContent='Identifying the film…';
  try{
-  const response=await frameFetch('/api/isearch?'+params,{method:'POST',headers:{'Content-Type':'application/json'}});
-  const data=await response.json();
+  const {response,data}=await frameSearchResponse('/api/isearch?'+params,{method:'POST',headers:{'Content-Type':'application/json'}});
   if(!isCurrent())return;
   if(!response.ok)throw new Error(data.error||'Could not identify the film.');
   const labels={match:'In Frame',ambiguous:'Multiple catalog entries',unmatched:'No verified catalog match',filtered:'In Frame, outside the selected filters'};
@@ -512,8 +521,7 @@ $('check-plots').onclick=async()=>{
  params.set('plotMatches','1');
  button.disabled=true;status.textContent='Checking plot evidence…';
  try{
-  const response=await frameFetch('/api/isearch?'+params,{method:'POST',headers:{'Content-Type':'application/json'},signal:smartController?.signal});
-  const data=await response.json();
+  const {response,data}=await frameSearchResponse('/api/isearch?'+params,{method:'POST',headers:{'Content-Type':'application/json'},signal:smartController?.signal});
   if(sequence!==smartSequence)return;
   if(!response.ok)throw new Error(data.error||'Could not check plot matches.');
   const ids=new Set(data.ids),previous=plotMatchIds;
@@ -543,8 +551,7 @@ $('explain-picks').onclick=async()=>{
  const button=$('explain-picks'), status=$('pick-explanation-status'), list=$('pick-explanation-list');
  button.disabled=true;status.textContent='Writing explanations…';list.replaceChildren();
  try{
-  const response=await frameFetch('/api/isearch?'+params,{method:'POST',headers:{'Content-Type':'application/json'},signal:smartController?.signal});
-  const data=await response.json();
+  const {response,data}=await frameSearchResponse('/api/isearch?'+params,{method:'POST',headers:{'Content-Type':'application/json'},signal:smartController?.signal});
   if(sequence!==smartSequence)return;
   if(!response.ok)throw new Error(data.error||'Could not load explanations.');
   list.replaceChildren(...data.picks.map(({title,year,reason})=>{
@@ -565,7 +572,7 @@ async function runIntelligentSearch(){
  $('intelligent-submit').disabled=true;$('intelligent-status').hidden=false;$('intelligent-status').textContent='Searching the catalogue…';render();
  try{
   const params=intelligentParams();
-  const response=await frameFetch('/api/isearch?'+params,{signal:smartController.signal}),data=await response.json();if(sequence!==smartSequence)return;if(!response.ok)throw new Error(data.error||'Intelligent search failed.');
+  const {response,data}=await frameSearchResponse('/api/isearch?'+params,{signal:smartController.signal});if(sequence!==smartSequence)return;if(!response.ok)throw new Error(data.error||'Intelligent search failed.');
   if(!Array.isArray(data.results))throw new Error('Invalid search response. Please try again.');
   smartResults=data.results;smartPhase='complete';
   resetPickExplanations(data.canExplain?params.toString():null);
@@ -578,8 +585,10 @@ async function runIntelligentSearch(){
 function clearIntelligentSearch(redraw=true){clearTimeout(smartTimer);smartSequence++;smartController?.abort();smartResults=null;smartPhase='idle';smartBusy=false;resetPickExplanations();resetPlotMatches();resetIdentification();$('isearch').value='';$('intelligent-status').hidden=true;$('intelligent-submit').disabled=false;if(redraw)render();}
 async function searchCatalogByPlot(){
  if(!$('isearch').value.trim()){$('isearch').focus();return;}
- const sequence=await runIntelligentSearch();
- if(sequence===smartSequence&&plotParams===intelligentParams().toString())await $('check-plots').onclick();
+ return trackFrameActivity(async()=>{
+  const sequence=await runIntelligentSearch();
+  if(sequence===smartSequence&&plotParams===intelligentParams().toString())await $('check-plots').onclick();
+ });
 }
 function submitFilmSearch(){
  if($('identify-film-controls').hidden)return searchCatalogByPlot();

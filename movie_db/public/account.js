@@ -1,3 +1,5 @@
+import {trackFrameActivity} from './activity.js';
+
 const $ = id => document.getElementById(id);
 let mode = 'login', recoveryToken = null;
 function setMode(next) {
@@ -49,10 +51,13 @@ $('account-form').onsubmit = async event => {
       email: $('account-email').value.trim(), ...(mode === 'recover' ? {} : {password}),
       ...(mode === 'reset-code' ? {code: $('account-code').value.trim()} : {})
     };
-    const response = await fetch('/api/auth/' + mode, {method: 'POST', headers: {'Content-Type': 'application/json'}, redirect: 'manual', body: JSON.stringify(body)});
-    if (response.type === 'opaqueredirect') throw Error('Please reload this page before signing in.');
-    const result = await response.json();
-    if (!response.ok) throw Error(result.error || 'Unable to complete this request.');
+    const result = await trackFrameActivity(async () => {
+      const response = await fetch('/api/auth/' + mode, {method: 'POST', headers: {'Content-Type': 'application/json'}, redirect: 'manual', body: JSON.stringify(body)});
+      if (response.type === 'opaqueredirect') throw Error('Please reload this page before signing in.');
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error || 'Unable to complete this request.');
+      return data;
+    });
     $('account-password').value = '';
     $('account-confirm-password').value = '';
     if (result.signedIn) { location.assign(destination()); return; }
@@ -70,9 +75,11 @@ async function emailCallback() {
   history.replaceState(null, '', location.pathname + location.search);
   if (fragment.get('type') === 'recovery') { recoveryToken = token; setMode('reset'); return; }
   try {
-    const response = await fetch('/api/auth/confirm', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({accessToken: token})});
-    const data = await response.json();
-    if (!response.ok) throw Error(data.error || 'This email link has expired.');
+    await trackFrameActivity(async () => {
+      const response = await fetch('/api/auth/confirm', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({accessToken: token})});
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error || 'This email link has expired.');
+    });
     location.assign(destination());
   } catch (error) { $('account-status').textContent = error.message; }
 }

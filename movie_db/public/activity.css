@@ -1,0 +1,13 @@
+.frame-activity {
+  position: fixed;
+  z-index: 100;
+  inset: auto max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) auto;
+  padding: 10px 14px;
+  border: 1px solid var(--accent, #d8ed9b);
+  border-radius: 8px;
+  background: var(--panel, #1b201b);
+  color: var(--text, #eeeee2);
+  box-shadow: 0 4px 20px #0007;
+  font-size: 14px;
+  pointer-events: none;
+}
