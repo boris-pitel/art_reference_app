@@ -1,15 +1,30 @@
 .frame-activity {
   position: fixed;
   z-index: 100;
-  inset: auto max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) auto;
-  padding: 10px 14px;
-  border: 1px solid var(--accent, #d8ed9b);
-  border-radius: 8px;
-  background: var(--panel, #1b201b);
-  color: var(--text, #eeeee2);
-  box-shadow: 0 4px 20px #0007;
-  font-size: 14px;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 12px 20px;
+  border: 2px solid #ffe3af;
+  border-radius: 12px;
+  background: #ffc779;
+  color: #251707;
+  box-shadow: 0 4px 24px #0009;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
   pointer-events: none;
+}
+
+.frame-activity > span {
+  flex: none;
+  font-size: 34px;
+  line-height: 1;
 }
 
 body:has(#frame-startup) .frame-activity:not(#frame-startup) {
