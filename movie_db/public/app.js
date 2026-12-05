@@ -488,7 +488,16 @@ async function runFilmIdentification(){
    const details=[guess.director,guess.excludedBy?.join(', ')].filter(Boolean).join(' · ');
    if(details)row.append(el('p',details));
    if(guess.reason)row.append(el('p',guess.reason));
-   if(guess.movieId){const button=el('button','View in Frame');button.type='button';button.onclick=()=>showDetails(guess.movieId);row.append(button);}
+   if(guess.movieId){
+    const link=el('a','View in Frame','film-suggestion-link');
+    link.href='/?'+new URLSearchParams({movie:guess.movieId});
+    link.onclick=event=>{
+     if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+     event.preventDefault();
+     showDetails(guess.movieId);
+    };
+    row.append(link);
+   }
    return row;
   }));
   status.textContent=data.guesses.length?'Suggested titles':'No likely title found.';

@@ -112,14 +112,24 @@ test('identification puts verified links before filtered and unverified suggesti
   {title:'Verified',year:1976,catalogStatus:'match',movieId:1},
  ];
  const {context,nodes}=setup(async()=>({ok:true,json:async()=>({guesses})}));
+ let opened;
+ context.showDetails=id=>{opened=id;};
  context.el=(tag,text)=>({tag,text,classList:{add(){}},children:[],append(...items){this.children.push(...items);}});
  let rows;
  context.$('identify-film-results').replaceChildren=(...items)=>{rows=items;};
  await context.runFilmIdentification();
  assert.deepEqual(rows.map(row=>row.children[0].text),['Verified (1976)','Filtered (2011)','Unverified (2017)']);
- assert.equal(rows[0].children.at(-1).text,'View in Frame');
+ const link=rows[0].children.at(-1);
+ assert.equal(link.tag,'a');
+ assert.equal(link.text,'View in Frame');
+ assert.equal(link.href,'/?movie=1');
+ link.onclick({button:0,ctrlKey:true,preventDefault:()=>assert.fail('Modified clicks should follow the link.')});
+ assert.equal(opened,undefined);
+ link.onclick({button:0,preventDefault(){}});
+ assert.equal(opened,1);
  assert.equal(rows[1].children[2].text,'List');
- assert.equal(rows[2].children.some(child=>child.tag==='button'),false);
+ assert.equal(rows[1].children.at(-1).href,'/?movie=2');
+ assert.equal(rows[2].children.some(child=>child.tag==='a'),false);
 });
 
 test('the preview opens a real Frame page in a separate tab with the hint',()=>{
