@@ -120,7 +120,7 @@ async function load() {
     render();
     if ($('isearch').value.trim()) { setIntelligentSearchOpen(true); runIntelligentSearch(); }
     if (/^\d+$/.test(params.get('movie') || '')) showDetails(Number(params.get('movie')),{restoring:true});
-  } catch (error) { $('error').hidden = false; $('error-message').textContent = error.message; $('results').textContent = 'Collection unavailable'; }
+  } catch (error) { $('frame-startup')?.remove(); $('error').hidden = false; $('error-message').textContent = error.message; $('results').textContent = 'Collection unavailable'; }
 }
 function render(more=false,delay=120){
  if(identifySignature&&identifySignature!==intelligentParams().toString())resetIdentification();
@@ -198,7 +198,8 @@ async function fetchPage(more,sequence){
   if ($('style').value && styleSelection) params.set('styleDirectors',styleSelection);
   if (openMovieId != null) params.set('movie',String(openMovieId));
   history.replaceState(history.state,'',location.pathname + (params.size ? '?' + params : ''));
- }catch(error){if(error.name==='AbortError'||sequence!==browseSequence)return;$('results').textContent=error.message;$('error').hidden=false;$('error-message').textContent=error.message;}
+  if(!smartBusy)$('frame-startup')?.remove();
+ }catch(error){if(error.name==='AbortError'||sequence!==browseSequence)return;$('frame-startup')?.remove();$('results').textContent=error.message;$('error').hidden=false;$('error-message').textContent=error.message;}
 }
 function reset() { styleSelection=''; clearIntelligentSearch(false); $('exclude-documentaries').checked=false; $('exact-title').checked=false; document.querySelectorAll('[role=listbox]').forEach(n=>n.hidden=true); document.querySelectorAll('[role=combobox]').forEach(n=>{n.setAttribute('aria-expanded','false');n.removeAttribute('aria-activedescendant');}); controls.forEach(id => $(id).value = id === 'sort' ? 'title' : ''); renderStyleDirectors(); render(); }
 let similarityModePreference=new URLSearchParams(location.search).get('compare')==='themes'?'themes':'story';

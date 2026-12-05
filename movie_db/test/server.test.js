@@ -162,7 +162,10 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     assert.equal((await fetch(base+'/data/movies.sqlite')).status,404);
     assert.equal((await fetch(base+'/api/catalogue',{method:'POST'})).status,405);
     const home = await fetch(base+'/');
-    assert.equal(home.status,200); assert.match(await home.text(),/Your movie library/);
+    assert.equal(home.status,200);
+    const homeHtml=await home.text();
+    assert.match(homeHtml,/Your movie library/);
+    assert.match(homeHtml,/id="frame-startup"[^>]+role="status".*Loading your collection/);
     const detailHistory=await fetch(base+'/detail-history.js');assert.equal(detailHistory.status,200);
     const viewHistory=await fetch(base+'/view-history.js');assert.equal(viewHistory.status,200);assert.match(await viewHistory.text(),/createViewHistory/);
     assert.match(detailHistory.headers.get('content-type'),/text\/javascript/);

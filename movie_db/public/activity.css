@@ -11,3 +11,7 @@
   font-size: 14px;
   pointer-events: none;
 }
+
+body:has(#frame-startup) .frame-activity:not(#frame-startup) {
+  visibility: hidden;
+}
