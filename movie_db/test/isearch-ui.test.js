@@ -63,6 +63,39 @@ test('film identification can run before I-search and sends the selected filters
  await nodes['identify-film'].onclick();
  assert.equal(nodes['identify-film-status'].textContent,'No likely title found.');
  assert.equal(nodes['identify-film'].disabled,false);
+ assert.equal(nodes['identify-plot-fallback'].hidden,false);
+});
+
+test('plot fallback retrieves candidates and checks their plot evidence in one action',async()=>{
+ const requests=[];
+ const {context,nodes}=setup(async(url,options)=>{
+  const params=new URL(url,'http://frame.local').searchParams;
+  assert.equal(params.get('q'),'about painters');
+  requests.push(options.method==='POST'?'plot check':'catalog search');
+  return {ok:true,json:async()=>options.method==='POST'
+   ?{ids:[1],checked:1}:{results:[{id:1}],canCheckPlots:true}};
+ });
+ await nodes['search-plot-fallback'].onclick();
+ assert.deepEqual(requests,['catalog search','plot check']);
+ assert.match(nodes['plot-check-status'].textContent,/Found plot evidence for 1 of 1/);
+ assert.equal(context.smartPhase,'complete');
+});
+
+test('identification puts verified links before filtered and unverified suggestions',async()=>{
+ const guesses=[
+  {title:'Unverified',year:2017,catalogStatus:'unmatched'},
+  {title:'Filtered',year:2011,catalogStatus:'filtered',movieId:2,excludedBy:['List']},
+  {title:'Verified',year:1976,catalogStatus:'match',movieId:1},
+ ];
+ const {context,nodes}=setup(async()=>({ok:true,json:async()=>({guesses})}));
+ context.el=(tag,text)=>({tag,text,classList:{add(){}},children:[],append(...items){this.children.push(...items);}});
+ let rows;
+ context.$('identify-film-results').replaceChildren=(...items)=>{rows=items;};
+ await nodes['identify-film'].onclick();
+ assert.deepEqual(rows.map(row=>row.children[0].text),['Verified (1976)','Filtered (2011)','Unverified (2017)']);
+ assert.equal(rows[0].children.at(-1).text,'View in Frame');
+ assert.equal(rows[1].children[2].text,'List');
+ assert.equal(rows[2].children.some(child=>child.tag==='button'),false);
 });
 
 test('the preview opens a real Frame page in a separate tab with the hint',()=>{

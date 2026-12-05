@@ -95,6 +95,7 @@ async function load() {
   try {
     const [data,saved,recommended]=await Promise.all([json('/api/browse/meta'),json('/api/watchlist'),json('/api/recommendations'),refreshCategories().catch(()=>{})]);
     $('identify-film-controls').hidden=!data.canIdentify;
+    $('identify-film').hidden=!data.canIdentify;
     catalogueTotal=data.total;styleTotals=data.styleTotals;watchlist=new Set(saved.items.map(i=>i.movie_id));recommendations=new Set(recommended.items.map(i=>i.movie_id));
     if(saved.user?.email){$('watchlist-owner').textContent=`Your private lists · ${saved.user.email}`;$('watchlist-owner').hidden=false;}
     for(const id of ['genre','country','language','year'])$(id).length=1;
@@ -441,6 +442,7 @@ function resetIdentification(){
  $('identify-film').disabled=false;
  $('identify-film-status').textContent='';
  $('identify-film-results').replaceChildren();
+ $('identify-plot-fallback').hidden=true;
 }
 $('preview-identify').onclick=()=>{
  const params=intelligentParams(),status=$('identify-film-status');
@@ -449,9 +451,12 @@ $('preview-identify').onclick=()=>{
 };
 
 $('identify-film').onclick=async()=>{
+ if($('identify-film').disabled)return;
  resetIdentification();
  const params=intelligentParams(),status=$('identify-film-status'),list=$('identify-film-results');
  if(!params.get('q')){status.textContent='Enter a hint to identify a film.';$('isearch').focus();return;}
+ recentSearches.rememberIntelligent(params.get('q'));
+ $('intelligent-clear').hidden=false;
  identifySignature=params.toString();params.set('identify','1');
  const controller=identifyController=new AbortController();
  $('identify-film').disabled=true;status.textContent='Identifying the film…';
@@ -461,15 +466,25 @@ $('identify-film').onclick=async()=>{
   if(identifyController!==controller)return;
   if(!response.ok)throw new Error(data.error||'Could not identify the film.');
   const labels={match:'In Frame',ambiguous:'Multiple catalog entries',unmatched:'No verified catalog match',filtered:'In Frame, outside the selected filters'};
-  list.replaceChildren(...data.guesses.map(guess=>{
-   const row=el('li'), title=el('strong',`${guess.title} (${guess.year})`);
-   row.append(title,el('p',[guess.director,labels[guess.catalogStatus],guess.excludedBy?.join(', ')].filter(Boolean).join(' · ')),el('p',guess.reason));
+  const ordered=[
+   ...data.guesses.filter(guess=>guess.catalogStatus==='match'),
+   ...data.guesses.filter(guess=>guess.catalogStatus==='filtered'),
+   ...data.guesses.filter(guess=>!guess.movieId),
+  ];
+  list.replaceChildren(...ordered.map(guess=>{
+   const row=el('li',null,'film-suggestion'), title=el('strong',`${guess.title} (${guess.year})`);
+   const status=el('span',labels[guess.catalogStatus],'film-suggestion-status');
+   if(guess.catalogStatus==='match')status.classList.add('verified');
+   row.append(title,status);
+   const details=[guess.director,guess.excludedBy?.join(', ')].filter(Boolean).join(' · ');
+   if(details)row.append(el('p',details));
+   if(guess.reason)row.append(el('p',guess.reason));
    if(guess.movieId){const button=el('button','View in Frame');button.type='button';button.onclick=()=>showDetails(guess.movieId);row.append(button);}
    return row;
   }));
   status.textContent=data.guesses.length?'Suggested titles':'No likely title found.';
  }catch(error){if(identifyController===controller)status.textContent=error.message;}
- finally{if(identifyController===controller)$('identify-film').disabled=false;}
+ finally{if(identifyController===controller){$('identify-film').disabled=false;$('identify-plot-fallback').hidden=false;}}
 };
 let explanationParams,plotParams,plotMatchIds=new Set(),plotExtras=[],jumpToPlotMatches=false;
 function updatePlotSections(){
@@ -487,7 +502,7 @@ function resetPlotMatches(params=null){
  $('plot-check-status').textContent='';
 }
 $('check-plots').onclick=async()=>{
- if(!plotParams)return;
+ if(!plotParams||$('check-plots').disabled)return;
  const sequence=smartSequence,params=new URLSearchParams(plotParams),button=$('check-plots');
  const status=$('plot-check-status');
  params.set('plotMatches','1');
@@ -552,24 +567,36 @@ async function runIntelligentSearch(){
   resetPickExplanations(data.canExplain?params.toString():null);
   resetPlotMatches(data.canCheckPlots?params.toString():null);
   $('intelligent-status').textContent=(data.interpretation?.corrections?.length?'Searching as: “'+data.interpretation.searchQuery+'”. ':'')+(data.interpretation?.person?(data.results.length?'Name matches in indexed titles, descriptions or credits. ':'No indexed title, description or credit matches this name with these filters. '):data.interpretation?.dialogue?(data.results.length?'Matches to quoted dialogue in indexed subtitles. ':'No matching dialogue in indexed subtitles with these filters. Try a longer quote or remove quotes to search the story. '):(data.results.length ? 'Closest matches by meaning. ' : 'No close matches in the current selection. '))+(data.interpretation?.countries?.length?'Country preference: '+data.interpretation.countries.join(', ')+'. ':'')+'Your filters apply; clear them to search more titles.'+(data.interpretation?.person?'':' Matches are suggestions, not confirmed scenes.');
+  return sequence;
  }catch(error){if(sequence!==smartSequence||error.name==='AbortError')return;smartResults=[];smartPhase='error';$('intelligent-status').textContent=error.message;}
  finally{if(sequence===smartSequence){smartBusy=false;$('intelligent-submit').disabled=false;render();}}
 }
 function clearIntelligentSearch(redraw=true){clearTimeout(smartTimer);smartSequence++;smartController?.abort();smartResults=null;smartPhase='idle';smartBusy=false;resetPickExplanations();resetPlotMatches();resetIdentification();$('isearch').value='';$('intelligent-status').hidden=true;$('intelligent-submit').disabled=false;if(redraw)render();}
-$('intelligent-form').onsubmit=event=>{event.preventDefault();runIntelligentSearch();};
+async function searchCatalogByPlot(){
+ if(!$('isearch').value.trim()){$('isearch').focus();return;}
+ const sequence=await runIntelligentSearch();
+ if(sequence===smartSequence&&plotParams===intelligentParams().toString())await $('check-plots').onclick();
+}
+function submitFilmSearch(){
+ if($('identify-film').hidden)return searchCatalogByPlot();
+ return $('identify-film').onclick();
+}
+$('intelligent-submit').onclick=searchCatalogByPlot;
+$('search-plot-fallback').onclick=searchCatalogByPlot;
+$('intelligent-form').onsubmit=event=>{event.preventDefault();submitFilmSearch();};
 $('intelligent-clear').onclick=()=>clearIntelligentSearch();
 $('exclude-documentaries').addEventListener('change',()=>{render();if(smartResults||smartBusy)scheduleIntelligentSearch();});
 $('exact-title').addEventListener('change',()=>{render();if(smartResults||smartBusy)scheduleIntelligentSearch();});
-$('isearch').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();runIntelligentSearch();}});
+$('isearch').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();submitFilmSearch();}});
 $('isearch').addEventListener('input',()=>{
  if(identifySignature&&identifySignature!==intelligentParams().toString())resetIdentification();
- if(smartResults||smartBusy){if(!$('isearch').value.trim()){clearIntelligentSearch();return;}smartSequence++;smartController?.abort();smartResults=[];smartPhase='edited';smartBusy=false;$('intelligent-submit').disabled=false;$('intelligent-status').hidden=false;$('intelligent-status').textContent='Press Find matches to search your new description.';render();}
+ if(smartResults||smartBusy){if(!$('isearch').value.trim()){clearIntelligentSearch();return;}smartSequence++;smartController?.abort();smartResults=[];smartPhase='edited';smartBusy=false;$('intelligent-submit').disabled=false;$('intelligent-status').hidden=false;$('intelligent-status').textContent='Search again to update the results.';render();}
 });
 
 function setIntelligentSearchOpen(open, focus=false) {
  $('intelligent-form').hidden = !open;
  $('intelligent-toggle').setAttribute('aria-expanded', String(open));
- $('intelligent-toggle').textContent = open ? 'Hide I-search ✦' : 'I-search ✦';
+ $('intelligent-toggle').textContent = open ? 'Hide film search' : 'Find a film by description';
  if (open && focus) $('isearch').focus();
 }
 $('intelligent-toggle').onclick = () => setIntelligentSearchOpen($('intelligent-form').hidden, true);

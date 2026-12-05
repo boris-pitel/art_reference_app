@@ -8,7 +8,7 @@
     <a id="downloads-link" href="/downloads">Downloads</a>
     <a id="admin-link" href="/admin" hidden>Admin</a>
     <a href="/" aria-current="page">Browse</a>
-    <button id="intelligent-toggle" class="intelligent-toggle" type="button" aria-expanded="false" aria-controls="intelligent-form">I-search ✦</button>
+    <button id="intelligent-toggle" class="intelligent-toggle" type="button" aria-expanded="false" aria-controls="intelligent-form">Find a film by description</button>
     <button id="open-watchlist" type="button" class="watchlist-shortcut">To Watch</button>
     <button id="open-recommendations" type="button" class="watchlist-shortcut" title="Your private recommendations">My recommendations</button>
     <a href="/learning">Learning</a><a href="/classical">Classical Music</a>
@@ -22,7 +22,39 @@
     <div><p class="eyebrow">THE FILM LIBRARY</p><h1>Find your next film.</h1><p id="watchlist-owner" class="watchlist-owner" hidden></p></div>
     <p class="catalogue-count"><strong id="collection-count">—</strong> titles <span id="provider-label">/ All providers</span></p>
   </div>
-<form id="intelligent-form" class="intelligent-form" hidden><label for="isearch">I-search <span>Describe a scene, story or mood</span></label><div class="intelligent-input"><textarea id="isearch" name="movie-description" rows="2" maxlength="600" autocomplete="off" placeholder="A quiet mystery set on the coast" aria-describedby="intelligent-help"></textarea><button id="intelligent-submit" type="submit">Find matches ↗</button><button id="intelligent-clear" type="button" hidden>Clear</button></div><p id="intelligent-help">Describe a scene, a mood, or a film you half remember. Put remembered dialogue in double quotes to search subtitle wording. Press Enter to search.</p><p id="intelligent-status" role="status" aria-live="polite" hidden></p><div id="identify-film-controls" hidden><button type="button" id="identify-film">Identify this film</button> <button type="button" id="preview-identify" aria-label="Preview AI request in a separate window">Preview AI request</button><p>Sends your hint and selected film filters to OpenAI, then checks Frame for the suggested titles.</p><p id="identify-film-status" role="status" aria-live="polite"></p><ol id="identify-film-results"></ol></div><div id="plot-check" hidden><button type="button" id="check-plots">Check plot matches</button><p>Uses OpenAI to check plot evidence in search results and additional catalogue matches.</p><p id="plot-check-status" role="status" aria-live="polite"></p></div><div id="pick-explanations" hidden><button type="button" id="explain-picks">Explain these picks</button><p>Uses OpenAI to explain up to five matches from your search and their catalog descriptions.</p><p id="pick-explanation-status" role="status" aria-live="polite"></p><ol id="pick-explanation-list"></ol></div></form>
+<form id="intelligent-form" class="intelligent-form" hidden>
+  <label for="isearch">What do you remember?</label>
+  <div class="intelligent-input">
+    <textarea id="isearch" name="movie-description" rows="2" maxlength="600" autocomplete="off" placeholder="Two musicians witness a mob killing and disguise themselves to join a band" aria-describedby="intelligent-help"></textarea>
+  </div>
+  <p id="intelligent-help">Describe a scene or plot. Put remembered dialogue in double quotes to search subtitles.</p>
+  <div class="film-search-actions">
+    <button type="button" id="identify-film" class="film-search-primary" hidden>Identify this film</button>
+    <button type="button" id="intelligent-submit">Search catalog by plot</button>
+    <button type="button" id="intelligent-clear" hidden>Clear</button>
+  </div>
+  <div id="identify-film-controls" hidden>
+    <p>Your hint and selected film filters go to OpenAI. Frame checks the suggested titles against the catalog.
+      <button type="button" id="preview-identify" class="text-button" aria-label="Preview AI request in a separate window">Preview AI request</button>
+    </p>
+    <p id="identify-film-status" role="status" aria-live="polite"></p>
+    <ol id="identify-film-results" aria-label="Suggested titles"></ol>
+    <div id="identify-plot-fallback" hidden>
+      <button type="button" id="search-plot-fallback">Search catalog by plot</button>
+    </div>
+  </div>
+  <p id="intelligent-status" role="status" aria-live="polite" hidden></p>
+  <div id="plot-check" hidden>
+    <button type="button" id="check-plots">Check plot matches</button>
+    <p id="plot-check-status" role="status" aria-live="polite"></p>
+  </div>
+  <div id="pick-explanations" hidden>
+    <button type="button" id="explain-picks">Explain these picks</button>
+    <p>Uses OpenAI to explain up to five matches from your search and their catalog descriptions.</p>
+    <p id="pick-explanation-status" role="status" aria-live="polite"></p>
+    <ol id="pick-explanation-list"></ol>
+  </div>
+</form>
 <div class="browse-controls"><div class="title-search"><label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Search titles…" aria-label="Search titles"></label><label class="exact-title-option"><input id="exact-title" type="checkbox"> Exact title</label></div><label>Genre<select id="genre" aria-label="Genre"><option value="">All genres</option></select></label></div>
 <details class="filter-drawer"><summary>More filters</summary><div class="tools"><label>List<select id="list" aria-label="List"><option value="">All titles</option><option value="to-watch">To Watch</option><option value="recommendations">My recommendations</option></select></label><div class="provider-filter"><input id="provider" type="hidden" value=""><details id="provider-panel"><summary>Providers <span id="provider-summary">All providers</span></summary><fieldset><legend class="provider-instructions">Choose any combination · no selection shows no titles</legend><div id="provider-options" class="provider-options"></div><button id="provider-all" type="button" class="text-button">Select all</button><button id="provider-none" type="button" class="text-button">Unselect all</button></fieldset></details></div><label>Type<select id="type" aria-label="Type"><option value="">Films and series</option><option value="film">Films</option><option value="series">Series</option></select></label><label>Spoken language<select id="language" aria-label="Spoken language" title="Recorded languages spoken in the film; provider audio tracks may differ"><option value="">All spoken languages</option></select></label><label>Production country<select id="country" aria-label="Production country"><option value="">All countries</option></select></label><label>Year<select id="year" aria-label="Year"><option value="">All years</option></select></label></div><div class="catalogue-options"><label><input id="exclude-documentaries" type="checkbox"> Exclude documentaries</label><label>Access <select id="access" aria-label="Access type"><option value="">All access types</option><option value="subscription">Included / subscription</option><option value="rent">Rent</option><option value="buy">Buy</option><option value="channel_subscription">Extra channel subscription</option></select></label></div><section class="style-panel" aria-labelledby="style-heading"><h3 id="style-heading">Explore by style</h3><label class="style-picker">Style <select id="style"><option value="">All styles</option></select></label><div id="style-directors" hidden></div></section></details>
 <template id="director-filter"><label class="director-search">Director<input id="director" type="search" placeholder="Search director…" aria-label="Search by director" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="director-hints" autocomplete="off"><span id="director-hints" role="listbox" aria-label="Director suggestions" hidden></span></label></template>
