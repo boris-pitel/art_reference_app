@@ -438,7 +438,7 @@ async function toggleWatch(id,title,kind='watchlist') {
 }
 
 let smartTimer;
-let identifySignature='',identifyBusy=false,identifyQueued='';
+let identifySignature='',identifyBusy=false,identifyQueued='',identifyRevision=0;
 function intelligentParams(){
  const params=new URLSearchParams({q:$('isearch').value.trim()});
  controls.filter(id=>!['isearch','sort'].includes(id)).forEach(id=>{if($(id).value)params.set(id,$(id).value);});
@@ -448,6 +448,7 @@ function intelligentParams(){
  return params;
 }
 function resetIdentification(){
+ identifyRevision++;
  identifyQueued='';identifySignature='';
  $('identify-film-status').textContent='';
  $('identify-film-results').replaceChildren();
@@ -465,7 +466,8 @@ async function runFilmIdentification(){
  if(!params.get('q')||identifySignature===signature)return;
  if(identifyBusy){identifyQueued=signature;return;}
  identifyBusy=true;identifyQueued='';identifySignature=signature;
- const isCurrent=()=>identifySignature===signature&&intelligentParams().toString()===signature;
+ const revision=identifyRevision;
+ const isCurrent=()=>identifyRevision===revision&&identifySignature===signature&&intelligentParams().toString()===signature;
  recentSearches.rememberIntelligent(params.get('q'));
  $('intelligent-clear').hidden=false;
  params.set('identify','1');
@@ -743,7 +745,10 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape')document.que
 // Preserve view nodes, including similar-film controls and results, across drill-downs.
 function captureView(){
  const properties={};for(const id of ['results','load-more','empty','reset','error','error-message','intelligent-status','intelligent-clear','intelligent-submit','intelligent-toggle','intelligent-form','categorize-results','provider-label','watch-status']){const node=$(id);properties[id]={hidden:node.hidden,disabled:node.disabled};if(!['empty','intelligent-form','error'].includes(id))properties[id].text=node.textContent;}
+ const identificationResults=[...$('identify-film-results').childNodes];
+ const identificationPending=identifyBusy&&!identificationResults.length;
  return {values:Object.fromEntries(controls.map(id=>[id,$(id).value])),checks:[$('exclude-documentaries').checked,$('exact-title').checked],drawer:document.querySelector('.filter-drawer').open,
+  identificationResults,identifySignature:identificationPending?'':identifySignature,identificationStatus:identificationPending?'':$('identify-film-status').textContent,
   grid:[...$('grid').childNodes],plotGrid:[...$('plot-grid').childNodes],plotParams,plotMatchIds,plotExtras,plotStatus:$('plot-check-status').textContent,styleNodes:[...$('style-directors').childNodes],styleHidden:$('style-directors').hidden,details:[...$('detail-content').childNodes],detailsOpen:$('details').open,detailScroll:$('details').scrollTop,detailLoading:!!$('detail-content').querySelector('.detail-loading'),
   categoriesOpen:$('categories-dialog').open,categoriesNodes:[...$('categories-content').childNodes],categoriesScroll:$('categories-dialog').scrollTop,
   properties,explanationParams,explanations:[...$('pick-explanation-list').childNodes],emptyTitle:$('empty').querySelector('h3').textContent,emptyText:$('empty').querySelector('p').textContent,
@@ -754,6 +759,9 @@ function restoreView(view){
  resetIdentification();
  restoringView=true;clearTimeout(browseTimer);browseController?.abort();browseSequence++;clearTimeout(smartTimer);smartController?.abort();smartSequence++;similarController?.abort();similarController=null;
  for(const [id,value]of Object.entries(view.values))$(id).value=value;
+ identifySignature=view.identifySignature;
+ $('identify-film-status').textContent=view.identificationStatus;
+ $('identify-film-results').replaceChildren(...view.identificationResults);
  [$('exclude-documentaries').checked,$('exact-title').checked]=view.checks;document.querySelector('.filter-drawer').open=view.drawer;
  ({catalogue,visibleLimit,lastResultQuery,lastResultTotal,smartResults,smartPhase,smartBusy,styleSelection,similarityModePreference,openMovieId,detailRequest}=view);
  smartController=null;resetPickExplanations(view.explanationParams);
