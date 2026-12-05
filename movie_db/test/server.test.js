@@ -38,6 +38,8 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     const guesses=[
       {title:'Fixture film',year:2024,director:'Director',type:'film',reason:'It fits the hint.'},
       {title:'Missing film',year:2024,director:'Director',type:'film',reason:'A second possibility.'},
+      {title:'Fixture film',year:2025,director:'director',type:'film',reason:'The year was off by one.'},
+      {title:'Fixture film',year:2025,director:'Another Director',type:'film',reason:'A different film.'},
     ];
     return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({guesses})}]}]});
   }},pickExplanations:{apiKey:'fixture',async request(url,options){
@@ -87,6 +89,10 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     assert.deepEqual(identifyInput,{query:'a story I remember',filters:{director:'Director',language:'French'}});
     assert.equal(identified[0].movieId,movieId);assert.equal(identified[0].catalogStatus,'match');
     assert.equal(identified[1].catalogStatus,'unmatched');
+    assert.equal(identified[2].movieId,movieId);
+    assert.equal(identified[2].year,2024);
+    assert.equal(identified[2].catalogStatus,'match');
+    assert.equal(identified[3].catalogStatus,'unmatched');
     assert.equal(searched,null);
     const filteredGuess=(await identify('missing'))[0];
     assert.equal(filteredGuess.catalogStatus,'filtered');assert.deepEqual(filteredGuess.excludedBy,['Provider']);

@@ -71,13 +71,23 @@ export function createFilmIdentifier({ apiKey = process.env.OPENAI_API_KEY, requ
 
 export function matchIdentifiedFilms(guesses, movies, workId, eligible, excludedFilters) {
   const key = (title, year, type) => JSON.stringify([normalize(title), year, type]);
-  const matches = new Map(guesses.map(guess => [key(guess.title, guess.year, guess.type), []]));
+  const matches = new Map();
+  for (const { title, year, type } of guesses) {
+    for (const candidateYear of [year - 1, year, year + 1]) {
+      matches.set(key(title, candidateYear, type), []);
+    }
+  }
   for (const movie of movies) matches.get(key(movie.title, movie.year, movie.content_type ?? 'film'))?.push(movie);
   return guesses.map(guess => {
     let rows = matches.get(key(guess.title, guess.year, guess.type));
+    const director = normalize(guess.director);
+    if (!rows.length && director) {
+      rows = [guess.year - 1, guess.year + 1]
+        .flatMap(year => matches.get(key(guess.title, year, guess.type)))
+        .filter(movie => normalize(movie.director) === director);
+    }
     const works = new Set(rows.map(movie => workId(movie.id)));
-    if (works.size > 1 && guess.director) {
-      const director = normalize(guess.director);
+    if (works.size > 1 && director) {
       const byDirector = rows.filter(movie => normalize(movie.director) === director);
       if (new Set(byDirector.map(movie => workId(movie.id))).size === 1) rows = byDirector;
     }
@@ -87,6 +97,6 @@ export function matchIdentifiedFilms(guesses, movies, workId, eligible, excluded
     const row = rows.find(movie => eligible.has(movie.id));
     const id = row?.id ?? workId(rows[0].id);
     const excludedBy = row ? [] : excludedFilters(id);
-    return { ...guess, movieId: id, catalogStatus: row ? 'match' : 'filtered', excludedBy };
+    return { ...guess, year: (row ?? rows[0]).year, movieId: id, catalogStatus: row ? 'match' : 'filtered', excludedBy };
   });
 }
