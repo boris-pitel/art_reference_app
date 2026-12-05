@@ -11,14 +11,14 @@ test('actual app snapshots restore filters, I-search, loaded cards, similar view
  const c={controls:ids,$,catalogue:[{id:1}],visibleLimit:96,lastResultQuery:'country=Poland',lastResultTotal:48,smartResults:[{id:1,score:.9}],smartPhase:'complete',smartBusy:false,styleSelection:'Wajda',similarityModePreference:'themes',openMovieId:3,detailRequest:trail.request,detailHistory:trail,window:{scrollY:920,scrollTo(_x,y){this.scrollY=y;}},document:{activeElement:focus,querySelector:()=>drawer,querySelectorAll:()=>[]},clearTimeout(){},browseTimer:0,smartTimer:0,browseSequence:10,smartSequence:20,browseController:{abort(){abortCount++;}},smartController:{abort(){abortCount++;}},similarController:{abort(){abortCount++;}},requestAnimationFrame:fn=>fn(),setIntelligentSearchOpen(){},syncProviderOptions(){},updateDetailCloseButton(){},updateWatchButton(){},render(){assert.fail('Completed results must not be fetched again');},runIntelligentSearch(){assert.fail('Completed I-search must not run again');}};
  const suggestion={title:'Sewer',href:'/?movie=1',onclick(){}};
  $('identify-film-results').replaceChildren(suggestion);
- $('identify-film-status').textContent='Suggested titles';
+ $('identify-film-status').textContent='AI title suggestions';
  Object.assign(c,{identifyBusy:false,identifySignature:'q=Warsaw+sewers&country=Poland',
   plotParams:null,plotMatchIds:new Set(),plotExtras:[],explanationParams:null,
   resetIdentification(){$('identify-film-results').replaceChildren();$('identify-film-status').textContent='';},
   resetPlotMatches(){},resetPickExplanations(){},updatePlotSections(){}});
  const source=readFileSync(new URL('../public/app.js',import.meta.url),'utf8').split('function captureView()')[1].split('function initializeViewNavigation')[0];vm.runInNewContext('function captureView()'+source,c);const saved=c.captureView();$('country').value='France';$('isearch').value='different';$('grid').replaceChildren({id:'different'});$('detail-content').replaceChildren({id:'different detail'});$('details').open=false;$('categories-dialog').open=false;c.smartResults=null;c.openMovieId=null;c.catalogue=[];c.window.scrollY=0;trail.close();c.restoreView(saved);assert.equal($('country').value,'Poland');assert.equal($('isearch').value,'Warsaw sewers');assert.equal($('grid').childNodes[0],originalCards[0]);assert.equal($('detail-content').childNodes[0],originalDetail[0]);assert.equal($('details').open,true);assert.equal($('details').scrollTop,620);assert.equal($('categories-dialog').open,true);assert.equal($('categories-dialog').scrollTop,180);assert.equal(c.window.scrollY,920);assert.equal(c.openMovieId,3);assert.equal(c.smartResults,saved.smartResults);assert.equal(c.detailHistory.canGoBack,true);assert.equal(c.browseSequence,11);assert.equal(c.smartSequence,21);assert.equal(abortCount,3);assert.ok(focused);
  assert.equal($('identify-film-results').childNodes[0],suggestion);
- assert.equal($('identify-film-status').textContent,'Suggested titles');
+ assert.equal($('identify-film-status').textContent,'AI title suggestions');
  assert.equal(c.identifySignature,'q=Warsaw+sewers&country=Poland');
 });
 

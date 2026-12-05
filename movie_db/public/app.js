@@ -165,8 +165,8 @@ async function fetchPage(more,sequence){
   $('open-watchlist').setAttribute('aria-pressed',String($('list').value==='to-watch'));
   $('empty').querySelector('h3').textContent = $('list').value && !selectedSaved.size ? selectedLabel+' is empty' : 'No titles found';
   $('empty').querySelector('p').textContent = $('list').value && !selectedSaved.size ? 'Choose All titles and add a film to '+selectedLabel+'.' : $('provider').value==='none'?'Select one or more providers to see titles.':'Try another title or change your filters.';
-  if(smartPhase==='edited'){$('empty').querySelector('h3').textContent='Ready to search';$('empty').querySelector('p').textContent='Press Find matches to search your updated description.';}
-  else if(smartPhase==='error'){$('empty').querySelector('h3').textContent='Search could not finish';$('empty').querySelector('p').textContent='Try Find matches again, or clear I-search to browse the collection.';}
+  if(smartPhase==='edited'){$('empty').querySelector('h3').textContent='Ready to search';$('empty').querySelector('p').textContent='Choose Search my catalog to look for your updated clue.';}
+  else if(smartPhase==='error'){$('empty').querySelector('h3').textContent='Search could not finish';$('empty').querySelector('p').textContent='Try Search my catalog again, or clear your description to browse the collection.';}
   else if(smartPhase==='complete'&&!rows.length){$('empty').querySelector('h3').textContent='No matches found';$('empty').querySelector('p').textContent='Try another description or change your filters.';}
   $('empty').hidden = smartBusy || data.total !== 0; if(!more)$('grid').replaceChildren();
   for (const movie of rows) {
@@ -502,7 +502,7 @@ async function runFilmIdentification(){
    }
    return row;
   }));
-  status.textContent=data.guesses.length?'Suggested titles':'No likely title found.';
+  status.textContent=data.guesses.length?'AI title suggestions':'No likely title found.';
  }catch(error){if(isCurrent()){identifySignature='';status.textContent=error.message;}}
  finally{
   identifyBusy=false;
