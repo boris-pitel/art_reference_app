@@ -476,6 +476,7 @@ async function runFilmIdentification(){
   const {response,data}=await frameSearchResponse('/api/isearch?'+params,{method:'POST',headers:{'Content-Type':'application/json'}});
   if(!isCurrent())return;
   if(!response.ok)throw new Error(data.error||'Could not identify the film.');
+  if(data.outOfScope){status.textContent='This search is for films and series. Try a title, a scene, or a film-related clue.';return;}
   const labels={match:'In Frame',ambiguous:'Multiple catalog entries',unmatched:'No verified catalog match',filtered:'In Frame, outside the selected filters'};
   const ordered=[
    ...data.guesses.filter(guess=>guess.catalogStatus==='match'),

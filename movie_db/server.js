@@ -256,7 +256,8 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         try {
           const {workId,members}=browsing.groups();
           if(identifying){
-            const guesses=await identifyFilm(query,url.searchParams);
+            const {guesses,outOfScope}=await identifyFilm(query,url.searchParams);
+            if(outOfScope)return send(200,{guesses:[],outOfScope:true});
             const labels={actor:'Actor',director:'Director',year:'Year',country:'Production country',language:'Spoken language',genre:'Genre',
               type:'Type',provider:'Provider',access:'Access',list:'List',category:'Category',style:'Style',search:'Title search',author:'Literary source',excludeDocumentaries:'Exclude documentaries'};
             const excludedFilters=id=>Object.entries(labels).filter(([key])=>{

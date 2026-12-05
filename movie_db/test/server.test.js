@@ -42,7 +42,8 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
       {title:'Fixture film',year:2025,director:'Another Director',type:'film',reason:'A different film.'},
       ...Array.from({length:17},(_,index)=>({title:'Other film '+index,year:2024,director:'Director',type:'film',reason:'Another possibility.'})),
     ];
-    return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({guesses})}]}]});
+    const intent=identifyInput.query==='when was born poet Pushkin'?'out_of_scope':'title_search';
+    return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({intent,guesses})}]}]});
   }},pickExplanations:{apiKey:'fixture',async request(url,options){
     assert.equal(url,'https://api.openai.com/v1/responses');
     const body=JSON.parse(options.body);
@@ -101,6 +102,9 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     assert.equal(searched,null);
     const filteredGuess=(await identify('missing'))[0];
     assert.equal(filteredGuess.catalogStatus,'filtered');assert.deepEqual(filteredGuess.excludedBy,['Provider']);
+    const rejected=await fetch(base+'/api/isearch?'+new URLSearchParams({identify:'1',q:'when was born poet Pushkin'}),{method:'POST',headers:{Origin:base,'Content-Type':'application/json'}});
+    assert.equal(rejected.status,200);
+    assert.deepEqual(await rejected.json(),{guesses:[],outOfScope:true});
     const page=await (await fetch(base+'/api/browse?limit=1')).json();assert.equal(page.movies.length,1);assert.equal(page.total,1);assert.equal(page.movies[0].description,undefined);assert.equal(page.movies[0].subjects,undefined);
     assert.equal((await (await fetch(base+'/api/browse?ids=')).json()).total,0);
     assert.deepEqual((await (await fetch(base+'/api/people?kind=director&q=Dire')).json()).names,['Director']);

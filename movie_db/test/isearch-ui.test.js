@@ -65,6 +65,13 @@ test('film identification can run before I-search and sends the selected filters
  assert.equal(nodes['intelligent-submit'].disabled,false);
 });
 
+test('an unrelated question shows film-search guidance instead of suggestions',async()=>{
+ const {context,nodes}=setup(async()=>({ok:true,json:async()=>({outOfScope:true,guesses:[]})}));
+ context.$('isearch').value='when was born poet Pushkin';
+ await context.runFilmIdentification();
+ assert.match(nodes['identify-film-status'].textContent,/This search is for films and series/);
+});
+
 test('plot fallback retrieves candidates and checks their plot evidence in one action',async()=>{
  const requests=[];
  const {context,nodes}=setup(async(url,options)=>{
