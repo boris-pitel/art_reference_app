@@ -40,6 +40,7 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
       {title:'Missing film',year:2024,director:'Director',type:'film',reason:'A second possibility.'},
       {title:'Fixture film',year:2025,director:'director',type:'film',reason:'The year was off by one.'},
       {title:'Fixture film',year:2025,director:'Another Director',type:'film',reason:'A different film.'},
+      ...Array.from({length:17},(_,index)=>({title:'Other film '+index,year:2024,director:'Director',type:'film',reason:'Another possibility.'})),
     ];
     return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({guesses})}]}]});
   }},pickExplanations:{apiKey:'fixture',async request(url,options){
@@ -77,6 +78,7 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     assert.equal(identifyBody,undefined);
     assert.equal(payload.model,'gpt-6.1-terra');
     assert.equal(payload.temperature,0);
+    assert.equal(payload.text.format.schema.properties.guesses.maxItems,20);
     assert.equal((await fetch(base+'/api/isearch?identify=1&preview=1&q=clue',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'}})).status,400);
     assert.equal(identifyBody,undefined);
     assert.deepEqual(JSON.parse(payload.input),{query:'a story I remember',filters:{director:'Director',language:'French'}});
@@ -87,6 +89,7 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
       return (await response.json()).guesses;
     };
     const identified=await identify('test');
+    assert.equal(identified.length,20);
     assert.deepEqual(identifyBody,payload);
     assert.deepEqual(identifyInput,{query:'a story I remember',filters:{director:'Director',language:'French'}});
     assert.equal(identified[0].movieId,movieId);assert.equal(identified[0].catalogStatus,'match');
