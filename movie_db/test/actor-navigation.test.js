@@ -9,7 +9,7 @@ test('actor navigation clears list, style and search restrictions',()=>{
  nodes['exclude-documentaries']={checked:true};
  nodes['exact-title']={checked:true};
  const remembered=[];
- const context={recentSearches:{rememberName:(...args)=>remembered.push(args)},navigation:null,controls,$:id=>nodes[id],clearIntelligentSearch(){cleared=true;},document:{querySelectorAll:()=>[]},renderStyleDirectors(){},render(){rendered=true;}};
+ const context={recentSearches:{rememberName:(...args)=>remembered.push(args)},navigation:null,controls,$:id=>nodes[id],clearIntelligentSearch(){cleared=true;},setIntelligentSearchOpen(open){assert.equal(open,false);},document:{querySelectorAll:()=>[]},renderStyleDirectors(){},render(){rendered=true;}};
  const source=readFileSync(new URL('../public/app.js',import.meta.url),'utf8').split('function browseActor(name)')[1].split('function actorLinks')[0];
  vm.runInNewContext('function browseActor(name)'+source,context);context.browseActor('Roger Vadim');
  assert.deepEqual(remembered,[['actor','Roger Vadim']]);

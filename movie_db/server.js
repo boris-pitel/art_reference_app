@@ -32,6 +32,28 @@ import {ensureDirectors,syncDirectors} from './core/directors.js';
 import {createJellyfin} from './core/jellyfin.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
+const libraryTabs = [
+  ['downloads', '/downloads', 'Downloads'],
+  ['browse', '/', 'Browse'],
+  ['description', '/?view=description', 'Find a film by description'],
+  ['to-watch', '/?list=to-watch', 'To Watch'],
+  ['recommendations', '/?list=recommendations', 'Recommendations'],
+  ['learning', '/learning', 'Learning'],
+  ['classical', '/classical', 'Classical Music'],
+];
+
+function renderLibraryTabs(html, url) {
+  const list = url.searchParams.get('list');
+  let active = url.pathname.slice(1);
+  if (!active) {
+    active = url.searchParams.get('view') === 'description' || url.searchParams.get('isearch')?.trim()
+      ? 'description' : ['to-watch', 'recommendations'].includes(list) ? list : 'browse';
+  }
+  const links = libraryTabs.map(([id, href, label]) =>
+    `<a id="tab-${id}" href="${href}"${id === active ? ' aria-current="page"' : ''}>${label}</a>`);
+  return html.replace('<!-- library tabs -->', links.join('\n'));
+}
+
 export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),options={}) {
   const searchIndexPath=options.searchIndexPath??resolve(root,'data/isearch.sqlite');
   const themeProfilesPath=options.themeProfilesPath??resolve(dirname(databasePath),'theme-profiles.sqlite');
@@ -355,7 +377,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         }
         return send(200, { movies, providers: [...db.prepare('SELECT * FROM providers ORDER BY name').all(),...(synologyIds.size?[synologyProvider]:[])] });
       }
-      if(url.pathname==='/downloads')return send(200,await readFile(resolve(root,'public/downloads.html')),'text/html; charset=utf-8');
+      if(url.pathname==='/downloads')return send(200,renderLibraryTabs(await readFile(resolve(root,'public/downloads.html'),'utf8'),url),'text/html; charset=utf-8');
       if(url.pathname==='/downloads.js')return send(200,await readFile(resolve(root,'public/downloads.js')),'text/javascript; charset=utf-8');
       if(url.pathname==='/admin.js')return send(200,await readFile(resolve(root,'public/admin.js')),'text/javascript; charset=utf-8');
       if(url.pathname==='/admin.css')return send(200,await readFile(resolve(root,'public/admin.css')),'text/css; charset=utf-8');
@@ -386,6 +408,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       const files = { '/classical':['classical.html','text/html'], '/learning':['learning.html','text/html'],'/learning.js':['learning.js','text/javascript'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/people-hints.js':['people-hints.js','text/javascript'], '/recent-searches.js':['recent-searches.js','text/javascript'], '/view-history.js':['view-history.js','text/javascript'], '/detail-history.js':['detail-history.js','text/javascript'], '/catalogue.js': ['catalogue.js', 'text/javascript'], '/styles.js': ['styles.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
       if (!files[url.pathname]) return send(404, { error: 'Not found' });
       const [file, type] = files[url.pathname];
+      if(type==='text/html')return send(200,renderLibraryTabs(await readFile(resolve(root,'public',file),'utf8'),url),'text/html; charset=utf-8');
       return send(200, await readFile(resolve(root, 'public', file)), `${type}; charset=utf-8`);
     } catch (error) { if(error.statusCode)return send(error.statusCode,{error:error.message});console.error(error); send(500, { error: 'Unable to load catalogue' }); }
   });

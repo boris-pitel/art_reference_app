@@ -3,24 +3,21 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Frame — Your movie library</title><link rel="stylesheet" href="/style.css"></head>
 <body class="frame-browse">
 <div id="frame-startup" class="frame-activity" role="status"><span aria-hidden="true">⏳</span> Loading your collection…</div>
-<header class="topbar">
+<header class="topbar library-header">
   <a class="brand" href="/" aria-label="Frame home"><span class="brand-mark" aria-hidden="true">F</span> Frame</a>
   <nav class="library-nav" aria-label="Library sections">
-    <a id="downloads-link" href="/downloads">Downloads</a>
-    <a id="admin-link" href="/admin" hidden>Admin</a>
-    <a href="/" aria-current="page">Browse</a>
-    <button id="intelligent-toggle" class="intelligent-toggle" type="button" aria-expanded="false" aria-controls="intelligent-form">Find a film by description</button>
-    <button id="open-watchlist" type="button" class="watchlist-shortcut">To Watch</button>
-    <button id="open-recommendations" type="button" class="watchlist-shortcut" title="Your private recommendations">My recommendations</button>
-    <a href="/learning">Learning</a><a href="/classical">Classical Music</a>
-    <a id="account-link" href="/login" hidden>Sign in</a><button id="account-signout" type="button" class="text-button" hidden>Sign out</button>
+    <!-- library tabs -->
   </nav>
+  <div class="library-account">
+    <a id="admin-link" href="/admin" hidden>Admin</a>
+    <a id="account-link" href="/login" hidden>Sign in</a><button id="account-signout" type="button" class="text-button" hidden>Sign out</button>
+  </div>
 </header>
 <main>
 <section class="catalogue" aria-label="Movie catalogue">
   <aside id="download-review-notice" class="download-review-notice" role="status" hidden><strong id="download-review-count"></strong><span>Confirm the film title to finish adding it to your library.</span><a id="download-review-link" href="/downloads">Review download ↗</a></aside>
   <div class="browse-heading">
-    <div><p class="eyebrow">THE FILM LIBRARY</p><h1>Find your next film.</h1><p id="watchlist-owner" class="watchlist-owner" hidden></p></div>
+    <div><p class="eyebrow">THE FILM LIBRARY</p><h1 id="library-heading">Find your next film.</h1><p id="watchlist-owner" class="watchlist-owner" hidden></p></div>
     <p class="catalogue-count"><strong id="collection-count">—</strong> titles <span id="provider-label">/ All providers</span></p>
   </div>
 <form id="intelligent-form" class="intelligent-form" hidden>
@@ -58,10 +55,11 @@
 <template id="director-filter"><label class="director-search">Director<input id="director" type="search" placeholder="Search director…" aria-label="Search by director" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="director-hints" autocomplete="off"><span id="director-hints" role="listbox" aria-label="Director suggestions" hidden></span></label></template>
 <template id="actor-filter"><label class="director-search actor-search">Actor<input id="actor" type="search" placeholder="Search actor…" aria-label="Search by actor" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="actor-hints" autocomplete="off"><span id="actor-hints" role="listbox" aria-label="Actor suggestions" hidden></span></label></template>
 <template id="author-filter"><label class="director-search author-search">Based on works by<input id="author" type="search" placeholder="For example, Strugatsky or Dostoevsky…" aria-label="Based on works by" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="author-hints" autocomplete="off"><span id="author-hints" role="listbox" aria-label="Source author suggestions" hidden></span><small class="author-filter-note">Type a name and press Enter, or choose a suggestion. Literary-source credits may be incomplete.</small></label></template>
-<p id="watch-status" role="status" aria-live="polite" hidden></p><div class="results-bar"><p id="results" role="status" aria-live="polite">Loading your collection…</p><button id="reset" class="text-button" hidden>Clear filters ↗</button></div>
+<p id="watch-status" role="status" aria-live="polite" hidden></p><div id="film-catalog-results"><div class="results-bar"><p id="results" role="status" aria-live="polite">Loading your collection…</p><button id="reset" class="text-button" hidden>Clear filters ↗</button></div>
 <div class="category-toolbar"><label>Category<select id="category" aria-label="Category"><option value="">All categories</option></select></label><button id="manage-categories" type="button" class="text-button">Manage categories</button><button id="categorize-results" type="button" class="text-button" disabled>Add results to category</button></div>
 <div class="results-sort"><label>Sort by<select id="sort" aria-label="Sort by"><option value="title">Title A–Z</option><option value="newest">Release year: newest first</option><option value="oldest">Release year: oldest first</option><option value="checked-newest">Catalogue check: newest first</option><option value="checked-oldest">Catalogue check: oldest first</option></select></label></div>
 <section id="plot-matches-section" aria-labelledby="plot-matches-heading" hidden><h2 class="search-results-heading" id="plot-matches-heading" tabindex="-1">Plot matches</h2><div id="plot-grid" class="grid"></div></section><h2 class="search-results-heading" id="more-results-heading" hidden>More results</h2><div id="grid" class="grid"></div><div class="load-more"><button id="load-more" hidden>Show more titles</button></div><div id="empty" class="empty" hidden><span>◌</span><h3>No titles found</h3><p>Try another title or change your filters.</p><button id="empty-reset">Reset filters</button></div>
+</div>
 <div id="error" class="empty" hidden><h3>Couldn’t load your collection</h3><p id="error-message">Please try again.</p><button id="retry">Try again</button></div>
 </section>
 <footer><span class="brand-small">FRAME / THE MOVIE LIBRARY</span><span>Availability varies by region. Follow provider links to check access.</span></footer>

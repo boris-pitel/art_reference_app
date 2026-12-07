@@ -71,7 +71,7 @@ async function showCategories(target=null){
   for(const c of data.categories){const row=el('div',null,'category-row'),name=el('strong',`${c.name} (${c.count})`);row.append(name);
    const button=el('button',target?.movieId?(c.contains?'Remove film':'Add film'):target?'Add all results':'View films');button.type='button';
    button.onclick=async()=>{button.disabled=true;try{
-    if(!target){navigation?.push();dialog.close();reset();$('category').value=String(c.id);render();return;}
+    if(!target){navigation?.push();dialog.close();setIntelligentSearchOpen(false);reset();$('category').value=String(c.id);render();return;}
     const removing=!!(target.movieId&&c.contains),result=await categoryWrite(`/api/categories/${c.id}/items`,removing?'DELETE':'PUT',target.movieId?{movieIds:[target.movieId]}:{filterQuery:target.filterQuery});
     status.textContent=removing?`Removed from ${c.name}.`:`Added ${result.added} ${result.added===1?'film':'films'} to ${c.name}.`;
     await refreshCategories();if($('category').value)render();await draw();
@@ -89,7 +89,7 @@ async function refreshDownloadNotice(){
  try{
   const response=await frameFetch('/api/downloads',undefined,{background:true});if(!response.ok)return;
   const data=await response.json(),waiting=(data.jobs||[]).filter(job=>job.stage==='review');
-  const notice=$('download-review-notice'),link=$('downloads-link');if(!notice||!link)return;
+  const notice=$('download-review-notice'),link=$('tab-downloads');if(!notice||!link)return;
   notice.hidden=!waiting.length;link.textContent=waiting.length?`Downloads · ${waiting.length} to review`:'Downloads';
   if(waiting.length){$('download-review-count').textContent=`${waiting.length} ${waiting.length===1?'download needs':'downloads need'} your review`;$('download-review-link').href='/downloads#download-'+waiting[0].hash;}
  }catch{/* Import status must not interrupt browsing or personal search. */}
@@ -117,8 +117,9 @@ async function load() {
     styleSelection=params.get('styleDirectors')||'';
     renderStyleDirectors();
     if ($('style').value) document.querySelector('.filter-drawer').open = true;
-    render();
-    if ($('isearch').value.trim()) { setIntelligentSearchOpen(true); runIntelligentSearch(); }
+    setIntelligentSearchOpen(params.get('view')==='description'||!!$('isearch').value.trim());
+    if ($('isearch').value.trim()) runIntelligentSearch();
+    else render();
     if (/^\d+$/.test(params.get('movie') || '')) showDetails(Number(params.get('movie')),{restoring:true});
   } catch (error) { $('frame-startup')?.remove(); $('error').hidden = false; $('error-message').textContent = error.message; $('results').textContent = 'Collection unavailable'; }
 }
@@ -127,7 +128,12 @@ function render(more=false,delay=120){
  if(smartPhase!=='complete'){resetPickExplanations();resetPlotMatches();}
  $('categorize-results').disabled=true;
  clearTimeout(browseTimer);browseController?.abort();const sequence=++browseSequence;
+ updateLibraryTab();
+ const descriptionOpen=!$('intelligent-form').hidden;
+ const awaitingDescription=descriptionOpen&&smartResults===null;
+ $('film-catalog-results').hidden=awaitingDescription;
  if(!more){catalogue=[];$('grid').replaceChildren();$('plot-grid').replaceChildren();updatePlotSections();$('load-more').hidden=true;$('empty').hidden=true;}
+ if(awaitingDescription){$('results').textContent='';updateBrowseUrl();$('frame-startup')?.remove();return;}
  $('results').textContent=smartBusy?'Searching by meaning…':'Loading titles…';browseTimer=setTimeout(()=>fetchPage(more,sequence),delay);
 }
 async function fetchPage(more,sequence){
@@ -152,17 +158,13 @@ async function fetchPage(more,sequence){
   syncProviderOptions();
   const selectedProviders=providerIds($('provider').value);
   $('provider-label').textContent='/ '+($('provider').value==='none'?'No providers':selectedProviders.length===providerList.length?'All providers':selectedProviders.length?providerList.filter(p=>selectedProviders.includes(p.id)).map(p=>p.name).join(' · '):'All providers');
-  $('reset').hidden = !$('category').value && !$('style').value && !$('isearch').value.trim() && !$('list').value && !query && !director && !actor && !$('provider').value && !$('type').value && !$('genre').value && !$('country').value && !$('year').value && $('sort').value === 'title';
+  $('reset').hidden = !$('category').value && !$('style').value && !$('isearch').value.trim() && !query && !director && !actor && !$('provider').value && !$('type').value && !$('genre').value && !$('country').value && !$('year').value && $('sort').value === 'title';
   if($('exclude-documentaries').checked||$('exact-title').checked||$('access').value)$('reset').hidden=false;
   if($('author').value.trim())$('reset').hidden=false;
   if($('language').value)$('reset').hidden=false;
   $('list').options[1].textContent = `To Watch (${watchlist.size})`;
   $('list').options[2].textContent = `My recommendations (${recommendations.size})`;
-  $('open-recommendations').textContent=`My recommendations (${recommendations.size})`;
-  $('open-recommendations').setAttribute('aria-pressed',String($('list').value==='recommendations'));
   const selectedSaved=$('list').value==='recommendations'?recommendations:watchlist,selectedLabel=$('list').value==='recommendations'?'My recommendations':'To Watch';
-  $('open-watchlist').textContent = `To Watch (${watchlist.size})`;
-  $('open-watchlist').setAttribute('aria-pressed',String($('list').value==='to-watch'));
   $('empty').querySelector('h3').textContent = $('list').value && !selectedSaved.size ? selectedLabel+' is empty' : 'No titles found';
   $('empty').querySelector('p').textContent = $('list').value && !selectedSaved.size ? 'Choose All titles and add a film to '+selectedLabel+'.' : $('provider').value==='none'?'Select one or more providers to see titles.':'Try another title or change your filters.';
   if(smartPhase==='edited'){$('empty').querySelector('h3').textContent='Ready to search';$('empty').querySelector('p').textContent='Choose Search my catalog to look for your updated clue.';}
@@ -192,16 +194,20 @@ async function fetchPage(more,sequence){
   }
   $('load-more').hidden = catalogue.length >= data.total;
   $('load-more').textContent = `Show more titles (${catalogue.length} of ${data.total})`;
+  updateBrowseUrl();
+  if(!smartBusy)$('frame-startup')?.remove();
+ }catch(error){if(error.name==='AbortError'||sequence!==browseSequence)return;$('frame-startup')?.remove();$('results').textContent=error.message;$('error').hidden=false;$('error-message').textContent=error.message;}
+}
+function updateBrowseUrl(){
   const params = new URLSearchParams(); controls.forEach(id => { if ($(id).value && !(id === 'sort' && $(id).value === 'title')) params.set(id,$(id).value); });
+  if (!$('intelligent-form').hidden) params.set('view','description');
   if($('exclude-documentaries').checked)params.set('excludeDocumentaries','1');
   if($('exact-title').checked)params.set('exactTitle','1');
   if ($('style').value && styleSelection) params.set('styleDirectors',styleSelection);
   if (openMovieId != null) params.set('movie',String(openMovieId));
   history.replaceState(history.state,'',location.pathname + (params.size ? '?' + params : ''));
-  if(!smartBusy)$('frame-startup')?.remove();
- }catch(error){if(error.name==='AbortError'||sequence!==browseSequence)return;$('frame-startup')?.remove();$('results').textContent=error.message;$('error').hidden=false;$('error-message').textContent=error.message;}
 }
-function reset() { styleSelection=''; clearIntelligentSearch(false); $('exclude-documentaries').checked=false; $('exact-title').checked=false; document.querySelectorAll('[role=listbox]').forEach(n=>n.hidden=true); document.querySelectorAll('[role=combobox]').forEach(n=>{n.setAttribute('aria-expanded','false');n.removeAttribute('aria-activedescendant');}); controls.forEach(id => $(id).value = id === 'sort' ? 'title' : ''); renderStyleDirectors(); render(); }
+function reset(preserveList=false) { styleSelection=''; clearIntelligentSearch(false); $('exclude-documentaries').checked=false; $('exact-title').checked=false; document.querySelectorAll('[role=listbox]').forEach(n=>n.hidden=true); document.querySelectorAll('[role=combobox]').forEach(n=>{n.setAttribute('aria-expanded','false');n.removeAttribute('aria-activedescendant');}); controls.filter(id=>id!=='list'||!preserveList).forEach(id => $(id).value = id === 'sort' ? 'title' : ''); renderStyleDirectors(); render(); }
 let similarityModePreference=new URLSearchParams(location.search).get('compare')==='themes'?'themes':'story';
 function similarFilms(movie,request){
  const section=el('section',null,'similar-films');
@@ -388,7 +394,8 @@ $('details').addEventListener('cancel',event=>{if(navigation?.canGoBack||detailH
 $('details').addEventListener('close',()=>{if(restoringView||$('details').open)return; similarController?.abort();openMovieId = null;detailRequest=detailHistory.close();updateDetailCloseButton();const url = new URL(location.href); url.searchParams.delete('movie'); history.replaceState(history.state,'',url.pathname + url.search); });
 $('details').addEventListener('click',event => { if (event.target === $('details')) { const box = $('details').getBoundingClientRect(); if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) closeDetails(); } });
 controls.filter(id=>!['isearch','style','list','provider'].includes(id)).forEach(id => $(id).addEventListener(['search','director','actor'].includes(id) ? 'input' : 'change',()=>{ render(false,['director','actor'].includes(id)?350:120); if(smartResults || smartBusy) scheduleIntelligentSearch(); }));
-$('reset').onclick = reset; $('empty-reset').onclick = reset; $('retry').onclick = load;
+$('reset').onclick = $('empty-reset').onclick = () => reset($('intelligent-form').hidden);
+$('retry').onclick = load;
 $('load-more').onclick = () => { visibleLimit += 48; render(true); };
 initializeViewNavigation();
 load();
@@ -619,13 +626,22 @@ $('isearch').addEventListener('input',()=>{
  if(smartResults||smartBusy){if(!$('isearch').value.trim()){clearIntelligentSearch();return;}smartSequence++;smartController?.abort();smartResults=[];smartPhase='edited';smartBusy=false;$('intelligent-submit').disabled=false;$('intelligent-status').hidden=false;$('intelligent-status').textContent='Search again to update the results.';render();}
 });
 
-function setIntelligentSearchOpen(open, focus=false) {
- $('intelligent-form').hidden = !open;
- $('intelligent-toggle').setAttribute('aria-expanded', String(open));
- $('intelligent-toggle').textContent = open ? 'Hide film search' : 'Find a film by description';
- if (open && focus) $('isearch').focus();
+function updateLibraryTab(){
+ const list=$('list').value;
+ const active=!$('intelligent-form').hidden?'description':['to-watch','recommendations'].includes(list)?list:'browse';
+ const headings={browse:'Find your next film.',description:'Find a film by description','to-watch':'To Watch',recommendations:'Recommendations'};
+ $('library-heading').textContent=headings[active];
+ document.title=active==='browse'?'Frame — Your movie library':'Frame — '+headings[active];
+ for(const id of Object.keys(headings)){
+  if(id===active)$('tab-'+id).setAttribute('aria-current','page');
+  else $('tab-'+id).removeAttribute('aria-current');
+ }
 }
-$('intelligent-toggle').onclick = () => setIntelligentSearchOpen($('intelligent-form').hidden, true);
+function setIntelligentSearchOpen(open) {
+ $('intelligent-form').hidden = !open;
+ $('search').placeholder=open?'Filter by title…':'Search titles…';
+ updateLibraryTab();
+}
 
 styles.forEach(style=>option($('style'),style.id,style.name));
 function renderStyleDirectors(){
@@ -661,8 +677,6 @@ async function changeCatalogueList(){
  }else{render();if(smartResults||smartBusy)scheduleIntelligentSearch();}
 }
 $('list').addEventListener('change',changeCatalogueList);
-$('open-recommendations').onclick=()=>{$('list').value=$('list').value==='recommendations'?'':'recommendations';return changeCatalogueList();};
-$('open-watchlist').onclick=()=>{$('list').value=$('list').value==='to-watch'?'':'to-watch';return changeCatalogueList();};
 
 function browseDirector(name){
  navigation?.push();
@@ -670,6 +684,7 @@ function browseDirector(name){
  $('exact-title').checked=false;
  if($('details').open)$('details').close();
  openMovieId=null;clearIntelligentSearch(false);styleSelection='';
+ setIntelligentSearchOpen(false);
  controls.forEach(id=>$(id).value=id==='sort'?'title':'');
  recentSearches.rememberName('director',name);
  $('director').value=name;
@@ -690,6 +705,7 @@ function browseActor(name){
  $('exact-title').checked=false;
  if($('details').open)$('details').close();
  openMovieId=null;clearIntelligentSearch(false);styleSelection='';
+ setIntelligentSearchOpen(false);
  controls.forEach(id=>$(id).value=id==='sort'?'title':'');
  recentSearches.rememberName('actor',name);
  $('actor').value=name;
@@ -745,7 +761,7 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape')document.que
 
 // Preserve view nodes, including similar-film controls and results, across drill-downs.
 function captureView(){
- const properties={};for(const id of ['results','load-more','empty','reset','error','error-message','intelligent-status','intelligent-clear','intelligent-submit','intelligent-toggle','intelligent-form','categorize-results','provider-label','watch-status']){const node=$(id);properties[id]={hidden:node.hidden,disabled:node.disabled};if(!['empty','intelligent-form','error'].includes(id))properties[id].text=node.textContent;}
+ const properties={};for(const id of ['results','load-more','empty','reset','error','error-message','intelligent-status','intelligent-clear','intelligent-submit','intelligent-form','film-catalog-results','categorize-results','provider-label','watch-status']){const node=$(id);properties[id]={hidden:node.hidden,disabled:node.disabled};if(!['empty','intelligent-form','film-catalog-results','error'].includes(id))properties[id].text=node.textContent;}
  const identificationResults=[...$('identify-film-results').childNodes];
  const identificationPending=identifyBusy&&!identificationResults.length;
  return {values:Object.fromEntries(controls.map(id=>[id,$(id).value])),checks:[$('exclude-documentaries').checked,$('exact-title').checked],drawer:document.querySelector('.filter-drawer').open,

@@ -173,6 +173,15 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     const homeHtml=await home.text();
     assert.match(homeHtml,/Your movie library/);
     assert.match(homeHtml,/id="frame-startup"[^>]+role="status".*Loading your collection/);
+    const tabs=[['downloads','/downloads'],['browse','/'],['description','/?view=description'],
+      ['to-watch','/?list=to-watch'],['recommendations','/?list=recommendations'],['learning','/learning'],['classical','/classical']];
+    for(const [active,path] of tabs){
+      const html=path==='/'?homeHtml:await (await fetch(base+path)).text();
+      const nav=html.match(/<nav class="library-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+      assert.ok(nav,path+' has library navigation');
+      assert.deepEqual([...nav.matchAll(/id="tab-([^"]+)" href="([^"]+)"/g)].map(([,id,href])=>[id,href]),tabs);
+      assert.deepEqual([...nav.matchAll(/id="tab-([^"]+)"[^>]+aria-current="page"/g)].map(([,id])=>id),[active]);
+    }
     const detailHistory=await fetch(base+'/detail-history.js');assert.equal(detailHistory.status,200);
     const viewHistory=await fetch(base+'/view-history.js');assert.equal(viewHistory.status,200);assert.match(await viewHistory.text(),/createViewHistory/);
     assert.match(detailHistory.headers.get('content-type'),/text\/javascript/);

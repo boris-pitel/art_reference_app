@@ -343,3 +343,29 @@
 .film-suggestion strong { display: block; margin-bottom: 6px; }
 .film-suggestion-status { color: var(--muted); font-size: 12px; font-weight: 600; }
 .film-suggestion-status.verified { color: var(--accent); }
+.topbar.library-header { height: auto; min-height: 76px; gap: 16px; padding-block: 12px; }
+.library-header .library-nav { flex-wrap: wrap; gap: 6px; }
+.library-header .library-nav > a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  text-align: center;
+}
+.library-header .library-nav > a:hover { color: var(--text); background: var(--panel); }
+.library-header .library-nav > a[aria-current="page"] {
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  background: var(--panel);
+  color: var(--accent);
+  font-weight: 700;
+}
+.library-account { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.library-account:has(> :not([hidden])) { flex-shrink: 0; }
+.library-account:not(:has(> :not([hidden]))) { display: none; }
+@media (max-width: 650px) {
+  .library-header .library-nav > a, .library-header .library-nav > a[aria-current="page"] { padding-inline: 6px; }
+}
