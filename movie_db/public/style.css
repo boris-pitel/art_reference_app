@@ -374,6 +374,7 @@ body[data-search-view="description"] .browse-controls { grid-template-columns: m
   font-weight: 700;
 }
 .library-account { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.account-email { color: var(--muted, #8a8a8a); max-width: 28ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .library-account:has(> :not([hidden])) { flex-shrink: 0; }
 .library-account:not(:has(> :not([hidden]))) { display: none; }
 @media (max-width: 650px) {

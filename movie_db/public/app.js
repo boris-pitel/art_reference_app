@@ -61,7 +61,7 @@ function frameSearchResponse(url, options) {
   return frameFetch(url, options, {read: async response => ({response, data: await response.json()})});
 }
 async function json(url) { return frameFetch(url,undefined,{read:async response=>{if (!response.ok) { const data=await response.json().catch(()=>({}));throw new Error(data.error || 'The catalogue could not be loaded.'); } return response.json();}}); }
-async function refreshAccount(){try{const data=await json('/api/auth/session');recentSearches.setScope(data.user?.email);if(data.mode==='cloudflare')return;$('account-link').hidden=!!data.user;$('account-signout').hidden=!data.user;}catch{}}
+async function refreshAccount(){try{const data=await json('/api/auth/session');recentSearches.setScope(data.user?.email);const email=$('account-email');email.textContent=data.user?.email??'';email.title=email.textContent;email.hidden=!data.user?.email;if(data.mode==='cloudflare')return;$('account-link').hidden=!!data.user;$('account-signout').hidden=!data.user;}catch{}}
 $('account-signout').onclick=async()=>{try{await categoryWrite('/api/auth/logout','POST');location.assign('/login');}catch(error){$('account-signout').textContent=error.message;}};
 refreshAccount();
 async function categoryWrite(url,method,body={}){const response=await frameFetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),data=await response.json();if(response.status===405)throw Error('Frame needs a server restart to enable Categories. Run restart-frame-categories.cmd as administrator, then refresh this page.');if(!response.ok)throw Error(data.error||'Could not update category.');return data;}
