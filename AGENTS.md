@@ -18,3 +18,10 @@ Reference and Frame. Unless the user asks otherwise:
   Never force-push, rewrite shared history, or merge to the release branch as an
   incidental part of saving work.
 - Report the commit, push status, relevant checks, and any uncommitted work.
+
+## Frame production deployments
+
+Deploy validated Frame changes to production by default unless the owner
+explicitly asks otherwise. Use `movie_db/MAC_HOSTING.md` for the production
+topology and rollback precautions. Verify the affected behavior after deploying
+and report the live revision.
