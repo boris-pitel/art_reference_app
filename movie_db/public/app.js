@@ -14,10 +14,8 @@ const recommendEmail = createRecommendEmail({fetcher:(url,options)=>frameFetch(u
 const inRecommendationsTab = () => $('list')?.value==='recommendations';
 const recentSearches=setupRecentSearches({titleInput:$('search'),intelligentInput:$('isearch'),onTitle:()=>{render();if(smartResults||smartBusy)scheduleIntelligentSearch();},onIntelligent:()=>submitFilmSearch()});
 fetch('/api/admin/access',{redirect:'manual'}).then(response=>response.ok?response.json():null).then(data=>{if(data?.canAdmin)$('admin-link').hidden=false;}).catch(()=>{});
-document.querySelector('.tools').insertBefore($('director-filter').content.cloneNode(true),$('provider').parentElement);
+for(const template of ['director-filter','actor-filter','author-filter'])$('more-people').append($(template).content.cloneNode(true));
 let directors = [], directorLabels = new Map(), actors = [], actorLabels = new Map();
-document.querySelector('.tools').insertBefore($('actor-filter').content.cloneNode(true),$('provider').parentElement);
-document.querySelector('.tools').insertBefore($('author-filter').content.cloneNode(true),$('provider').parentElement);
 let providerList=[];
 let styleSelection='';
 let watchlist = new Set(), watchBusy = new Set(), recommendations=new Set(), recommendationBusy=new Set();
@@ -65,7 +63,7 @@ async function refreshAccount(){try{const data=await json('/api/auth/session');r
 $('account-signout').onclick=async()=>{try{await categoryWrite('/api/auth/logout','POST');location.assign('/login');}catch(error){$('account-signout').textContent=error.message;}};
 refreshAccount();
 async function categoryWrite(url,method,body={}){const response=await frameFetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),data=await response.json();if(response.status===405)throw Error('Frame needs a server restart to enable Categories. Run restart-frame-categories.cmd as administrator, then refresh this page.');if(!response.ok)throw Error(data.error||'Could not update category.');return data;}
-async function refreshCategories(){const data=await json('/api/categories'),select=$('category'),selected=select.value;select.replaceChildren();option(select,'','All categories');for(const c of data.categories)option(select,String(c.id),`${c.name} (${c.count})`);select.value=selected;if(!select.value)select.value='';return data;}
+async function refreshCategories(){const data=await json('/api/categories'),select=$('category'),selected=select.value;select.replaceChildren();option(select,'','All');for(const c of data.categories)option(select,String(c.id),`${c.name} (${c.count})`);select.value=selected;if(!select.value)select.value='';return data;}
 function categoryButton(movie){const button=el('button','Categories','text-button movie-categories');button.type='button';button.setAttribute('aria-label',`Categories for ${movie.title}`);button.onclick=()=>showCategories({movieId:movie.id,title:movie.title});return button;}
 async function showCategories(target=null){
  const dialog=$('categories-dialog'),content=$('categories-content');content.replaceChildren();
@@ -108,10 +106,9 @@ async function load() {
     const [data,saved,recommended]=await Promise.all([json('/api/browse/meta'),json('/api/watchlist'),json('/api/recommendations'),refreshCategories().catch(()=>{})]);
     canIdentify=!!data.canIdentify;
     catalogueTotal=data.total;styleTotals=data.styleTotals;watchlist=new Set(saved.items.map(i=>i.movie_id));recommendations=new Set(recommended.items.map(i=>i.movie_id));
-    if(saved.user?.email){$('watchlist-owner').textContent=`Your private lists · ${saved.user.email}`;$('watchlist-owner').hidden=false;}
     for(const id of ['genre','country','language','year'])$(id).length=1;
     renderProviderOptions(data.providers);data.genres.forEach(g=>option($('genre'),g));option($('genre'),'unknown','Unknown / not listed');
-    data.countries.forEach(c=>option($('country'),c));option($('country'),'unknown');data.years.forEach(y=>option($('year'),String(y)));$('collection-count').textContent=catalogueTotal;
+    data.countries.forEach(c=>option($('country'),c));option($('country'),'unknown');data.years.forEach(y=>option($('year'),String(y)));
     (data.languages||[]).forEach(language=>option($('language'),language));option($('language'),'unknown','Not listed');
     const incoming = new URLSearchParams(location.search);
     libraryAccount=saved.user?.email||'';
@@ -122,11 +119,9 @@ async function load() {
     controls.forEach(id => { if (params.has(id)) $(id).value = id === 'genre' && params.get(id) !== 'unknown' ? genreName(params.get(id)) : id==='language'&&params.get(id)!=='unknown'?spokenLanguageLabel(params.get(id)):params.get(id); });
     const maxResults=params.get('maxResults');
     $('max-ai-results').value=/^[1-9]\d?$/.test(maxResults??'')?maxResults:'20';
-    if(['actor','director','author','language','country','year','type'].some(id=>params.get(id)))document.querySelector('.filter-drawer').open=true;
     if (!$('sort').value) $('sort').value = 'title';
     styleSelection=params.get('styleDirectors')||'';
     renderStyleDirectors();
-    if ($('style').value) document.querySelector('.filter-drawer').open = true;
     setIntelligentSearchOpen(['description','catalog-plot'].includes(section)?section:false);
     libraryReady=true;
     if (searchView==='catalog-plot'&&$('isearch').value.trim()) runIntelligentSearch();
@@ -139,7 +134,7 @@ function render(more=false,delay=120){
  if(smartPhase!=='complete'){resetPickExplanations();resetPlotMatches();}
  $('categorize-results').disabled=true;
  clearTimeout(browseTimer);browseController?.abort();const sequence=++browseSequence;
- updateLibraryTab();
+ updateLibraryTab();updateFilterChips();
  const awaitingSearch=searchView==='description'||(searchView==='catalog-plot'&&smartResults===null);
  $('film-catalog-results').hidden=awaitingSearch;
  if(!more){catalogue=[];$('grid').replaceChildren();$('plot-grid').replaceChildren();updatePlotSections();$('load-more').hidden=true;$('empty').hidden=true;}
@@ -164,14 +159,13 @@ async function fetchPage(more,sequence){
   $('sort').options[0].textContent = smartResults ? 'Best match' : 'Title A–Z';
   $('intelligent-clear').hidden = !$('isearch').value && !smartResults && !smartBusy;
   if (smartBusy) rows = [];
-  $('results').textContent = smartBusy ? 'Searching by meaning…' : `${data.total} ${data.total === 1 ? 'title' : 'titles'}${data.total !== catalogueTotal ? ` of ${catalogueTotal}` : ' in the collection'}`;
+  $('results').textContent = smartBusy ? 'Searching by meaning…' : `${data.total.toLocaleString()} ${data.total === 1 ? 'title' : 'titles'}${data.total !== catalogueTotal ? ` of ${catalogueTotal.toLocaleString()}` : ''}`;
   syncProviderOptions();
-  const selectedProviders=providerIds($('provider').value);
-  $('provider-label').textContent='/ '+($('provider').value==='none'?'No providers':selectedProviders.length===providerList.length?'All providers':selectedProviders.length?providerList.filter(p=>selectedProviders.includes(p.id)).map(p=>p.name).join(' · '):'All providers');
   $('reset').hidden = !$('category').value && !$('style').value && !$('isearch').value.trim() && !query && !director && !actor && !$('provider').value && !$('type').value && !$('genre').value && !$('country').value && !$('year').value && $('sort').value === 'title';
   if($('exclude-documentaries').checked||$('exact-title').checked||$('access').value)$('reset').hidden=false;
   if($('author').value.trim())$('reset').hidden=false;
   if($('language').value)$('reset').hidden=false;
+  updateFilterChips();
   $('list').options[1].textContent = `Favorites (${watchlist.size})`;
   $('list').options[2].textContent = `My recommendations (${recommendations.size})`;
   const selectedSaved=$('list').value==='recommendations'?recommendations:watchlist,selectedLabel=$('list').value==='recommendations'?'My recommendations':'Favorites';
@@ -419,6 +413,32 @@ controls.filter(id=>!['isearch','style','list','provider'].includes(id)).forEach
 $('reset').onclick = $('empty-reset').onclick = () => reset($('intelligent-form').hidden);
 $('retry').onclick = load;
 $('load-more').onclick = () => { visibleLimit += 48; render(true); };
+const chipLabels={genre:'Genre',year:'Year',country:'Country',language:'Language',type:'Type',access:'Access',style:'Style',director:'Director',actor:'Actor',author:'Based on',category:'Category'};
+function controlText(id){const control=$(id);return control.tagName==='SELECT'?(control.selectedOptions[0]?.textContent||control.value):control.value.trim();}
+function filterChip(text,clear){
+ const chip=el('button',null,'filter-chip');chip.type='button';chip.setAttribute('aria-label','Remove filter '+text);
+ chip.append(el('span',text),el('span','✕','filter-chip-x'));
+ chip.onclick=()=>{clear();render();if(smartResults||smartBusy)scheduleIntelligentSearch();};
+ return chip;
+}
+function updateFilterChips(){
+ const chips=[];
+ for(const [id,label] of Object.entries(chipLabels))if($(id).value.trim())chips.push(filterChip(`${label}: ${controlText(id)}`,()=>{$(id).value='';if(id==='style'){styleSelection='';renderStyleDirectors();}}));
+ if($('provider').value){syncProviderOptions();chips.push(filterChip('Providers: '+$('provider-summary').textContent,()=>{$('provider').value='';syncProviderOptions();}));}
+ if($('exclude-documentaries').checked)chips.push(filterChip('No documentaries',()=>{$('exclude-documentaries').checked=false;}));
+ $('filter-chip-list').replaceChildren(...chips);
+ $('filter-chips').hidden=!chips.length&&$('reset').hidden;
+ document.querySelectorAll('.filter-pill').forEach(pill=>pill.classList.toggle('is-active',!!pill.querySelector('select')?.value&&!pill.closest('.results-actions')));
+ $('provider-panel').classList.toggle('is-active',!!$('provider').value);
+ const more=['director','actor','author'].filter(id=>$(id).value.trim()).length+($('exclude-documentaries').checked?1:0);
+ document.querySelector('.filter-drawer>summary').textContent=more?`+ More filters (${more})`:'+ More filters';
+}
+// Filter menus behave like dropdowns: one open at a time, closed by Escape or a click elsewhere.
+document.addEventListener('click',event=>{if(event.target===$('search'))return;for(const pop of document.querySelectorAll('.filter-pop[open],.title-search .recent-searches[open]'))if(!pop.contains(event.target))pop.open=false;});
+document.addEventListener('keydown',event=>{if(event.key!=='Escape')return;const open=document.querySelector('.filter-pop[open]');if(open){open.open=false;open.querySelector('summary')?.focus();}});
+$('search').addEventListener('focus',()=>{const menu=document.querySelector('.title-search .recent-searches');if(menu&&!$('search').value&&recentSearches.recentNames('title').length)menu.open=true;});
+$('search').addEventListener('input',()=>{const menu=document.querySelector('.title-search .recent-searches');if(menu)menu.open=false;});
+
 initializeViewNavigation();
 load();
 
@@ -684,7 +704,11 @@ function setIntelligentSearchOpen(view) {
  $('identify-film-controls').hidden=$('identify-film-output').hidden=!ai||!canIdentify;
  $('identify-unavailable').hidden=!ai||canIdentify;
  $('intelligent-help').hidden=$('catalog-search-controls').hidden=!catalog;
- $('catalog-plot-entry').hidden=!!view;
+ for(const [id,mode] of [['mode-title',false],['mode-plot','catalog-plot'],['mode-ai','description']]){
+  if((view||false)===mode)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');
+ }
+ // The story search replaces the title box; keep the box if a title filter is still applied so it stays visible.
+ $('title-search-row').hidden=catalog&&!$('search').value.trim();
  updateLibraryTab();
 }
 
@@ -807,7 +831,7 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape')document.que
 
 // Preserve view nodes, including similar-film controls and results, across drill-downs.
 function captureView(){
- const properties={};for(const id of ['results','load-more','empty','reset','error','error-message','intelligent-status','intelligent-clear','intelligent-submit','intelligent-form','film-catalog-results','categorize-results','provider-label','watch-status']){const node=$(id);properties[id]={hidden:node.hidden,disabled:node.disabled};if(!['empty','intelligent-form','film-catalog-results','error'].includes(id))properties[id].text=node.textContent;}
+ const properties={};for(const id of ['results','load-more','empty','reset','error','error-message','intelligent-status','intelligent-clear','intelligent-submit','intelligent-form','film-catalog-results','categorize-results','watch-status']){const node=$(id);properties[id]={hidden:node.hidden,disabled:node.disabled};if(!['empty','intelligent-form','film-catalog-results','error'].includes(id))properties[id].text=node.textContent;}
  const identificationResults=[...$('identify-film-results').childNodes];
  const identificationPending=identifyBusy&&!identificationResults.length;
  return {values:Object.fromEntries(controls.map(id=>[id,$(id).value])),checks:[$('exclude-documentaries').checked,$('exact-title').checked],drawer:document.querySelector('.filter-drawer').open,
@@ -839,7 +863,7 @@ function restoreView(view){
  $('empty').querySelector('h3').textContent=view.emptyTitle;$('empty').querySelector('p').textContent=view.emptyText;
  if(view.detailsOpen){if(!$('details').open)$('details').showModal();}else if($('details').open)$('details').close();
  $('categories-content').replaceChildren(...view.categoriesNodes);if(view.categoriesOpen){if(!$('categories-dialog').open)$('categories-dialog').showModal();}else if($('categories-dialog').open)$('categories-dialog').close();
- $('sort').options[0].textContent=smartResults?'Best match':'Title A–Z';setIntelligentSearchOpen(view.searchView);syncProviderOptions();updateDetailCloseButton();document.querySelectorAll('[role=listbox]').forEach(node=>node.hidden=true);document.querySelectorAll('.watchlist-button').forEach(updateWatchButton);
+ $('sort').options[0].textContent=smartResults?'Best match':'Title A–Z';setIntelligentSearchOpen(view.searchView);syncProviderOptions();updateDetailCloseButton();document.querySelectorAll('[role=listbox]').forEach(node=>node.hidden=true);document.querySelectorAll('.watchlist-button').forEach(updateWatchButton);updateFilterChips();
  restoringView=false;requestAnimationFrame(()=>{window.scrollTo(0,view.scroll);$('details').scrollTop=view.detailScroll;$('categories-dialog').scrollTop=view.categoriesScroll;if(view.focus?.isConnected)view.focus.focus({preventScroll:true});});
  if(view.smartBusy)runIntelligentSearch();else if(view.pendingBrowse)render(view.pendingMore,0);
  if(view.detailsOpen&&view.detailLoading)showDetails(view.openMovieId,{restoring:true});else $('detail-content').querySelectorAll('.similar-films').forEach(section=>section.resumePending?.());
