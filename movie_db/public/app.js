@@ -124,7 +124,7 @@ async function load() {
   } catch (error) { $('frame-startup')?.remove(); $('error').hidden = false; $('error-message').textContent = error.message; $('results').textContent = 'Collection unavailable'; }
 }
 function render(more=false,delay=120){
- if(identifySignature&&identifySignature!==intelligentParams().toString())resetIdentification();
+ if(identifySignature&&identifySignature!==identificationParams().toString())resetIdentification();
  if(smartPhase!=='complete'){resetPickExplanations();resetPlotMatches();}
  $('categorize-results').disabled=true;
  clearTimeout(browseTimer);browseController?.abort();const sequence=++browseSequence;
@@ -454,6 +454,11 @@ function intelligentParams(){
  if($('exact-title').checked)params.set('exactTitle','1');
  return params;
 }
+function identificationParams(){
+ const params=intelligentParams(),limit=$('max-ai-results').value;
+ if(limit)params.set('maxResults',String(Number(limit)));
+ return params;
+}
 function resetIdentification(){
  identifyRevision++;
  identifyQueued='';identifySignature='';
@@ -461,20 +466,24 @@ function resetIdentification(){
  $('identify-film-results').replaceChildren();
 }
 $('preview-identify').onclick=()=>{
- const params=intelligentParams(),status=$('identify-film-status');
+ const limit=$('max-ai-results');
+ if(limit.reportValidity&&!limit.reportValidity())return;
+ const params=identificationParams(),status=$('identify-film-status');
  if(!params.get('q')){status.textContent='Enter a hint to preview the request.';$('isearch').focus();return;}
  window.open('/api/isearch/identify-preview?'+params,'_blank','noopener');
 };
 
 async function runFilmIdentification(){
  if($('identify-film-controls').hidden)return;
- const params=intelligentParams(),status=$('identify-film-status'),list=$('identify-film-results');
+ const limit=$('max-ai-results');
+ if(limit.reportValidity&&!limit.reportValidity())return;
+ const params=identificationParams(),status=$('identify-film-status'),list=$('identify-film-results');
  const signature=params.toString();
  if(!params.get('q')||identifySignature===signature)return;
  if(identifyBusy){identifyQueued=signature;return;}
  identifyBusy=true;identifyQueued='';identifySignature=signature;
  const revision=identifyRevision;
- const isCurrent=()=>identifyRevision===revision&&identifySignature===signature&&intelligentParams().toString()===signature;
+ const isCurrent=()=>identifyRevision===revision&&identifySignature===signature&&identificationParams().toString()===signature;
  recentSearches.rememberIntelligent(params.get('q'));
  $('intelligent-clear').hidden=false;
  params.set('identify','1');
@@ -516,7 +525,7 @@ async function runFilmIdentification(){
   identifyBusy=false;
   const queued=identifyQueued;
   identifyQueued='';
-  if(queued&&queued===intelligentParams().toString())await runFilmIdentification();
+  if(queued&&queued===identificationParams().toString())await runFilmIdentification();
  }
 }
 let explanationParams,plotParams,plotMatchIds=new Set(),plotExtras=[],jumpToPlotMatches=false;
@@ -619,7 +628,10 @@ $('intelligent-form').onsubmit=event=>{event.preventDefault();submitFilmSearch()
 $('intelligent-clear').onclick=()=>clearIntelligentSearch();
 $('exclude-documentaries').addEventListener('change',()=>{render();if(smartResults||smartBusy)scheduleIntelligentSearch();});
 $('exact-title').addEventListener('change',()=>{render();if(smartResults||smartBusy)scheduleIntelligentSearch();});
-$('isearch').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();submitFilmSearch();}});
+for(const id of ['isearch','max-ai-results']){
+ $(id).addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();submitFilmSearch();}});
+}
+$('max-ai-results').addEventListener('input',resetIdentification);
 $('isearch').addEventListener('input',()=>{
  $('intelligent-clear').hidden=!$('isearch').value;
  resetIdentification();
@@ -744,8 +756,9 @@ const providerDescriptions={
  mubi:'Hand-picked international cinema, from established filmmakers to emerging voices.'
 };
 function renderProviderOptions(providers){
- providerList=providers;const panel=$('provider-options');panel.replaceChildren();
- for(const provider of providers){const row=el('div',null,'provider-option'),label=el('label'),box=el('input');box.type='checkbox';box.value=provider.id;box.dataset.provider=provider.id;label.append(box,el('span',provider.name));
+ providerList=[...providers].sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'}));
+ const panel=$('provider-options');panel.replaceChildren();
+ for(const provider of providerList){const row=el('div',null,'provider-option'),label=el('label'),box=el('input');box.type='checkbox';box.value=provider.id;box.dataset.provider=provider.id;label.append(box,el('span',provider.name));
  const info=el('button','ⓘ','provider-info');info.type='button';info.setAttribute('aria-label','About '+provider.name);info.setAttribute('aria-expanded','false');const tip=el('span',null,'provider-tip');tip.id='provider-tip-'+provider.id;info.setAttribute('aria-controls',tip.id);info.setAttribute('aria-describedby',tip.id);tip.append(el('span',(providerDescriptions[provider.id]||'Streaming film catalogue.')+' Availability varies by title and region.'));
  const url=safeUrl(provider.website);if(url){const link=el('a','Visit provider ↗');link.href=url;link.target='_blank';link.rel='noopener noreferrer';tip.append(link);}
  info.onclick=()=>{const open=info.getAttribute('aria-expanded')!=='true';document.querySelectorAll('.provider-info').forEach(n=>n.setAttribute('aria-expanded','false'));info.setAttribute('aria-expanded',String(open));};
@@ -765,7 +778,7 @@ function captureView(){
  const identificationResults=[...$('identify-film-results').childNodes];
  const identificationPending=identifyBusy&&!identificationResults.length;
  return {values:Object.fromEntries(controls.map(id=>[id,$(id).value])),checks:[$('exclude-documentaries').checked,$('exact-title').checked],drawer:document.querySelector('.filter-drawer').open,
-  identificationResults,identifySignature:identificationPending?'':identifySignature,identificationStatus:identificationPending?'':$('identify-film-status').textContent,
+  identificationResults,identifySignature:identificationPending?'':identifySignature,identificationStatus:identificationPending?'':$('identify-film-status').textContent,identificationLimit:$('max-ai-results').value,
   grid:[...$('grid').childNodes],plotGrid:[...$('plot-grid').childNodes],plotParams,plotMatchIds,plotExtras,plotStatus:$('plot-check-status').textContent,styleNodes:[...$('style-directors').childNodes],styleHidden:$('style-directors').hidden,details:[...$('detail-content').childNodes],detailsOpen:$('details').open,detailScroll:$('details').scrollTop,detailLoading:!!$('detail-content').querySelector('.detail-loading'),
   categoriesOpen:$('categories-dialog').open,categoriesNodes:[...$('categories-content').childNodes],categoriesScroll:$('categories-dialog').scrollTop,
   properties,explanationParams,explanations:[...$('pick-explanation-list').childNodes],emptyTitle:$('empty').querySelector('h3').textContent,emptyText:$('empty').querySelector('p').textContent,
@@ -777,6 +790,7 @@ function restoreView(view){
  restoringView=true;clearTimeout(browseTimer);browseController?.abort();browseSequence++;clearTimeout(smartTimer);smartController?.abort();smartSequence++;similarController?.abort();similarController=null;
  for(const [id,value]of Object.entries(view.values))$(id).value=value;
  identifySignature=view.identifySignature;
+ $('max-ai-results').value=view.identificationLimit;
  $('identify-film-status').textContent=view.identificationStatus;
  $('identify-film-results').replaceChildren(...view.identificationResults);
  [$('exclude-documentaries').checked,$('exact-title').checked]=view.checks;document.querySelector('.filter-drawer').open=view.drawer;

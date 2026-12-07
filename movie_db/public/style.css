@@ -337,6 +337,8 @@
 .film-search-actions button:disabled { opacity: .55; }
 #identify-film-controls { margin-top: 14px; }
 #identify-film-controls p { font-size: 13px; line-height: 1.5; color: var(--muted); }
+.ai-result-limit { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.ai-result-limit input { width: 5rem; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
 #identify-film-status:empty, #identify-film-results:empty { display: none; }
 #identify-film-results { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,260px),1fr)); gap: 12px; }
 .film-suggestion { border: 1px solid var(--line); border-radius: 8px; padding: 14px; background: var(--bg); overflow-wrap: anywhere; }

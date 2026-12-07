@@ -83,8 +83,9 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     assert.equal((await fetch(base+'/api/isearch?identify=1&preview=1&q=clue',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'}})).status,400);
     assert.equal(identifyBody,undefined);
     assert.deepEqual(JSON.parse(payload.input),{query:'a story I remember',filters:{director:'Director',language:'French'}});
-    const identify=async provider=>{
+    const identify=async (provider,maxResults)=>{
       const params=new URLSearchParams({identify:'1',q:'a story I remember',director:'Director',language:'French',provider,access:'rent'});
+      if(maxResults!==undefined)params.set('maxResults',String(maxResults));
       const response=await fetch(base+'/api/isearch?'+params,{method:'POST',headers:{Origin:base,'Content-Type':'application/json'}});
       assert.equal(response.status,200);
       return (await response.json()).guesses;
@@ -102,6 +103,12 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     assert.equal(searched,null);
     const filteredGuess=(await identify('missing'))[0];
     assert.equal(filteredGuess.catalogStatus,'filtered');assert.deepEqual(filteredGuess.excludedBy,['Provider']);
+    assert.equal((await identify('test',3)).length,3);
+    assert.equal(identifyBody.text.format.schema.properties.guesses.maxItems,3);
+    assert.match(identifyBody.instructions,/Return up to 3 plausible titles/);
+    const invalidLimit=await fetch(base+'/api/isearch?identify=1&q=test&maxResults=21',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'}});
+    assert.equal(invalidLimit.status,400);
+    assert.equal((await fetch(base+'/api/isearch/identify-preview?q=test&maxResults=0')).status,400);
     const rejected=await fetch(base+'/api/isearch?'+new URLSearchParams({identify:'1',q:'when was born poet Pushkin'}),{method:'POST',headers:{Origin:base,'Content-Type':'application/json'}});
     assert.equal(rejected.status,200);
     assert.deepEqual(await rejected.json(),{guesses:[],outOfScope:true});

@@ -56,10 +56,12 @@ test('film identification can run before I-search and sends the selected filters
   assert.equal(options.method,'POST');
   assert.equal(params.get('identify'),'1');
   assert.equal(params.get('actor'),'Al Pacino');
+  assert.equal(params.get('maxResults'),'7');
   return {ok:true,json:async()=>({guesses:[]})};
  });
  context.controls.push('actor');
  context.$('actor').value='Al Pacino';
+ context.$('max-ai-results').value='7';
  await context.runFilmIdentification();
  assert.equal(nodes['identify-film-status'].textContent,'No likely title found.');
  assert.equal(nodes['intelligent-submit'].disabled,false);
@@ -77,10 +79,12 @@ test('plot fallback retrieves candidates and checks their plot evidence in one a
  const {context,nodes}=setup(async(url,options)=>{
   const params=new URL(url,'http://frame.local').searchParams;
   assert.equal(params.get('q'),'about painters');
+  assert.equal(params.has('maxResults'),false);
   requests.push(options.method==='POST'?'plot check':'catalog search');
   return {ok:true,json:async()=>options.method==='POST'
    ?{ids:[1],checked:1}:{results:[{id:1}],canCheckPlots:true}};
  });
+ context.$('max-ai-results').value='7';
  await nodes['intelligent-submit'].onclick();
  assert.deepEqual(requests,['catalog search','plot check']);
  assert.match(nodes['plot-check-status'].textContent,/Found plot evidence for 1 of 1/);
@@ -143,9 +147,11 @@ test('the preview opens a real Frame page in a separate tab with the hint',()=>{
  const {context,nodes}=setup(()=>assert.fail('The main page should not fetch the preview.'));
  let opened;
  context.window={open(...args){opened=args;}};
+ context.$('max-ai-results').value='4';
  nodes['preview-identify'].onclick();
  const [url,target,features]=opened,preview=new URL(url,'http://frame.local');
  assert.equal(preview.pathname,'/api/isearch/identify-preview');
  assert.equal(preview.searchParams.get('q'),'about painters');
+ assert.equal(preview.searchParams.get('maxResults'),'4');
  assert.equal(target,'_blank');assert.equal(features,'noopener');
 });
