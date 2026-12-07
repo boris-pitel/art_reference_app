@@ -16,5 +16,5 @@ export function prepareRetrieval(path) {
  }finally{db.close();cache?.close();}
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- console.log(JSON.stringify(prepareRetrieval(resolve('data/isearch.sqlite'))));
+ console.log(JSON.stringify(prepareRetrieval(resolve(process.argv[2]??'data/isearch.sqlite'))));
 }

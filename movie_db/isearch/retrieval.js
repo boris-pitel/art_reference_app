@@ -7,6 +7,8 @@ import {quotedDialogue} from './dialogue.js';
 import {uniqueWorks} from '../core/title-groups.js';
 
 const FORMAT='compact-int8-fts-v1';
+// The generation key a vector snapshot must carry for the compact cache described by meta.
+export const vectorSnapshotKey=meta=>JSON.stringify([FORMAT,meta.model,meta.plotGeneration,meta.subtitleGeneration,meta.subtitleModel]);
 export function quantize(vector){
  let max=0;for(const value of vector){if(!Number.isFinite(value))throw new Error('Invalid search vector');max=Math.max(max,Math.abs(value));}
  const scale=max?max/127:1,bytes=new Int8Array(vector.length);
@@ -142,7 +144,7 @@ export function createRetrieval(cachePath,{semanticLimit=5000,lexicalLimit=1200,
   if(vectors&&version===loadedVersion)return;
   cache.exec('BEGIN');
   try{
-   const meta=getMeta(),key=JSON.stringify([FORMAT,meta.model,meta.plotGeneration,meta.subtitleGeneration,meta.subtitleModel]);
+   const meta=getMeta(),key=vectorSnapshotKey(meta);
    if(vectors&&key===loadedKey){cache.exec('COMMIT');loadedVersion=version;return;}
    const snapshot=readVectorSnapshot(snapshotPath,key);
    if(snapshot){

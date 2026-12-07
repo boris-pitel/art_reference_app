@@ -12,6 +12,7 @@ import { searchText,isDocumentary } from './public/catalogue.js';
 import {createBrowserCatalogue} from './core/browse.js';
 import {uniqueWorks,canonicalPresentation} from './core/title-groups.js';
 import {createIntelligentSearch,hasIndexedSubtitles} from './isearch/service.js';
+import {createSnapshotKeeper} from './isearch/snapshot-keeper.js';
 import {createPickExplainer} from './isearch/explanations.js';
 import {checkPlotCandidates,plotCheckCandidates,prioritizeSupported} from './isearch/clue-reranking.js';
 import {createFilmIdentifier,filmIdentificationPayload,matchIdentifiedFilms,renderIdentificationPreview} from './isearch/identify.js';
@@ -62,6 +63,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   const themeProfilesPath=options.themeProfilesPath??resolve(dirname(databasePath),'theme-profiles.sqlite');
   const themeProfiles=openThemeProfiles(themeProfilesPath);
   const intelligent = options.intelligentSearch || createIntelligentSearch(searchIndexPath,{cataloguePath:databasePath,themeProfilesPath});
+  const snapshotKeeper=options.snapshotKeeper?createSnapshotKeeper(searchIndexPath).start():null;
   const explainPicks = createPickExplainer(options.pickExplanations);
   const identifyFilm = createFilmIdentifier(options.filmIdentification);
   const plotApiKey=(options.plotMatches?.apiKey??process.env.OPENAI_API_KEY)?.trim();
@@ -434,13 +436,13 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       return send(200, await readFile(resolve(root, 'public', file)), `${type}; charset=utf-8`);
     } catch (error) { if(error.statusCode)return send(error.statusCode,{error:error.message});console.error(error); send(500, { error: 'Unable to load catalogue' }); }
   });
-  server.on('close', () => { intelligent.close?.();themeProfiles.close();downloads.close(); db.close(); });
+  server.on('close', () => { snapshotKeeper?.close();intelligent.close?.();themeProfiles.close();downloads.close(); db.close(); });
   return server;
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const port = Number(process.env.PORT || 4318);
-    const server = createApp();
+    const server = createApp(undefined,{snapshotKeeper:true});
     server.on('error', error => { console.error(error.message); process.exitCode = 1; });
     server.listen(port, '127.0.0.1', () => console.log(`Movie Library: http://127.0.0.1:${port}`));
   } catch (error) { console.error(`Cannot open movie database. Run collection and import first. ${error.message}`); process.exitCode = 1; }
