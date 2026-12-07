@@ -6,6 +6,7 @@ import {matchesAccess,matchesTitle,isDocumentary,ratingLabel,movieSpokenLanguage
 import {createDetailHistory} from './detail-history.js';
 import {synologySection} from './synology.js';
 import {trackFrameActivity} from './activity.js';
+import {catalogueSection,rememberLibraryParams,restoreLibraryParams} from './library-state.js';
 import { providerIds, matchesProviders, searchText, compareMovies, countryName, movieGenres, genreName, directorKey, directorNames, directorIndex, displayDirectors, matchesDirector, actorIndex, displayActors, matchesActor } from './catalogue.js';
 const $ = id => document.getElementById(id);
 const recentSearches=setupRecentSearches({titleInput:$('search'),intelligentInput:$('isearch'),onTitle:()=>{render();if(smartResults||smartBusy)scheduleIntelligentSearch();},onIntelligent:()=>submitFilmSearch()});
@@ -24,6 +25,7 @@ const detailHistory=createDetailHistory();
 const controls = ['style','isearch','search','director','actor','author','list','provider','type','genre','country','language','year','sort','access','category'];
 let navigation=null,restoringView=false;
 let lastResultQuery='',lastResultTotal=0;
+let libraryAccount='',libraryReady=false;
 function el(tag, text, className) { const node = document.createElement(tag); if (text != null) node.textContent = text; if (className) node.className = className; return node; }
 function safeUrl(value) { try { const url = new URL(value); return ['https:','http:'].includes(url.protocol) ? url.href : null; } catch { return null; } }
 function accessLabel(option){const labels={subscription:'Subscription',rent:'Rent',buy:'Buy',channel_subscription:'Extra subscription',free:'Free',ads:'Free with ads'};const name=option.providerName||'';return `${option.countryCode} · ${option.accessType==='subscription'&&/^Amazon Prime Video/.test(name)?'Included with Prime':labels[option.accessType]||option.accessType} — ${name}`;}
@@ -108,17 +110,22 @@ async function load() {
     renderProviderOptions(data.providers);data.genres.forEach(g=>option($('genre'),g));option($('genre'),'unknown','Unknown / not listed');
     data.countries.forEach(c=>option($('country'),c));option($('country'),'unknown');data.years.forEach(y=>option($('year'),String(y)));$('collection-count').textContent=catalogueTotal;
     (data.languages||[]).forEach(language=>option($('language'),language));option($('language'),'unknown','Not listed');
-    const params = new URLSearchParams(location.search);
+    const incoming = new URLSearchParams(location.search);
+    libraryAccount=saved.user?.email||'';
+    const section=catalogueSection(incoming);
+    const params=restoreLibraryParams(libraryAccount,section,incoming);
     $('exclude-documentaries').checked=params.get('excludeDocumentaries')==='1';
     $('exact-title').checked=params.get('exactTitle')==='1';
     controls.forEach(id => { if (params.has(id)) $(id).value = id === 'genre' && params.get(id) !== 'unknown' ? genreName(params.get(id)) : id==='language'&&params.get(id)!=='unknown'?spokenLanguageLabel(params.get(id)):params.get(id); });
-    if(params.get('author')||params.get('language'))document.querySelector('.filter-drawer').open=true;
+    const maxResults=params.get('maxResults');
+    $('max-ai-results').value=/^[1-9]\d?$/.test(maxResults??'')?maxResults:'20';
+    if(['actor','director','author','language','country','year','type'].some(id=>params.get(id)))document.querySelector('.filter-drawer').open=true;
     if (!$('sort').value) $('sort').value = 'title';
     styleSelection=params.get('styleDirectors')||'';
     renderStyleDirectors();
     if ($('style').value) document.querySelector('.filter-drawer').open = true;
-    const view=params.get('view');
-    setIntelligentSearchOpen(view==='description'?view:view==='catalog-plot'||$('isearch').value.trim()?'catalog-plot':false);
+    setIntelligentSearchOpen(['description','catalog-plot'].includes(section)?section:false);
+    libraryReady=true;
     if (searchView==='catalog-plot'&&$('isearch').value.trim()) runIntelligentSearch();
     else render();
     if (/^\d+$/.test(params.get('movie') || '')) showDetails(Number(params.get('movie')),{restoring:true});
@@ -198,12 +205,23 @@ async function fetchPage(more,sequence){
   if(!smartBusy)$('frame-startup')?.remove();
  }catch(error){if(error.name==='AbortError'||sequence!==browseSequence)return;$('frame-startup')?.remove();$('results').textContent=error.message;$('error').hidden=false;$('error-message').textContent=error.message;}
 }
-function updateBrowseUrl(){
+function browseViewParams(){
   const params = new URLSearchParams(); controls.forEach(id => { if ($(id).value && !(id === 'sort' && $(id).value === 'title')) params.set(id,$(id).value); });
   if (searchView) params.set('view',searchView);
+  const maxResults=$('max-ai-results').value;
+  if (searchView==='description'&&/^[1-9]\d?$/.test(maxResults)&&maxResults!=='20') params.set('maxResults',maxResults);
   if($('exclude-documentaries').checked)params.set('excludeDocumentaries','1');
   if($('exact-title').checked)params.set('exactTitle','1');
   if ($('style').value && styleSelection) params.set('styleDirectors',styleSelection);
+  return params;
+}
+function rememberBrowseView(params=browseViewParams()){
+  if(libraryReady)rememberLibraryParams(libraryAccount,catalogueSection(params),params);
+}
+window.addEventListener('pagehide',()=>rememberBrowseView());
+function updateBrowseUrl(){
+  const params=browseViewParams();
+  rememberBrowseView(params);
   if (openMovieId != null) params.set('movie',String(openMovieId));
   history.replaceState(history.state,'',location.pathname + (params.size ? '?' + params : ''));
 }
@@ -490,6 +508,7 @@ async function runFilmIdentification(){
  const isCurrent=()=>identifyRevision===revision&&identifySignature===signature&&identificationParams().toString()===signature;
  recentSearches.rememberIntelligent(params.get('q'));
  $('intelligent-clear').hidden=false;
+ updateBrowseUrl();
  params.set('identify','1');
  status.textContent='Identifying the film…';
  try{

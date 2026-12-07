@@ -384,6 +384,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       if(url.pathname==='/admin.js')return send(200,await readFile(resolve(root,'public/admin.js')),'text/javascript; charset=utf-8');
       if(url.pathname==='/admin.css')return send(200,await readFile(resolve(root,'public/admin.css')),'text/css; charset=utf-8');
       if(url.pathname==='/synology.js')return send(200,await readFile(resolve(root,'public/synology.js')),'text/javascript; charset=utf-8');
+      if(url.pathname==='/library-state.js')return send(200,await readFile(resolve(root,'public/library-state.js')),'text/javascript; charset=utf-8');
       if (/^\/api\/movies\/\d+$/.test(url.pathname)) {
         const id = Number(url.pathname.split('/').pop());
         const movie = db.prepare('SELECT * FROM movies WHERE id=?').get(id);

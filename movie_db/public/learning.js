@@ -6,11 +6,14 @@ function access(course){if(course.access==='paid'&&!course.selling)return 'Not c
 function levels(course){return course.levels.map(l=>l[0].toUpperCase()+l.slice(1)).join(' · ')||'Level not listed';}
 function price(course){return course.price!=null?new Intl.NumberFormat('en-US',{style:'currency',currency:course.currency}).format(course.price):'Check current price on Proko';}
 import {trackFrameActivity} from './activity.js';
+import {getLibraryAccount,rememberLibraryParams,restoreLibraryParams} from './library-state.js';
 
 function get(url,signal){return trackFrameActivity(async()=>{const r=await fetch(url,{signal});if(!r.ok)throw new Error('Unable to load courses. Please try again.');return r.json();});}
 let sequence=0,controller,loaded=0,timer,initialized=false,detailSequence=0;
-const startParams=new URLSearchParams(location.search);for(const [key,id]of Object.entries(fields))if(startParams.has(key))$(id).value=startParams.get(key);
+const libraryAccount=await getLibraryAccount();
+const startParams=restoreLibraryParams(libraryAccount,'learning',new URLSearchParams(location.search));for(const [key,id]of Object.entries(fields))if(startParams.has(key))$(id).value=startParams.get(key);
 function params(){const p=new URLSearchParams();for(const [key,id]of Object.entries(fields))if($(id).value)p.set(key,$(id).value);return p;}
+window.addEventListener('pagehide',()=>{if(initialized)rememberLibraryParams(libraryAccount,'learning',params());});
 function render(more=false){clearTimeout(timer);controller?.abort();const request=++sequence;if(!more){loaded=0;$('course-grid').replaceChildren();}$('course-empty').hidden=true;$('course-more').hidden=true;$('course-results').textContent='Loading courses…';timer=setTimeout(()=>load(more,request),120);}
 async function load(more,request){
  controller=new AbortController();try{const p=params();if(!initialized)for(const [key,value]of startParams)if(key in fields)p.set(key,value);p.set('offset',String(more?loaded:0));const data=await get('/api/learning?'+p,controller.signal);if(request!==sequence)return;

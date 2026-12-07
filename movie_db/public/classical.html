@@ -1994,6 +1994,9 @@
 ]
 </script>
   <script type="module">
+    import {getLibraryAccount,rememberLibraryParams,restoreLibraryParams} from '/library-state.js';
+
+    const libraryAccount = await getLibraryAccount();
     const imported = JSON.parse(document.querySelector('#classical-import').textContent);
     const categories = new Map([
       ...Array.from(document.querySelectorAll('.classical-categories a'), link =>
@@ -2092,7 +2095,19 @@
       showMore();
     }
 
-    if (categories.has(location.hash.slice(1))) filter.value = location.hash.slice(1);
+    const incoming = new URLSearchParams(location.search);
+    const hashCategory = location.hash.slice(1);
+    if (categories.has(hashCategory)) incoming.set('category', hashCategory);
+    const savedFilters = restoreLibraryParams(libraryAccount, 'classical', incoming);
+    search.value = savedFilters.get('q') ?? '';
+    const savedCategory = savedFilters.get('category');
+    if (categories.has(savedCategory)) filter.value = savedCategory;
+    window.addEventListener('pagehide', () => {
+      const params = new URLSearchParams();
+      if (search.value) params.set('q', search.value);
+      if (filter.value) params.set('category', filter.value);
+      rememberLibraryParams(libraryAccount, 'classical', params);
+    });
     search.addEventListener('input', update);
     filter.addEventListener('change', update);
     more.addEventListener('click', showMore);
