@@ -46,8 +46,10 @@ function renderLibraryTabs(html, url) {
   const list = url.searchParams.get('list');
   let active = url.pathname.slice(1);
   if (!active) {
-    active = url.searchParams.get('view') === 'description' || url.searchParams.get('isearch')?.trim()
-      ? 'description' : ['to-watch', 'recommendations'].includes(list) ? list : 'browse';
+    const view = url.searchParams.get('view');
+    if (view === 'description') active = 'description';
+    else if (view === 'catalog-plot' || url.searchParams.get('isearch')?.trim()) active = 'browse';
+    else active = ['to-watch', 'recommendations'].includes(list) ? list : 'browse';
   }
   const links = libraryTabs.map(([id, href, label]) =>
     `<a id="tab-${id}" href="${href}"${id === active ? ' aria-current="page"' : ''}>${label}</a>`);

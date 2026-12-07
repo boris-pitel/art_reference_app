@@ -26,7 +26,8 @@
     <textarea id="isearch" name="movie-description" rows="2" maxlength="600" autocomplete="off" enterkeyhint="search" placeholder="Two musicians witness a mob killing and disguise themselves to join a band" aria-describedby="intelligent-help"></textarea>
     <button type="button" id="intelligent-clear" class="text-button" hidden>Clear</button>
   </div>
-  <p id="intelligent-help">Describe what you remember. For exact dialogue, put it in double quotes and choose Search my catalog.</p>
+  <p id="intelligent-help" hidden>Use double quotes to search for exact dialogue in indexed subtitles.</p>
+  <p id="identify-unavailable" role="status" hidden>AI film search is unavailable.</p>
   <div id="identify-film-controls" hidden>
     <p><strong>Press Enter to ask AI for titles.</strong> Frame sends your clue and film filters to OpenAI.
       <button type="button" id="preview-identify" class="text-button" aria-label="Preview AI request in a separate window">Preview AI request</button>
@@ -34,13 +35,10 @@
     <label class="ai-result-limit" for="max-ai-results">Max AI results
       <input id="max-ai-results" type="number" inputmode="numeric" min="1" max="99" step="1" value="20">
     </label>
-    <p id="identify-film-status" role="status" aria-live="polite"></p>
-    <ol id="identify-film-results" aria-label="AI title suggestions"></ol>
   </div>
-  <div class="film-search-actions">
-    <button type="button" id="intelligent-submit" aria-describedby="catalog-search-help">Search my catalog</button>
+  <div class="film-search-actions" id="catalog-search-controls" hidden>
+    <button type="button" id="intelligent-submit">Search my catalog</button>
   </div>
-  <p id="catalog-search-help">Look for the clue in the plots and subtitles of titles already in Frame.</p>
   <p id="intelligent-status" role="status" aria-live="polite" hidden></p>
   <div id="plot-check" hidden>
     <button type="button" id="check-plots">Verify plot matches</button>
@@ -53,11 +51,16 @@
     <ol id="pick-explanation-list"></ol>
   </div>
 </form>
+<p class="catalog-plot-entry" id="catalog-plot-entry"><a href="/?view=catalog-plot">Search catalog by plot or dialogue</a></p>
 <div class="browse-controls"><div class="title-search"><label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Search titles…" aria-label="Search titles"></label><label class="exact-title-option"><input id="exact-title" type="checkbox"> Exact title</label></div><label>Genre<select id="genre" aria-label="Genre"><option value="">All genres</option></select></label></div>
 <details class="filter-drawer"><summary>More filters</summary><div class="tools"><label>List<select id="list" aria-label="List"><option value="">All titles</option><option value="to-watch">Favorites</option><option value="recommendations">My recommendations</option></select></label><div class="provider-filter"><input id="provider" type="hidden" value=""><details id="provider-panel"><summary>Providers <span id="provider-summary">All providers</span></summary><fieldset><legend class="provider-instructions">Choose any combination · no selection shows no titles</legend><div id="provider-options" class="provider-options"></div><button id="provider-all" type="button" class="text-button">Select all</button><button id="provider-none" type="button" class="text-button">Unselect all</button></fieldset></details></div><label>Type<select id="type" aria-label="Type"><option value="">Films and series</option><option value="film">Films</option><option value="series">Series</option></select></label><label>Spoken language<select id="language" aria-label="Spoken language" title="Recorded languages spoken in the film; provider audio tracks may differ"><option value="">All spoken languages</option></select></label><label>Production country<select id="country" aria-label="Production country"><option value="">All countries</option></select></label><label>Year<select id="year" aria-label="Year"><option value="">All years</option></select></label></div><div class="catalogue-options"><label><input id="exclude-documentaries" type="checkbox"> Exclude documentaries</label><label>Access <select id="access" aria-label="Access type"><option value="">All access types</option><option value="subscription">Included / subscription</option><option value="rent">Rent</option><option value="buy">Buy</option><option value="channel_subscription">Extra channel subscription</option></select></label></div><section class="style-panel" aria-labelledby="style-heading"><h3 id="style-heading">Explore by style</h3><label class="style-picker">Style <select id="style"><option value="">All styles</option></select></label><div id="style-directors" hidden></div></section></details>
 <template id="director-filter"><label class="director-search">Director<input id="director" type="search" placeholder="Search director…" aria-label="Search by director" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="director-hints" autocomplete="off"><span id="director-hints" role="listbox" aria-label="Director suggestions" hidden></span></label></template>
 <template id="actor-filter"><label class="director-search actor-search">Actor<input id="actor" type="search" placeholder="Search actor…" aria-label="Search by actor" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="actor-hints" autocomplete="off"><span id="actor-hints" role="listbox" aria-label="Actor suggestions" hidden></span></label></template>
 <template id="author-filter"><label class="director-search author-search">Based on works by<input id="author" type="search" placeholder="For example, Strugatsky or Dostoevsky…" aria-label="Based on works by" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="author-hints" autocomplete="off"><span id="author-hints" role="listbox" aria-label="Source author suggestions" hidden></span><small class="author-filter-note">Type a name and press Enter, or choose a suggestion. Literary-source credits may be incomplete.</small></label></template>
+<div id="identify-film-output" hidden>
+  <p id="identify-film-status" role="status" aria-live="polite"></p>
+  <ol id="identify-film-results" aria-label="AI title suggestions"></ol>
+</div>
 <p id="watch-status" role="status" aria-live="polite" hidden></p><div id="film-catalog-results"><div class="results-bar"><p id="results" role="status" aria-live="polite">Loading your collection…</p><button id="reset" class="text-button" hidden>Clear filters ↗</button></div>
 <div class="category-toolbar"><label>Category<select id="category" aria-label="Category"><option value="">All categories</option></select></label><button id="manage-categories" type="button" class="text-button">Manage categories</button><button id="categorize-results" type="button" class="text-button" disabled>Add results to category</button></div>
 <div class="results-sort"><label>Sort by<select id="sort" aria-label="Sort by"><option value="title">Title A–Z</option><option value="newest">Release year: newest first</option><option value="oldest">Release year: oldest first</option><option value="checked-newest">Catalogue check: newest first</option><option value="checked-oldest">Catalogue check: oldest first</option></select></label></div>

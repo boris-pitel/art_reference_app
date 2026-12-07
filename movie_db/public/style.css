@@ -337,8 +337,16 @@
 .film-search-actions button:disabled { opacity: .55; }
 #identify-film-controls { margin-top: 14px; }
 #identify-film-controls p { font-size: 13px; line-height: 1.5; color: var(--muted); }
+#identify-film-status { margin-top: 18px; }
 .ai-result-limit { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
 .ai-result-limit input { width: 5rem; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
+.catalog-plot-entry { margin: 0 0 14px; font-size: 13px; }
+body[data-search-view="description"] :is(
+  #download-review-notice, .catalogue-count, #watchlist-owner, .title-search,
+  .tools > label:has(#list), .provider-filter, .author-search,
+  .catalogue-options, .style-panel, #watch-status, footer, .data-credits
+) { display: none; }
+body[data-search-view="description"] .browse-controls { grid-template-columns: minmax(0, 1fr); }
 #identify-film-status:empty, #identify-film-results:empty { display: none; }
 #identify-film-results { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,260px),1fr)); gap: 12px; }
 .film-suggestion { border: 1px solid var(--line); border-radius: 8px; padding: 14px; background: var(--bg); overflow-wrap: anywhere; }

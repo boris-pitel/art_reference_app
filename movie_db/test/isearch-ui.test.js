@@ -5,13 +5,23 @@ import {readFileSync} from 'node:fs';
 import {createRecentSearches} from '../public/recent-searches.js';
 function setup(fetcher){
  const values=new Map(),history=createRecentSearches({getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)});history.setScope('test@example.com');
- const events={},nodes={};const $=id=>nodes[id]??=( {value:id==='isearch'?'about painters':'',hidden:false,disabled:false,textContent:'',replaceChildren(){},addEventListener(name,handler){events[id+':'+name]=handler;}} );
- const context={$,controls:['isearch','sort'],smartResults:[{id:1}],smartSequence:0,smartBusy:false,smartPhase:'complete',smartController:null,styleSelection:'',fetch:fetcher,trackFrameActivity:operation=>operation(),AbortController,URLSearchParams,clearTimeout,setTimeout,render(){},events,recentSearches:{rememberIntelligent:value=>history.remember('isearch',value)}};
+ const events={},nodes={};const $=id=>nodes[id]??=( {value:id==='isearch'?'about painters':'',hidden:false,disabled:false,textContent:'',replaceChildren(){},setAttribute(){},removeAttribute(){},addEventListener(name,handler){events[id+':'+name]=handler;}} );
+ const context={$,document:{body:{dataset:{}}},controls:['isearch','sort'],smartResults:[{id:1}],smartSequence:0,smartBusy:false,smartPhase:'complete',smartController:null,styleSelection:'',fetch:fetcher,trackFrameActivity:operation=>operation(),AbortController,URLSearchParams,clearTimeout,setTimeout,render(){},events,recentSearches:{rememberIntelligent:value=>history.remember('isearch',value)}};
  const app=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
  const request=app.slice(app.indexOf('async function frameFetch'),app.indexOf('async function json'));
- const source=app.split('let smartTimer;')[1].split('function setIntelligentSearchOpen')[0];
- vm.runInNewContext(request+'let smartTimer;'+source,context);return {context,nodes,events,history};
+ const source=app.split('let smartTimer;')[1].split('styles.forEach(style=>')[0];
+ vm.runInNewContext(request+'let smartTimer;'+source+'\ncanIdentify=true;setIntelligentSearchOpen("description");',context);return {context,nodes,events,history};
 }
+test('the AI tab and catalog plot view expose their own search controls',()=>{
+ const {context,nodes}=setup(()=>assert.fail('Changing tabs should not send a search request.'));
+ assert.equal(nodes['catalog-search-controls'].hidden,true);
+ assert.equal(nodes['identify-film-controls'].hidden,false);
+ assert.equal(nodes['identify-film-output'].hidden,false);
+ context.setIntelligentSearchOpen('catalog-plot');
+ assert.equal(nodes['catalog-search-controls'].hidden,false);
+ assert.equal(nodes['identify-film-controls'].hidden,true);
+ assert.equal(nodes['identify-film-output'].hidden,true);
+});
 test('empty completed I-search clears prior matches and stays in search mode until Clear',async()=>{const {context,nodes,history}=setup(async()=>({ok:true,json:async()=>({results:[]})}));await context.runIntelligentSearch();assert.deepEqual(history.list('isearch'),['about painters']);assert.equal(context.smartResults.length,0);assert.equal(context.smartPhase,'complete');assert.equal(context.smartBusy,false);assert.equal(nodes['intelligent-submit'].disabled,false);assert.match(nodes['intelligent-status'].textContent,/No close matches/);context.clearIntelligentSearch();assert.equal(context.smartResults,null);assert.equal(context.smartPhase,'idle');});
 
 test('spelling corrections are disclosed while original search history is retained',async()=>{
@@ -57,10 +67,13 @@ test('film identification can run before I-search and sends the selected filters
   assert.equal(params.get('identify'),'1');
   assert.equal(params.get('actor'),'Al Pacino');
   assert.equal(params.get('maxResults'),'7');
+  assert.equal(params.has('provider'),false);
   return {ok:true,json:async()=>({guesses:[]})};
  });
  context.controls.push('actor');
  context.$('actor').value='Al Pacino';
+ context.controls.push('provider');
+ context.$('provider').value='mubi';
  context.$('max-ai-results').value='7';
  await context.runFilmIdentification();
  assert.equal(nodes['identify-film-status'].textContent,'No likely title found.');
@@ -85,6 +98,7 @@ test('plot fallback retrieves candidates and checks their plot evidence in one a
    ?{ids:[1],checked:1}:{results:[{id:1}],canCheckPlots:true}};
  });
  context.$('max-ai-results').value='7';
+ context.setIntelligentSearchOpen('catalog-plot');
  await nodes['intelligent-submit'].onclick();
  assert.deepEqual(requests,['catalog search','plot check']);
  assert.match(nodes['plot-check-status'].textContent,/Found plot evidence for 1 of 1/);

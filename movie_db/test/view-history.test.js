@@ -12,7 +12,7 @@ test('actual app snapshots restore filters, I-search, loaded cards, similar view
  const suggestion={title:'Sewer',href:'/?movie=1',onclick(){}};
  $('identify-film-results').replaceChildren(suggestion);
  $('identify-film-status').textContent='AI title suggestions';
- Object.assign(c,{identifyBusy:false,identifySignature:'q=Warsaw+sewers&country=Poland',
+ Object.assign(c,{searchView:'description',identifyBusy:false,identifySignature:'q=Warsaw+sewers&country=Poland',
   plotParams:null,plotMatchIds:new Set(),plotExtras:[],explanationParams:null,
   resetIdentification(){$('identify-film-results').replaceChildren();$('identify-film-status').textContent='';},
   resetPlotMatches(){},resetPickExplanations(){},updatePlotSections(){}});
