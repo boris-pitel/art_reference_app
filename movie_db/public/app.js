@@ -8,7 +8,10 @@ import {synologySection} from './synology.js';
 import {trackFrameActivity} from './activity.js';
 import {catalogueSection,rememberLibraryParams,restoreLibraryParams} from './library-state.js';
 import { providerIds, matchesProviders, searchText, compareMovies, countryName, movieGenres, genreName, directorKey, directorNames, directorIndex, displayDirectors, matchesDirector, actorIndex, displayActors, matchesActor } from './catalogue.js';
+import {createRecommendEmail} from './recommend-email.js';
 const $ = id => document.getElementById(id);
+const recommendEmail = createRecommendEmail({fetcher:(url,options)=>frameFetch(url,options)});
+const inRecommendationsTab = () => $('list')?.value==='recommendations';
 const recentSearches=setupRecentSearches({titleInput:$('search'),intelligentInput:$('isearch'),onTitle:()=>{render();if(smartResults||smartBusy)scheduleIntelligentSearch();},onIntelligent:()=>submitFilmSearch()});
 fetch('/api/admin/access',{redirect:'manual'}).then(response=>response.ok?response.json():null).then(data=>{if(data?.canAdmin)$('admin-link').hidden=false;}).catch(()=>{});
 document.querySelector('.tools').insertBefore($('director-filter').content.cloneNode(true),$('provider').parentElement);
@@ -188,7 +191,7 @@ async function fetchPage(more,sequence){
     let evidence;
     if(smartMatch){ evidence=el('details',null,'smart-evidence'); evidence.append(el('summary','Why this match?')); if(smartMatch.reasons.length)evidence.append(el('p',smartMatch.reasons.join(' · '))); if(smartMatch.excerpt)evidence.append(el('p',smartMatch.excerpt)); else evidence.append(el('p','Closest match from the available metadata; no plot is stored.')); if(smartMatch.source==='subtitle'&&safeUrl(smartMatch.sourceUrl)){const source=el('a','Subtitle source ↗');source.href=safeUrl(smartMatch.sourceUrl);source.target='_blank';source.rel='noopener noreferrer';evidence.append(source);} }
     card.append(el('span','View full details ↗','view-details'));
-    card.onclick = () => showDetails(movie.id); const item = el('div',null,'catalogue-item'); item.append(card,directorLinks(movie)); if(evidence)item.append(evidence); item.append(watchButton(movie),watchButton(movie,'recommendations'),categoryButton(movie)); $(plotMatchIds.has(movie.id)?'plot-grid':'grid').append(item);
+    card.onclick = () => showDetails(movie.id); const item = el('div',null,'catalogue-item'); item.append(card,directorLinks(movie)); if(evidence)item.append(evidence); item.append(watchButton(movie),watchButton(movie,'recommendations'),categoryButton(movie)); if(inRecommendationsTab())item.append(recommendEmail.button(movie)); $(plotMatchIds.has(movie.id)?'plot-grid':'grid').append(item);
   }
   updatePlotSections();
   if(jumpToPlotMatches){
@@ -360,6 +363,7 @@ async function showDetails(id,{fromSimilar=false,trigger=null,restoring=false}={
     body.append(el('p','FULL MOVIE DETAILS','detail-kicker'),title,el('div',[movie.content_type === 'series' ? 'Series' : 'Film',movie.year,countryName(movie.country),movie.season_count ? `${movie.season_count} ${movie.season_count === 1 ? 'season' : 'seasons'}` : null,runtime].filter(Boolean).join(' · '),'detail-meta'));
     body.append(watchButton(movie),watchButton(movie,'recommendations'));
     body.append(categoryButton(movie));
+    if(inRecommendationsTab()||recommendations.has(movie.workId??movie.id))body.append(recommendEmail.button(movie));
     body.append(similarFilms(movie,request));
     if(movie.director_scope==='series_episodes')body.append(el('p','Whole-series metadata: these directors, cast credits and season totals cover the full series. They do not identify the episodes offered by a provider.','learning-note'));
     for(const related of movie.relatedTitles||[]){const link=el('button','View separate listing: '+related.title,'text-button');link.type='button';link.onclick=()=>showDetails(related.id);body.append(link);}
