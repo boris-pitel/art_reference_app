@@ -377,7 +377,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         }
         return send(200, { movies, providers: [...db.prepare('SELECT * FROM providers ORDER BY name').all(),...(synologyIds.size?[synologyProvider]:[])] });
       }
-      if(url.pathname==='/downloads')return send(200,renderLibraryTabs(await readFile(resolve(root,'public/downloads.html'),'utf8'),url),'text/html; charset=utf-8');
+      if(url.pathname==='/downloads')return send(200,await readFile(resolve(root,'public/downloads.html')),'text/html; charset=utf-8');
       if(url.pathname==='/downloads.js')return send(200,await readFile(resolve(root,'public/downloads.js')),'text/javascript; charset=utf-8');
       if(url.pathname==='/admin.js')return send(200,await readFile(resolve(root,'public/admin.js')),'text/javascript; charset=utf-8');
       if(url.pathname==='/admin.css')return send(200,await readFile(resolve(root,'public/admin.css')),'text/css; charset=utf-8');
