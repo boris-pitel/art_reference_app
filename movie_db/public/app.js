@@ -162,9 +162,9 @@ async function fetchPage(more,sequence){
   if($('exclude-documentaries').checked||$('exact-title').checked||$('access').value)$('reset').hidden=false;
   if($('author').value.trim())$('reset').hidden=false;
   if($('language').value)$('reset').hidden=false;
-  $('list').options[1].textContent = `To Watch (${watchlist.size})`;
+  $('list').options[1].textContent = `Favorites (${watchlist.size})`;
   $('list').options[2].textContent = `My recommendations (${recommendations.size})`;
-  const selectedSaved=$('list').value==='recommendations'?recommendations:watchlist,selectedLabel=$('list').value==='recommendations'?'My recommendations':'To Watch';
+  const selectedSaved=$('list').value==='recommendations'?recommendations:watchlist,selectedLabel=$('list').value==='recommendations'?'My recommendations':'Favorites';
   $('empty').querySelector('h3').textContent = $('list').value && !selectedSaved.size ? selectedLabel+' is empty' : 'No titles found';
   $('empty').querySelector('p').textContent = $('list').value && !selectedSaved.size ? 'Choose All titles and add a film to '+selectedLabel+'.' : $('provider').value==='none'?'Select one or more providers to see titles.':'Try another title or change your filters.';
   if(smartPhase==='edited'){$('empty').querySelector('h3').textContent='Ready to search';$('empty').querySelector('p').textContent='Choose Search my catalog to look for your updated clue.';}
@@ -420,15 +420,15 @@ function watchButton(movie,kind='watchlist') {
   return button;
 }
 function updateWatchButton(button) {
-  const kind=button.dataset.listKind||'watchlist',list=kind==='recommendations'?recommendations:watchlist,busy=kind==='recommendations'?recommendationBusy:watchBusy,label=kind==='recommendations'?'My recommendations':'To Watch';
+  const kind=button.dataset.listKind||'watchlist',list=kind==='recommendations'?recommendations:watchlist,busy=kind==='recommendations'?recommendationBusy:watchBusy,label=kind==='recommendations'?'My recommendations':'Favorites';
   const id = Number(button.dataset.movieId), saved = list.has(id);
-  button.textContent = kind==='recommendations'?(saved?'✓ Recommended · Remove':'+ Recommend'):(saved ? '✓ To Watch · Remove' : '+ To Watch');
+  button.textContent = kind==='recommendations'?(saved?'✓ Recommended · Remove':'+ Recommend'):(saved ? '✓ Favorited · Remove' : '+ Add to Favorites');
   button.setAttribute('aria-pressed',String(saved));
   button.setAttribute('aria-label',(saved ? 'Remove ' : 'Add ') + button.dataset.movieTitle + (saved ? ' from '+label : ' to '+label));
   button.disabled = busy.has(id);
 }
 async function toggleWatch(id,title,kind='watchlist') {
-  const list=kind==='recommendations'?recommendations:watchlist,busy=kind==='recommendations'?recommendationBusy:watchBusy,label=kind==='recommendations'?'My recommendations':'To Watch';
+  const list=kind==='recommendations'?recommendations:watchlist,busy=kind==='recommendations'?recommendationBusy:watchBusy,label=kind==='recommendations'?'My recommendations':'Favorites';
   if (busy.has(id)) return;
   busy.add(id);
   document.querySelectorAll('.watchlist-button').forEach(updateWatchButton);
@@ -629,7 +629,7 @@ $('isearch').addEventListener('input',()=>{
 function updateLibraryTab(){
  const list=$('list').value;
  const active=!$('intelligent-form').hidden?'description':['to-watch','recommendations'].includes(list)?list:'browse';
- const headings={browse:'Find your next film.',description:'Find a film by description','to-watch':'To Watch',recommendations:'Recommendations'};
+ const headings={browse:'Find your next film.',description:'Find a film by description','to-watch':'Favorites',recommendations:'Recommendations'};
  $('library-heading').textContent=headings[active];
  document.title=active==='browse'?'Frame — Your movie library':'Frame — '+headings[active];
  for(const id of Object.keys(headings)){

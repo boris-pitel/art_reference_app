@@ -36,7 +36,7 @@ const libraryTabs = [
   ['downloads', '/downloads', 'Downloads'],
   ['browse', '/', 'Browse'],
   ['description', '/?view=description', 'Find a film by description'],
-  ['to-watch', '/?list=to-watch', 'To Watch'],
+  ['to-watch', '/?list=to-watch', 'Favorites'],
   ['recommendations', '/?list=recommendations', 'Recommendations'],
   ['learning', '/learning', 'Learning'],
   ['classical', '/classical', 'Classical Music'],
