@@ -40,7 +40,7 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
       {title:'Missing film',year:2024,director:'Director',type:'film',reason:'A second possibility.'},
       {title:'Fixture film',year:2025,director:'director',type:'film',reason:'The year was off by one.'},
       {title:'Fixture film',year:2025,director:'Another Director',type:'film',reason:'A different film.'},
-      ...Array.from({length:17},(_,index)=>({title:'Other film '+index,year:2024,director:'Director',type:'film',reason:'Another possibility.'})),
+      ...Array.from({length:96},(_,index)=>({title:'Other film '+index,year:2024,director:'Director',type:'film',reason:'Another possibility.'})),
     ];
     const intent=identifyInput.query==='when was born poet Pushkin'?'out_of_scope':'title_search';
     return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({intent,guesses})}]}]});
@@ -106,7 +106,10 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     assert.equal((await identify('test',3)).length,3);
     assert.equal(identifyBody.text.format.schema.properties.guesses.maxItems,3);
     assert.match(identifyBody.instructions,/Return up to 3 plausible titles/);
-    const invalidLimit=await fetch(base+'/api/isearch?identify=1&q=test&maxResults=21',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'}});
+    assert.equal((await identify('test',99)).length,99);
+    assert.equal(identifyBody.text.format.schema.properties.guesses.maxItems,99);
+    assert.ok(identifyBody.max_output_tokens>payload.max_output_tokens);
+    const invalidLimit=await fetch(base+'/api/isearch?identify=1&q=test&maxResults=100',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'}});
     assert.equal(invalidLimit.status,400);
     assert.equal((await fetch(base+'/api/isearch/identify-preview?q=test&maxResults=0')).status,400);
     const rejected=await fetch(base+'/api/isearch?'+new URLSearchParams({identify:'1',q:'when was born poet Pushkin'}),{method:'POST',headers:{Origin:base,'Content-Type':'application/json'}});
