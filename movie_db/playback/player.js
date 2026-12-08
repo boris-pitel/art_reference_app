@@ -24,7 +24,9 @@ async function start(mode='auto',subtitleStreamIndex=Number(subtitleSelect.value
   subtitleSelect.value=String(session.selectedSubtitle??-1);
   subtitleSelect.parentElement.hidden=!(session.subtitleChoices||[]).length;
   for(const item of session.subtitles){const t=document.createElement('track');t.kind='subtitles';t.label=item.label;t.srclang=item.language;t.src=item.src;video.append(t);}
-  if(session.type==='direct'||video.canPlayType('application/vnd.apple.mpegurl'))video.src=session.src;
+  // Only Apple browsers play HLS natively and reliably; Android-based TV browsers (Fire TV Silk) claim support but fail, so they use hls.js.
+  const nativeHls=video.canPlayType('application/vnd.apple.mpegurl')&&(/Apple/.test(navigator.vendor||'')||!window.Hls?.isSupported());
+  if(session.type==='direct'||nativeHls)video.src=session.src;
   else if(window.Hls?.isSupported()){
    hls=new Hls({maxBufferLength:30,maxMaxBufferLength:60,backBufferLength:30});hls.loadSource(session.src);hls.attachMedia(video);
    hls.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal)status.textContent='The movie could not be played. Try compatible playback, or ask the owner to check the movie server.';});
