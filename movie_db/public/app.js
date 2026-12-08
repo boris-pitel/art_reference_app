@@ -9,6 +9,7 @@ import {trackFrameActivity} from './activity.js';
 import {catalogueSection,rememberLibraryParams,restoreLibraryParams} from './library-state.js';
 import { providerIds, matchesProviders, searchText, compareMovies, countryName, movieGenres, genreName, directorKey, directorNames, directorIndex, displayDirectors, matchesDirector, actorIndex, displayActors, matchesActor } from './catalogue.js';
 import {createRecommendEmail} from './recommend-email.js';
+import {critiqueSection} from './critiques.js';
 const $ = id => document.getElementById(id);
 const recommendEmail = createRecommendEmail({fetcher:(url,options)=>frameFetch(url,options)});
 const inRecommendationsTab = () => $('list')?.value==='recommendations';
@@ -384,6 +385,7 @@ async function showDetails(id,{fromSimilar=false,trigger=null,restoring=false}={
       if (omdb) { const license = el('a','CC BY-NC 4.0'); license.href = 'https://creativecommons.org/licenses/by-nc/4.0/'; license.target = '_blank'; license.rel = 'noopener noreferrer'; credit.append(' · ',license); }
       credit.append(` · Retrieved ${new Date(plot.checked_at).toLocaleDateString()}`); expanded.append(credit); body.append(expanded);
     }
+    body.append(critiqueSection(movie,{fetcher:frameFetch,isCurrent:()=>request===detailRequest&&$('details').open}));
     const permalink = el('a','Link to this details card ↗','details-permalink'); permalink.href = cardUrl.pathname + cardUrl.search; body.append(permalink);
     body.append(el('h3','Ways to watch'),synologySection(movie,{fetcher:frameFetch,onChanged:async()=>{render();try{const meta=await json('/api/browse/meta');renderProviderOptions(meta.providers);}catch{}}}));
     for (const listing of movie.listings) {
