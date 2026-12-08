@@ -10,6 +10,9 @@ import {catalogueSection,rememberLibraryParams,restoreLibraryParams} from './lib
 import { providerIds, matchesProviders, searchText, compareMovies, countryName, movieGenres, genreName, directorKey, directorNames, directorIndex, displayDirectors, matchesDirector, actorIndex, displayActors, matchesActor } from './catalogue.js';
 import {createRecommendEmail} from './recommend-email.js';
 import {critiqueSection} from './critiques.js';
+// TV browsers (Fire TV Silk, smart TVs) cannot scroll inside a dialog with the remote, so the details card scrolls with the page there.
+const tvMode=/AFT|Silk|SMART-?TV|Tizen|Web0S|BRAVIA|CrKey/i.test(navigator.userAgent)||new URLSearchParams(location.search).has('tv');
+document.documentElement.classList.toggle('tv-mode',tvMode);
 const $ = id => document.getElementById(id);
 const recommendEmail = createRecommendEmail({fetcher:(url,options)=>frameFetch(url,options)});
 const inRecommendationsTab = () => $('list')?.value==='recommendations';
@@ -345,8 +348,10 @@ async function showDetails(id,{fromSimilar=false,trigger=null,restoring=false}={
   history.replaceState(history.state,'',cardUrl.pathname + cardUrl.search);
   updateDetailCloseButton();
   $('detail-content').replaceChildren(el('p','Loading movie details…','detail-loading'));
+  if(tvMode&&!$('details').open)$('details').style.top=`${scrollY}px`;
   if (!$('details').open) $('details').showModal();
   $('details').scrollTop=0;
+  if(tvMode)scrollTo(0,$('details').offsetTop);
   try {
     const movie = await json(`/api/movies/${id}`);
     if (request !== detailRequest || !$('details').open) return;
@@ -409,6 +414,7 @@ async function showDetails(id,{fromSimilar=false,trigger=null,restoring=false}={
 }
 $('close').onclick = closeDetails;
 $('details').addEventListener('cancel',event=>{if(navigation?.canGoBack||detailHistory.canGoBack){event.preventDefault();closeDetails();}});
+$('details').addEventListener('toggle',event=>{if(tvMode&&event.newState==='open')$('details').style.top=`${scrollY}px`;});
 $('details').addEventListener('close',()=>{if(restoringView||$('details').open)return; similarController?.abort();openMovieId = null;detailRequest=detailHistory.close();updateDetailCloseButton();const url = new URL(location.href); url.searchParams.delete('movie'); history.replaceState(history.state,'',url.pathname + url.search); });
 $('details').addEventListener('click',event => { if (event.target === $('details')) { const box = $('details').getBoundingClientRect(); if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) closeDetails(); } });
 controls.filter(id=>!['isearch','style','list','provider'].includes(id)).forEach(id => $(id).addEventListener(['search','director','actor'].includes(id) ? 'input' : 'change',()=>{ render(false,['director','actor'].includes(id)?350:120); if(smartResults || smartBusy) scheduleIntelligentSearch(); }));
