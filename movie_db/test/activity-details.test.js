@@ -39,3 +39,20 @@ test('finds the film from the API path',()=>{
  assert.deepEqual(movieFromPath(db,'/api/movies/5/critiques'),{id:5,title:'Dead of Night',year:1945});
  assert.equal(movieFromPath(db,'/api/browse'),null);
 });
+
+test('admin lists a user\'s favorites, recommendations and categories',async()=>{
+ const {createAdmin}=await import('../core/admin.js');
+ const db=new DatabaseSync(':memory:');
+ db.exec(`CREATE TABLE movies(id INTEGER PRIMARY KEY,title TEXT,year INTEGER,director TEXT);
+  CREATE TABLE frame_account_bindings(email TEXT);CREATE TABLE frame_account_sessions(token_hash TEXT,email TEXT,created_at INTEGER,expires_at INTEGER);
+  CREATE TABLE user_watchlist(user_id TEXT,movie_id INTEGER,added_at TEXT);CREATE TABLE user_recommendations(user_id TEXT,movie_id INTEGER,added_at TEXT);
+  CREATE TABLE user_categories(id INTEGER PRIMARY KEY,user_id TEXT,name TEXT,name_key TEXT,created_at TEXT);CREATE TABLE category_movies(category_id INTEGER,movie_id INTEGER,added_at TEXT);`);
+ db.prepare('INSERT INTO movies VALUES(1,?,1945,?)').run('Dead of Night','Alberto Cavalcanti');db.prepare('INSERT INTO movies VALUES(2,?,1964,?)').run('Kwaidan','Masaki Kobayashi');
+ db.exec(`INSERT INTO user_watchlist VALUES('a@example.com',1,'2026-12-01'),('a@example.com',2,'2026-12-05'),('b@example.com',1,'2026-12-02');
+  INSERT INTO user_recommendations VALUES('a@example.com',2,'2026-12-03');INSERT INTO user_categories VALUES(7,'a@example.com','Ghosts','ghosts','2026-12-01');INSERT INTO category_movies VALUES(7,2,'2026-12-04');`);
+ const lists=createAdmin(db,{dataPath:'.'}).savedLists('A@example.com');
+ assert.deepEqual(lists.favorites.map(m=>m.title),['Kwaidan','Dead of Night']);
+ assert.deepEqual(lists.recommendations.map(m=>m.id),[2]);
+ assert.deepEqual(lists.categories.map(c=>[c.name,c.movies.map(m=>m.title)]),[['Ghosts',['Kwaidan']]]);
+ assert.throws(()=>createAdmin(db,{dataPath:'.'}).savedLists('nobody'),/Choose a user/);
+});

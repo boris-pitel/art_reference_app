@@ -151,6 +151,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
           if(url.pathname==='/api/admin/overview')return send(200,await admin.overview());
           if(url.pathname==='/api/admin/users')return send(200,{users:admin.users(url.searchParams.get('q')||'')});
           if(url.pathname==='/api/admin/activity')return send(200,{activity:admin.activity(url.searchParams.get('email')||'')});
+          if(url.pathname==='/api/admin/saved-lists')return send(200,admin.savedLists(url.searchParams.get('email')||''));
           if(url.pathname==='/api/admin/activity/events')return send(200,{events:admin.activityEvents(url.searchParams.get('email')||'',url.searchParams.get('day')||'',url.searchParams.get('kind')||'')});
           if(url.pathname==='/api/admin/searches')return send(200,admin.searches(url.searchParams));
           if(url.pathname==='/api/admin/audit')return send(200,{events:admin.audit()});

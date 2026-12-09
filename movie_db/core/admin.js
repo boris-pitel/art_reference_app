@@ -41,6 +41,15 @@ export function createAdmin(db,{dataPath,now=Date.now}={}){
    if(typeof email!=='string'||email.length>254)throw bad('Invalid user filter.');
    return db.prepare('SELECT email,day,kind,count,last_at lastAt FROM frame_user_activity WHERE (?=\'\' OR email=?) ORDER BY last_at DESC,email,kind LIMIT 200').all(email,email);
   },
+  // A user's Favorites, Recommendations and categories, newest first.
+  savedLists(email){
+   if(typeof email!=='string'||email.length>254||!/^\S+@\S+\.\S+$/.test(email))throw bad('Choose a user.');email=email.trim().toLowerCase();
+   const has=name=>!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
+   const list=table=>has(table)?db.prepare(`SELECT m.id,m.title,m.year,m.director,l.added_at addedAt FROM ${table} l JOIN movies m ON m.id=l.movie_id WHERE l.user_id=? ORDER BY l.added_at DESC,m.title`).all(email):[];
+   const categories=has('user_categories')?db.prepare('SELECT id,name,created_at createdAt FROM user_categories WHERE user_id=? ORDER BY name COLLATE NOCASE').all(email).map(category=>({...category,
+    movies:has('category_movies')?db.prepare('SELECT m.id,m.title,m.year,m.director,c.added_at addedAt FROM category_movies c JOIN movies m ON m.id=c.movie_id WHERE c.category_id=? ORDER BY c.added_at DESC,m.title').all(category.id):[]})):[];
+   return {email,favorites:list('user_watchlist'),recommendations:list('user_recommendations'),categories};
+  },
   audit(){return db.prepare('SELECT actor,action,subject,affected,created_at createdAt FROM frame_admin_audit ORDER BY id DESC LIMIT 200').all();},
   revokeSessions(actor,email){
    if(typeof email!=='string'||email.length>254||!/^\S+@\S+\.\S+$/.test(email))throw bad('Enter a valid user email.');email=email.trim().toLowerCase();

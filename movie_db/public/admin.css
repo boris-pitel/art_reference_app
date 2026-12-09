@@ -18,3 +18,10 @@ select{font:inherit;background:#fff;border:1px solid #c6d0c5;border-radius:8px;p
 .activity-event pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:#f0f3ec;padding:8px 10px;border-radius:6px}
 .activity-event ul{margin:0;padding-left:18px}
 @media(max-width:640px){.activity-event dl{grid-template-columns:1fr}.activity-dialog-head,.activity-dialog-tools,.activity-events{padding-left:16px;padding-right:16px}}
+
+.link-button{background:none;border:0;padding:0;color:#2f6b4f;text-decoration:underline;text-underline-offset:3px;cursor:pointer;font:inherit;text-align:left;display:flex;flex-direction:column;align-items:flex-start}
+.link-button small{text-decoration:none}
+.saved-films{margin:0;padding:4px 16px 16px 40px;display:grid;gap:6px;font-size:14px;line-height:1.5}
+.saved-films a{color:#2f6b4f;font-weight:600}
+.activity-event>p.empty{padding:0 14px 14px;margin:0}
+.saved-films .subtext{display:inline;color:#61705f;font-size:13px}
