@@ -8,7 +8,7 @@ import {filterMovies} from '../isearch/core.js';
 import {searchText,movieGenres,movieSpokenLanguages,directorIndex,actorIndex,directorNames,directorKey,compareMovies,countryName,productionCountries,displayDirectors} from '../public/catalogue.js';
 import {styles,styleDirectors,styleWorkEligible} from '../public/styles.js';
 const styleKeys=new Set(styles.flatMap(styleDirectors).map(directorKey));
-const filterKeys=['style','styleDirectors','search','exactTitle','director','actor','author','list','provider','type','genre','country','language','year','excludeDocumentaries','access'];
+const filterKeys=['style','styleDirectors','search','exactTitle','director','actor','author','list','provider','type','genre','country','language','year','excludeDocumentaries','access','length'];
 function directorCounts(movies,workId,allowed){
  const works=new Map();
  for(const movie of movies)for(const key of directorNames(movie.director).map(directorKey)){
@@ -23,7 +23,7 @@ export function createBrowserCatalogue(db,{actorCachePath}={}){
  let version=null,snapshot=null,queries=new Map();
  function load(){
   const current=db.prepare('PRAGMA data_version').get().data_version;if(snapshot&&current===version)return snapshot;
-  const movies=db.prepare('SELECT id,title,year,director,director_scope,country,cast_text,genres_json,spoken_languages_json,content_type,season_count,poster_url FROM movies ORDER BY title COLLATE NOCASE,id').all(),byId=new Map(movies.map(m=>[m.id,m]));
+  const movies=db.prepare('SELECT id,title,year,director,director_scope,country,cast_text,genres_json,spoken_languages_json,content_type,season_count,poster_url,runtime_minutes,duration_seconds FROM movies ORDER BY title COLLATE NOCASE,id').all(),byId=new Map(movies.map(m=>[m.id,m]));
   const groups=workGroups();
   const languagesByWork=new Map();for(const movie of movies){const id=groups.workId(movie.id);if(!languagesByWork.has(id))languagesByWork.set(id,new Set());for(const language of movieSpokenLanguages(movie))languagesByWork.get(id).add(language);}
   for(const movie of movies){

@@ -47,13 +47,25 @@ export function matchesSpokenLanguage(movie,query){
  return query.toLowerCase()==='unknown'?!languages.length:languages.some(label=>searchText(label)===searchText(spokenLanguageLabel(query)));
 }
 export function movieGenres(movie) {
- const cached=genreCache.get(movie);if(cached?.source===movie.genres_json)return cached.values;
+ const cached=genreCache.get(movie);if(cached&&cached.source===movie.genres_json)return cached.values;
  let genres=[];try{const values=JSON.parse(movie.genres_json||'[]');if(Array.isArray(values))genres=[...new Set(values.filter(v=>typeof v==='string').flatMap(v=>v.split(',')).map(genreName).filter(Boolean))];}catch{}
  genreCache.set(movie,{source:movie.genres_json,values:genres});return genres;
 }
 export function matchesTitle(movie, query, exact = false) {
  const title = searchText(movie.title).trim(), text = searchText(query).trim();
  return !text || (exact ? title === text : title.includes(text));
+}
+// Length ranges for the Browse filter, in minutes: [min exclusive, max inclusive].
+export const lengthRanges=[['short','Shorts (up to 40 min)',0,40],['40-75','40–75 min',40,75],['75-100','75–100 min',75,100],['100-130','100–130 min',100,130],['130-180','130–180 min',130,180],['over-180','Over 3 hours',180,Infinity]];
+export function movieMinutes(movie){const seconds=Number(movie.duration_seconds),minutes=Number(movie.runtime_minutes);return seconds>0?seconds/60:minutes>0?minutes:null;}
+const isShortTagged=movie=>movieGenres(movie).some(genre=>/\bshorts?\b|\bshort.films?\b/i.test(genre));
+export function matchesLength(movie,range){
+ if(!range)return true;
+ const minutes=movieMinutes(movie);
+ if(range==='unknown')return minutes==null&&!isShortTagged(movie);
+ const match=lengthRanges.find(([id])=>id===range);if(!match)return true;
+ if(minutes==null)return range==='short'&&isShortTagged(movie);
+ return minutes>match[2]&&minutes<=match[3];
 }
 export const isDocumentary=movie=>movieGenres(movie).some(genre=>/\bdocumentar(?:y|ies)\b/i.test(genre));
 export const matchesAccess=(movie,value)=>!value||(movie.access_options||[]).some(option=>option.accessType===value);

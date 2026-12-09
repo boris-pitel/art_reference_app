@@ -2,7 +2,7 @@ import {createViewHistory} from './view-history.js';
 import {setupPeopleHints} from './people-hints.js';
 import {setupRecentSearches} from './recent-searches.js';
 import {styles,selectedStyleDirectors,styleMatcher} from './styles.js';
-import {matchesAccess,matchesTitle,isDocumentary,ratingLabel,movieSpokenLanguages,spokenLanguageLabel} from './catalogue.js';
+import {lengthRanges,matchesAccess,matchesTitle,isDocumentary,ratingLabel,movieSpokenLanguages,spokenLanguageLabel} from './catalogue.js';
 import {createDetailHistory} from './detail-history.js';
 import {synologySection} from './synology.js';
 import {trackFrameActivity} from './activity.js';
@@ -27,7 +27,7 @@ let smartResults=null, smartSequence=0, smartBusy=false, smartController=null, s
 let catalogueTotal=0,styleTotals={},browseSequence=0,browseController=null,browseTimer;
 let catalogue = [], detailRequest = 0, visibleLimit = 48, openMovieId = null, similarController=null;
 const detailHistory=createDetailHistory();
-const controls = ['style','isearch','search','director','actor','author','list','provider','type','genre','country','language','year','sort','access','category'];
+const controls = ['style','isearch','search','director','actor','author','list','provider','type','genre','country','language','year','sort','access','category','length'];
 let navigation=null,restoringView=false;
 let lastResultQuery='',lastResultTotal=0;
 let libraryAccount='',libraryReady=false;
@@ -114,6 +114,7 @@ async function load() {
     renderProviderOptions(data.providers);data.genres.forEach(g=>option($('genre'),g));option($('genre'),'unknown','Unknown / not listed');
     data.countries.forEach(c=>option($('country'),c));option($('country'),'unknown');data.years.forEach(y=>option($('year'),String(y)));
     (data.languages||[]).forEach(language=>option($('language'),language));option($('language'),'unknown','Not listed');
+    if($('length').length===1){for(const [id,label] of lengthRanges)option($('length'),id,label);option($('length'),'unknown','Not listed');}
     const incoming = new URLSearchParams(location.search);
     libraryAccount=saved.user?.email||'';
     const section=catalogueSection(incoming);
@@ -168,7 +169,7 @@ async function fetchPage(more,sequence){
   $('reset').hidden = !$('category').value && !$('style').value && !$('isearch').value.trim() && !query && !director && !actor && !$('provider').value && !$('type').value && !$('genre').value && !$('country').value && !$('year').value && $('sort').value === 'title';
   if($('exclude-documentaries').checked||$('exact-title').checked||$('access').value)$('reset').hidden=false;
   if($('author').value.trim())$('reset').hidden=false;
-  if($('language').value)$('reset').hidden=false;
+  if($('language').value||$('length').value)$('reset').hidden=false;
   updateFilterChips();
   $('list').options[1].textContent = `Favorites (${watchlist.size})`;
   $('list').options[2].textContent = `My recommendations (${recommendations.size})`;
@@ -421,7 +422,7 @@ controls.filter(id=>!['isearch','style','list','provider'].includes(id)).forEach
 $('reset').onclick = $('empty-reset').onclick = () => reset($('intelligent-form').hidden);
 $('retry').onclick = load;
 $('load-more').onclick = () => { visibleLimit += 48; render(true); };
-const chipLabels={genre:'Genre',year:'Year',country:'Country',language:'Language',type:'Type',access:'Access',style:'Style',director:'Director',actor:'Actor',author:'Based on',category:'Category'};
+const chipLabels={genre:'Genre',year:'Year',country:'Country',language:'Language',type:'Type',length:'Length',access:'Access',style:'Style',director:'Director',actor:'Actor',author:'Based on',category:'Category'};
 function controlText(id){const control=$(id);return control.tagName==='SELECT'?(control.selectedOptions[0]?.textContent||control.value):control.value.trim();}
 function filterChip(text,clear){
  const chip=el('button',null,'filter-chip');chip.type='button';chip.setAttribute('aria-label','Remove filter '+text);
@@ -507,7 +508,7 @@ function intelligentParams(){
 }
 function identificationParams(){
  const params=new URLSearchParams({q:$('isearch').value.trim()}),limit=$('max-ai-results').value;
- for(const id of ['actor','director','year','country','language','genre','type']){
+ for(const id of ['actor','director','year','country','language','genre','type','length']){
   if($(id).value)params.set(id,$(id).value);
  }
  if(limit)params.set('maxResults',String(Number(limit)));
