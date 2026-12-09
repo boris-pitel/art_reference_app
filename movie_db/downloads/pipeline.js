@@ -4,8 +4,9 @@ import {canonicalDownloadPath,inside,locateFiles,moveFiles,videoFile,incomingRoo
 import {synologyRoot,attachSynologyFile} from '../core/synology.js';
 import {importSynologyMetadata} from '../core/synology-import.js';
 import {indexMovies} from '../isearch/update-movies.js';
+import {convertImportedSubtitles} from './subtitles.js';
 
-export function createPipeline({store,api,matcher,db,databasePath,indexPath,root=synologyRoot,incoming=incomingRoot,indexer=indexMovies,locate=locateFiles,move=moveFiles,attach=attachSynologyFile,importMetadata=importSynologyMetadata,now=Date.now}){
+export function createPipeline({store,api,matcher,db,databasePath,indexPath,root=synologyRoot,incoming=incomingRoot,indexer=indexMovies,locate=locateFiles,move=moveFiles,attach=attachSynologyFile,importMetadata=importSynologyMetadata,subtitles=convertImportedSubtitles,now=Date.now}){
  const save=job=>store.put(job);
  async function process(job,torrent){
   if(!job.files){
@@ -40,6 +41,8 @@ export function createPipeline({store,api,matcher,db,databasePath,indexPath,root
    if(!checked||!stopped(checked))throw new Error('BitTorrent has not confirmed the torrent is stopped.');
    job.stage='moving';save(job);job.primaryPath=await move(job,job.metadata,save,{root,incoming});save(job);
   }
+  // Runs once, after the move: per-file problems are recorded and never block the import.
+  if(!job.subtitlesChecked){job.subtitleConversions=await subtitles(job);job.subtitlesChecked=true;save(job);}
   if(!job.registered){job.stage='registering';save(job);await attach(db,job.movieId,win32.relative(root,job.primaryPath),{root});job.registered=true;save(job);}
   if(!job.indexed){job.stage='indexing';save(job);await indexer({databasePath,indexPath,movieIds:[job.movieId]});job.indexed=true;save(job);}
   job.stage='cleanup';save(job);
