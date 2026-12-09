@@ -38,8 +38,20 @@ async function check(){
  start();
 }
 
+// The completed-download publisher sends imports to the Mac. It holds its own lock, so launching it while it
+// already runs is harmless (the new copy exits 73); launching it every minute restarts it if it ever stops.
+let publisher=null;
+function ensurePublisher(){
+ if(publisher)return;
+ const out=openSync(resolve(output,'download-publication.log'),'a');
+ publisher=spawn(process.execPath,['scripts/publish-windows-downloads.cjs'],{cwd:root,windowsHide:true,stdio:['ignore',out,out]});
+ const pid=publisher.pid;
+ publisher.once('error',()=>{publisher=null;});
+ publisher.once('exit',code=>{publisher=null;if(code!==73)log(`Download publisher PID ${pid} exited ${code}`);});
+}
+
 // One supervisor per signed-in user: a second copy exits.
 const lock=net.createServer().once('error',()=>process.exit(0)).listen('\\\\.\\pipe\\frame-windows-downloads-supervisor',()=>{
- log('Supervisor started');check();setInterval(check,CHECK_MS);
+ log('Supervisor started');check();setInterval(check,CHECK_MS);ensurePublisher();setInterval(ensurePublisher,60000);
 });
 for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>{lock.close();process.exit(0);});
