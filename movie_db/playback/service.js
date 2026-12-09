@@ -143,6 +143,9 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
     const subtitleIndex=b.subtitleStreamIndex??-1;
     if(!Number.isSafeInteger(subtitleIndex)||subtitleIndex< -1||subtitleIndex>255)throw failure('Choose a valid subtitle track.');
     if(subtitleIndex>=0&&!config.enableImageSubtitles)throw failure('DVD subtitle playback is still being prepared.',422);
+    // -1 lets Jellyfin use the file's default audio track; otherwise the chosen track is streamed (the browser plays only one).
+    const audioIndex=b.audioStreamIndex??-1;
+    if(!Number.isSafeInteger(audioIndex)||audioIndex< -1||audioIndex>255)throw failure('Choose a valid audio track.');
     const previous=[...sessions.values()].filter(s=>s.key===user.key);for(const s of previous)await stop(s);
     if(sessions.size>=(config.maxSessions||3))throw failure('The library is busy. Please try again when another viewer finishes.',429);
     const row=file(b.fileId),itemId=await resolveItem(row),device='frame-'+opaque();
@@ -151,8 +154,9 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
      TranscodingProfiles:[{Container:'ts',Type:'Video',VideoCodec:'h264',AudioCodec:'aac',Protocol:'hls',Context:'Streaming',MaxAudioChannels:'2',MinSegments:1,SegmentLength:6}],SubtitleProfiles:[{Format:'vtt',Method:'External'},...['dvdsub','pgssub','hdmv_pgs_subtitle','dvbsub','xsub'].map(Format=>({Format,Method:'Encode'}))]};
     const info=await jsonRequest(`Items/${itemId}/PlaybackInfo`,{method:'POST',device,body:{UserId:config.userId,MaxStreamingBitrate:config.maxBitrate||8000000,
      SubtitleStreamIndex:subtitleIndex,AlwaysBurnInSubtitleWhenTranscoding:subtitleIndex>=0,
+     ...(audioIndex>=0?{AudioStreamIndex:audioIndex}:{}),
      AllowVideoStreamCopy:subtitleIndex<0,
-     EnableDirectPlay:b.mode!=='compatible'&&subtitleIndex<0,EnableDirectStream:subtitleIndex<0,EnableTranscoding:true,DeviceProfile:profile}});
+     EnableDirectPlay:b.mode!=='compatible'&&subtitleIndex<0&&audioIndex<0,EnableDirectStream:subtitleIndex<0,EnableTranscoding:true,DeviceProfile:profile}});
     const source=info.MediaSources?.find(x=>!x.IsRemote&&!x.RequiresOpening);if(!source)throw failure('This edition cannot currently be played in the browser.',422);
     let dvdPlan=null,preparationWarning='';
     if(dvdPreparation&&/[/\\]VIDEO_TS[/\\]VIDEO_TS\.IFO$/i.test(row.relative_path)){
@@ -168,9 +172,13 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
     }
     const choices=(source.MediaStreams||[]).filter(x=>x.Type==='Subtitle'&&Number.isSafeInteger(x.Index)).map((x,i)=>({index:x.Index,label:dvdPlan?.labels[x.Index]||config.subtitleLabels?.[row.id]?.[x.Index]||((!x.Language||x.Language==='und')?`Subtitle ${i+1} (${x.IsTextSubtitleStream?'text':'DVD / image'})`:x.DisplayTitle||x.Language),language:dvdPlan?.streams.find(s=>s.index===x.Index)?.language||x.Language||''}));
     if(subtitleIndex>=0&&!choices.some(x=>x.index===subtitleIndex))throw failure('This subtitle track is no longer available.',422);
+    const audioStreams=(source.MediaStreams||[]).filter(x=>x.Type==='Audio'&&Number.isSafeInteger(x.Index));
+    const audioChoices=audioStreams.map((x,i)=>({index:x.Index,label:[x.Title&&!String(x.DisplayTitle||'').includes(x.Title)?x.Title:'',x.DisplayTitle||((!x.Language||x.Language==='und')?`Audio ${i+1}`:x.Language)].filter(Boolean).join(' · '),language:x.Language||''}));
+    if(audioIndex>=0&&!audioChoices.some(x=>x.index===audioIndex))throw failure('This audio track is no longer available.',422);
+    const selectedAudio=audioIndex>=0?audioIndex:(source.DefaultAudioStreamIndex??audioStreams.find(x=>x.IsDefault)?.Index??audioStreams[0]?.Index??-1);
     const s={id:opaque(),email:user.email,key:user.key,itemId,sourceId:source.Id,playSessionId:info.PlaySessionId,device,
      expires:now()+6*3600000,seen:now(),resources:new Map(),urls:new Map(),controllers:new Set()};
-    const direct=subtitleIndex<0&&source.SupportsDirectPlay&&['mp4','m4v','webm'].includes(source.Container);
+    const direct=subtitleIndex<0&&audioIndex<0&&source.SupportsDirectPlay&&['mp4','m4v','webm'].includes(source.Container);
     let stream=direct?`Videos/${itemId}/stream?static=true&mediaSourceId=${encodeURIComponent(source.Id)}`:source.TranscodingUrl;
     if(!stream)throw failure('This edition requires a playback format the browser cannot use.',422);
     if(subtitleIndex>=0){
@@ -179,11 +187,16 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
      const target=new URL(stream,base);for(const key of [...target.searchParams.keys()])if(/^(?:subtitlestreamindex|subtitlemethod|allowvideostreamcopy)$/i.test(key))target.searchParams.delete(key);
      target.searchParams.set('SubtitleStreamIndex',String(subtitleIndex));target.searchParams.set('SubtitleMethod','Encode');target.searchParams.set('AllowVideoStreamCopy','false');stream=target.href;
     }
+    if(audioIndex>=0&&!direct){
+     // Carry the chosen audio track explicitly, as for subtitles, in case PlaybackInfo's URL omits it.
+     const target=new URL(stream,base);for(const key of [...target.searchParams.keys()])if(/^audiostreamindex$/i.test(key))target.searchParams.delete(key);
+     target.searchParams.set('AudioStreamIndex',String(audioIndex));stream=target.href;
+    }
     const src=resource(s,stream),subtitles=(source.MediaStreams||[]).filter(x=>x.Type==='Subtitle'&&x.IsTextSubtitleStream&&x.DeliveryUrl).map(x=>({label:x.DisplayTitle||x.Language||'Subtitles',language:x.Language||'',src:resource(s,x.DeliveryUrl)}));
     s.historyId=playbackHistory.begin(user,row);
     sessions.set(s.id,s);
     try{await jsonRequest('Sessions/Playing',{method:'POST',device,body:{ItemId:itemId,MediaSourceId:source.Id,PlaySessionId:s.playSessionId,PlayMethod:direct?'DirectPlay':'Transcode',CanSeek:true}});}catch{}
-    return send(res,201,{id:s.id,src,type:direct?'direct':'hls',subtitles,subtitleChoices:config.enableImageSubtitles?choices:[],selectedSubtitle:subtitleIndex,preparationWarning,expiresAt:s.expires});
+    return send(res,201,{id:s.id,src,type:direct?'direct':'hls',subtitles,subtitleChoices:config.enableImageSubtitles?choices:[],selectedSubtitle:subtitleIndex,audioChoices,selectedAudio,preparationWarning,expiresAt:s.expires});
     }finally{starting.delete(user.key);}
    }
    const route=/^\/api\/playback\/sessions\/([\w-]+)(?:\/resource\/([\w-]+))?$/.exec(url.pathname);

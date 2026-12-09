@@ -24,7 +24,7 @@ test('Frame playback scopes every stream to a verified session and grant, rewrit
   fetcher:async(input,options)=>{
    const url=new URL(input);requests.push({url,options});assert.equal(url.origin,'http://nas:8096');assert.ok(options.headers.Authorization.includes('private-jellyfin-key'));
    if(url.pathname==='/Items')return Response.json({Items:[{Id:'abc123',Path:'/media/movies/Director/Film.mkv'},{Id:'dvd123',Path:'/media/movies/Director/DVD'}],TotalRecordCount:2});
-   if(url.pathname.endsWith('/PlaybackInfo'))return Response.json({PlaySessionId:'ps',MediaSources:[{Id:'source1',Container:'mkv',IsRemote:false,TranscodingUrl:external?'https://evil.example/videos/abc123/master.m3u8':`/videos/${url.pathname.includes('dvd123')?'dvd123':'abc123'}/master.m3u8?ApiKey=private-jellyfin-key`,MediaStreams:[{Type:'Subtitle',Index:5,Codec:'dvdsub',IsTextSubtitleStream:false},{Type:'Subtitle',Index:6,Language:'eng',DisplayTitle:'English',IsTextSubtitleStream:false}]}]});
+   if(url.pathname.endsWith('/PlaybackInfo'))return Response.json({PlaySessionId:'ps',MediaSources:[{Id:'source1',Container:'mkv',IsRemote:false,TranscodingUrl:external?'https://evil.example/videos/abc123/master.m3u8':`/videos/${url.pathname.includes('dvd123')?'dvd123':'abc123'}/master.m3u8?ApiKey=private-jellyfin-key`,DefaultAudioStreamIndex:1,MediaStreams:[{Type:'Audio',Index:1,Language:'ita',DisplayTitle:'Italian - AC3 - Stereo - Default',IsDefault:true},{Type:'Audio',Index:2,Language:'rus',Title:'Voice-over',DisplayTitle:'Russian - AC3 - Stereo'},{Type:'Subtitle',Index:5,Codec:'dvdsub',IsTextSubtitleStream:false},{Type:'Subtitle',Index:6,Language:'eng',DisplayTitle:'English',IsTextSubtitleStream:false}]}]});
    if(url.pathname.endsWith('master.m3u8'))return new Response('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000000\nmain.m3u8?api_key=private-jellyfin-key\n');
    if(url.pathname.endsWith('main.m3u8'))return new Response('#EXTM3U\n#EXTINF:6,\nhls1/main/0.ts\n');
    if(url.pathname.endsWith('.ts'))return new Response('video-bytes',{status:206,headers:{'Content-Type':'video/mp2t','Content-Range':'bytes 0-10/100','Accept-Ranges':'bytes'}});
@@ -59,6 +59,13 @@ assert.ok(!JSON.stringify(s).includes('private-jellyfin-key'));assert.ok(!JSON.s
  const selection=JSON.parse(requests.filter(x=>x.url.pathname.endsWith('/PlaybackInfo')).at(-1).options.body);
  assert.equal(selection.SubtitleStreamIndex,6);assert.equal(selection.AlwaysBurnInSubtitleWhenTranscoding,true);assert.equal(selection.EnableDirectPlay,false);assert.equal(selection.EnableDirectStream,false);assert.ok(selection.DeviceProfile.SubtitleProfiles.some(x=>x.Format==='dvdsub'&&x.Method==='Encode'));
  await request('/api/playback/sessions/'+selected.id,{method:'DELETE'});
+ assert.deepEqual(s.audioChoices.map(x=>[x.index,x.label]),[[1,'Italian - AC3 - Stereo - Default'],[2,'Voice-over · Russian - AC3 - Stereo']]);assert.equal(s.selectedAudio,1);
+ assert.equal(JSON.parse(requests.filter(x=>x.url.pathname.endsWith('/PlaybackInfo'))[0].options.body).AudioStreamIndex,undefined);
+ r=await request('/api/playback/sessions',{method:'POST',body:{fileId:7,audioStreamIndex:9}});assert.equal(r.status,422);
+ r=await request('/api/playback/sessions',{method:'POST',body:{fileId:7,audioStreamIndex:2}});assert.equal(r.status,201);const dubbed=await r.json();assert.equal(dubbed.selectedAudio,2);
+ const audioSelection=JSON.parse(requests.filter(x=>x.url.pathname.endsWith('/PlaybackInfo')).at(-1).options.body);assert.equal(audioSelection.AudioStreamIndex,2);assert.equal(audioSelection.EnableDirectPlay,false);
+ await request(dubbed.src);assert.equal(requests.filter(x=>x.url.pathname.endsWith('master.m3u8')).at(-1).url.searchParams.get('AudioStreamIndex'),'2');
+ await request('/api/playback/sessions/'+dubbed.id,{method:'DELETE'});
  assert.equal(dvdCalls,0);
  let finish;dvdPending=new Promise(resolve=>{finish=resolve;});
  r=await request('/api/playback/sessions',{method:'POST',body:{fileId:8}});assert.equal(r.status,202);assert.equal((await r.json()).preparing,true);finish();dvdPending=null;
