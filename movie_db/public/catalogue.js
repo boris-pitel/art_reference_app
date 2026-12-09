@@ -86,7 +86,22 @@ export function genreName(value) {
   if(Object.hasOwn(genreAliases,key))return genreAliases[key];
   return label.toLowerCase().replace(/(^|[\s/-])\p{L}/gu,letter=>letter.toUpperCase());
 }
-export const directorKey=value=>searchText(value).replace(/[^\p{L}\p{N}]/gu,'');
+export const directorWords=value=>searchText(value).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+// Russian and other names reach Frame in different romanizations (Andrey/Andrei, Sergey/Sergei, Aleksei/Alexei,
+// Zvyagintsev/Zviagintsev, Tarkovsky/Tarkovski). Director keys ignore these differences so one person stays one director.
+// Only known Slavic first names and Slavic surname endings are folded, so Brian/Bryan, Li/Lei or Levi/Levy stay distinct.
+const slavicFirstNames=new Map(Object.entries({
+ andrei:['andrey','andrii','andriy','andrej'],sergei:['sergey','serhii','serhiy','sergej'],alexei:['alexey','aleksei','aleksey','alexej','aleksej'],
+ alexandr:['aleksandr'],dmitri:['dmitry','dmitriy','dmitrii'],yuri:['yury','yuriy','yurii','iouri','jurij'],grigori:['grigory','grigoriy','grigorii'],
+ vasili:['vasily','vasiliy','vasilii'],valeri:['valery','valeriy','valerii'],nikolai:['nikolay','mykola'],mikhail:['mihail','mikhael'],
+ georgi:['georgy','georgiy','georgii'],anatoli:['anatoly','anatoliy','anatolii'],arkadi:['arkady','arkadiy','arkadii'],
+ evgeni:['evgeny','evgeniy','evgenii','yevgeny','yevgeni','yevgeniy'],gennadi:['gennady','gennadiy','gennadii'],vitali:['vitaly','vitaliy','vitalii'],
+ ilya:['ilia','ilja'],pyotr:['petr','piotr'],fyodor:['fedor','fiodor'],semyon:['semen','semion'],matvei:['matvey'],timofei:['timofey'],
+ yakov:['iakov','jakov'],kirill:['kiril'],maxim:['maksim'],leonid:[],eldar:[],marlen:[],kira:[],larisa:['larissa']}).flatMap(([canonical,variants])=>[[canonical,canonical],...variants.map(variant=>[variant,canonical])]));
+const slavicSurname=/(?:ov|ev|yov|in|yn|sky|skiy|skii|skyi|ski|tsky|tskiy|enko|chuk|yuk|uk|vich|ovich|evich|ina|ova|eva|aya)$/;
+const romanizedWord=word=>slavicFirstNames.get(word)??(slavicSurname.test(word)&&word.length>4?word.replace(/ks/g,'x').replace(/(?:skiy|skii|skyi|sky)$/,'ski').replace(/([bcdfghjklmnpqrstvwxz])y(?=[aeiou])/g,'$1i'):word);
+export const directorKey=value=>directorWords(value).map(romanizedWord).join('');
+export const directorTermWords=value=>directorWords(value).map(romanizedWord);
 const jointDirectors={
  'Joel & Ethan Coen':['Joel Coen','Ethan Coen'],
  'Jean-Pierre e Luc Dardenne':['Jean-Pierre Dardenne','Luc Dardenne'],
