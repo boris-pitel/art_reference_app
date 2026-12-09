@@ -5,8 +5,9 @@ import {synologyRoot,attachSynologyFile} from '../core/synology.js';
 import {importSynologyMetadata} from '../core/synology-import.js';
 import {indexMovies} from '../isearch/update-movies.js';
 import {convertImportedSubtitles} from './subtitles.js';
+import {notifyJellyfin} from './jellyfin.js';
 
-export function createPipeline({store,api,matcher,db,databasePath,indexPath,root=synologyRoot,incoming=incomingRoot,indexer=indexMovies,locate=locateFiles,move=moveFiles,attach=attachSynologyFile,importMetadata=importSynologyMetadata,subtitles=convertImportedSubtitles,now=Date.now}){
+export function createPipeline({store,api,matcher,db,databasePath,indexPath,root=synologyRoot,incoming=incomingRoot,indexer=indexMovies,locate=locateFiles,move=moveFiles,attach=attachSynologyFile,importMetadata=importSynologyMetadata,subtitles=convertImportedSubtitles,notifyLibrary=notifyJellyfin,now=Date.now}){
  const save=job=>store.put(job);
  async function process(job,torrent){
   if(!job.files){
@@ -44,6 +45,8 @@ export function createPipeline({store,api,matcher,db,databasePath,indexPath,root
   // Runs once, after the move: per-file problems are recorded and never block the import.
   if(!job.subtitlesChecked){job.subtitleConversions=await subtitles(job);job.subtitlesChecked=true;save(job);}
   if(!job.registered){job.stage='registering';save(job);await attach(db,job.movieId,win32.relative(root,job.primaryPath),{root});job.registered=true;save(job);}
+  // Let Jellyfin pick up the new folder now rather than at its next 12-hourly scan; a failure is recorded, not retried.
+  if(!job.libraryNotified){try{job.libraryNotice=await notifyLibrary(job,{root});}catch(error){job.libraryNotice={status:'error',error:error.message};}job.libraryNotified=true;save(job);}
   if(!job.indexed){job.stage='indexing';save(job);await indexer({databasePath,indexPath,movieIds:[job.movieId]});job.indexed=true;save(job);}
   job.stage='cleanup';save(job);
   // Job removal is metadata-only. All video/subtitle files are retained in the library.

@@ -59,16 +59,18 @@ test('completed jobs stop, move subtitles, publish and index once; a failed inde
  const f=await fixture();try{
   await writeFile(join(f.incoming,'Film.mkv'),'1234567');await writeFile(join(f.incoming,'Film.srt'),'sub');
   const jobs=new Map(),store={get:k=>structuredClone(jobs.get(k)),put:j=>jobs.set(j.hash,structuredClone(j)),all:()=>[...jobs.values()].map(j=>structuredClone(j))};
-  let torrent={...parseTorrent(row()),directory:f.incoming,status:201,uploadSpeed:5},forgot=false,imports=0,indexCalls=0,moves=0,attached;
+  let torrent={...parseTorrent(row()),directory:f.incoming,status:201,uploadSpeed:5},forgot=false,imports=0,indexCalls=0,moves=0,attached,notified=[];
   const api={async list(){return forgot?[]:[torrent];},async files(){return [{index:0,name:'Film.mkv',size:7,downloaded:7,priority:2},{index:1,name:'Film.srt',size:3,downloaded:3,priority:2}];},async stop(){torrent={...torrent,status:136,uploadSpeed:0};},async forget(){assert.equal(indexCalls,2);forgot=true;}};
   const metadata={title:'Film',director:'Director',year:2000,expected:{},item:{},checkedAt:'2026-11-15'};let clock=0;
   const pipeline=createPipeline({store,api,matcher:{automatic:async()=>metadata},db:null,root:f.root,incoming:f.incoming,now:()=>clock,
+   notifyLibrary:async job=>{notified.push(job.destination);return {status:'notified'};},
    importMetadata(){imports++;return {movieId:77};},move:async(...args)=>{moves++;return moveFiles(...args);},attach:async(_db,id,path)=>{assert.equal(id,77);attached=path;},indexer:async()=>{indexCalls++;if(indexCalls===1)throw new Error('Transient model failure');}});
   await pipeline.tick();assert.equal(jobs.get(hash).stage,'indexing');assert.match(jobs.get(hash).error,/Transient/);assert.equal(forgot,false);
   clock=600000;await pipeline.tick();assert.equal(jobs.get(hash).stage,'ready');assert.equal(imports,1);assert.equal(moves,1);assert.equal(forgot,true);
   assert.match(attached,/Director\\Film \(2000\)\\Film.mkv$/);
   assert.equal(await readFile(join(f.root,'Director','Film (2000)','Film.srt'),'utf8'),'sub');
   await pipeline.tick();assert.equal(imports,1);
+  assert.equal(notified.length,1,'Jellyfin is notified once even though indexing was retried');assert.match(notified[0],/Director\\Film \(2000\)$/);
  }finally{await f.close();}
 });
 test('incomplete torrents and torrents outside Incoming never move or publish; ambiguous matches stop for review',async()=>{
