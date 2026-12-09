@@ -1,13 +1,13 @@
 const $=id=>document.getElementById(id),node=(tag,text,className)=>{const item=document.createElement(tag);if(text!=null)item.textContent=text;if(className)item.className=className;return item;};
 const titles={overview:'Overview',users:'Users & sign-ins',activity:'User activity',searches:'Search history',imports:'Subtitle imports',playback:'Playback history',streaming:'Streaming access',dvds:'DVD preparation',audit:'Admin audit log'};
-const kinds={'sign-in':'Signed in','sign-out':'Signed out',browse:'Browsed the catalogue','story-search':'I-search','similar-films':'Found similar films','watchlist-change':'Updated Favorites','category-change':'Updated categories','download-management':'Managed downloads'};
+const kinds={'sign-in':'Signed in','sign-out':'Signed out',browse:'Browsed the catalogue','story-search':'I-search','similar-films':'Found similar films','watchlist-change':'Updated Favorites','category-change':'Updated categories','download-management':'Managed downloads','recommendation-change':'Updated recommendations','recommendation-email':'Emailed a recommendation','critic-search':'Searched for reviews'};
 const states={'quota-reached':'Waiting for daily quota',importing:'Importing subtitles',indexing:'Building search index',complete:'Import complete',starting:'Starting',publishing:'Publishing search index',running:'Importing subtitles',stopped:'Stopped'};
 const date=value=>value?new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'Not recorded';
 const number=value=>Number(value||0).toLocaleString();
 let current='overview',busy=false,queued=false,pendingEmail=null,userSequence=0;
 let searchCursor=0,nextSearchCursor=null;
 const searchKinds={catalogue:'Catalogue',isearch:'I-search',dialogue:'Quoted dialogue',similar:'Find similar'};
-const filterNames={exactTitle:'Exact title',director:'Director',actor:'Actor',author:'Based on works by',provider:'Provider',type:'Type',genre:'Genre',country:'Country',language:'Spoken language',year:'Year',excludeDocumentaries:'Exclude documentaries',access:'Access',style:'Style',category:'Category',list:'Saved list',mode:'Similarity mode'};
+const filterNames={exactTitle:'Exact title',director:'Director',actor:'Actor',author:'Based on works by',provider:'Provider',type:'Type',genre:'Genre',country:'Country',language:'Spoken language',year:'Year',excludeDocumentaries:'Exclude documentaries',length:'Length',access:'Access',style:'Style',category:'Category',list:'Saved list',mode:'Similarity mode'};
 import {trackFrameActivity} from './activity.js';
 
 function api(path,options){return trackFrameActivity(async()=>{const response=await fetch(path,{...options,redirect:'manual'});if(response.status===401||response.type==='opaqueredirect'){location.assign('/login?next=%2Fadmin');throw Error('Please sign in again.');}let data;try{data=await response.json();}catch{throw Error('Could not read the administration response.');}if(!response.ok)throw Error(data.error||'Could not load administration.');return data;});}
@@ -15,7 +15,66 @@ function table(target,headers,rows,empty){const wrap=$(target);wrap.replaceChild
 function importContent(summary,details=false){const fragment=document.createDocumentFragment();if(!summary){fragment.append(node('p','No subtitle-import status is available yet.'));return fragment;}fragment.append(node('span',states[summary.state]||summary.state||'Status unavailable','import-state'));const counts=node('div',null,'import-counts');for(const [label,value] of [['Titles indexed',summary.indexed],['Remaining to check',summary.remaining],['Timing reviews',summary.timingReview],['No matching track',summary.noTrack]]){const box=node('div');box.append(node('strong',number(value)),node('span',label));counts.append(box);}fragment.append(counts);if(details){const list=node('dl',null,'details-list');for(const [label,value] of [['Last reported',date(summary.updatedAt)],['Downloads remaining today',summary.quota?number(summary.quota.remaining):'Not available'],['Downloads used today',summary.quota?number(summary.quota.requests):'Not available'],['Daily quota resets',date(summary.quota?.resetTime)],['Next automatic attempt',date(summary.nextAttemptAt)],['Waiting to publish',number(summary.pending)]])list.append(node('dt',label),node('dd',value));fragment.append(list);}else fragment.append(node('p','Last reported '+date(summary.updatedAt)+(summary.nextAttemptAt?' · Next automatic attempt '+date(summary.nextAttemptAt):'')));return fragment;}
 async function overview(){const data=await api('/api/admin/overview');$('metrics').replaceChildren();for(const [label,value,help] of [['Frame users',data.users,'Known to this app'],['Signed-in users',data.signedInUsers,'With an unexpired session'],['Valid sessions',data.validSessions,'May include multiple devices'],['Recently active',data.recentUsers,'Within the last five minutes']]){const card=node('article',null,'metric');card.append(node('span',label),node('strong',number(value)),node('small',help));$('metrics').append(card);}$('import-summary').replaceChildren(importContent(data.subtitleImport));$('import-details').replaceChildren(importContent(data.subtitleImport,true));}
 async function users(){const sequence=++userSequence,data=await api('/api/admin/users?'+new URLSearchParams({q:$('user-query').value}));if(sequence!==userSequence)return;table('users-table',['User','Last sign-in','Last activity','Sessions','Saved entries','Actions'],data.users.map(user=>{const identity=node('span',user.email);if(user.lastSeenAt&&Date.now()-user.lastSeenAt<300000)identity.append(node('small','Recently active','recent'));const saved=node('span',number(user.watchlistCount)+' favorites');saved.append(node('small',number(user.categoryCount)+' categories','subtext'));const action=node('button','Sign out all devices','secondary');action.type='button';action.disabled=!user.validSessions;action.onclick=()=>{pendingEmail=user.email;$('revoke-description').textContent='End all Frame sessions for '+user.email+'?';$('revoke-dialog').showModal();};return [identity,date(user.lastSignInAt),date(user.lastSeenAt),number(user.validSessions),saved,action];}),'No matching Frame users.');}
-async function activity(){const data=await api('/api/admin/activity?'+new URLSearchParams({email:$('activity-email').value.trim().toLowerCase()}));table('activity-table',['User','Day (UTC)','Activity','Count','Latest occurrence'],data.activity.map(row=>[row.email,row.day,kinds[row.kind]||row.kind,number(row.count),date(row.lastAt)]),'No recorded activity for this selection.');}
+async function activity(){const data=await api('/api/admin/activity?'+new URLSearchParams({email:$('activity-email').value.trim().toLowerCase()}));table('activity-table',['User','Day (UTC)','Activity','Count','Latest occurrence','Details'],data.activity.map(row=>{const open=node('button','Details','secondary');open.type='button';open.onclick=()=>showActivityDetails(row);return [row.email,row.day,kinds[row.kind]||row.kind,number(row.count),date(row.lastAt),open];}),'No recorded activity for this selection.');}
+const actionVerb={PUT:'Added',POST:'Created',DELETE:'Removed',PATCH:'Changed'};
+function filmLabel(movie){return movie?.title?`${movie.title}${movie.year?` (${movie.year})`:''}`:movie?.id?`Film #${movie.id}`:'';}
+function activitySummary(kind,details){
+ const film=filmLabel(details.movie),query=details.query||{},filters=Object.entries(query).filter(([key])=>!['offset','limit','ids','plotFirst'].includes(key));
+ if(kind==='watchlist-change')return `${details.method==='DELETE'?'Removed from':'Added to'} Favorites: ${film}`;
+ if(kind==='recommendation-change')return `${details.method==='DELETE'?'Removed from':'Added to'} recommendations: ${film}`;
+ if(kind==='recommendation-email')return `Emailed a recommendation: ${film}`;
+ if(kind==='critic-search')return `Searched for reviews: ${film}`;
+ if(kind==='similar-films')return `Similar films to ${film}`;
+ if(kind==='category-change'){const name=details.category?.name||details.request?.name||'';const films=(details.movies||[]).map(filmLabel).join(', ');return `${actionVerb[details.method]||details.method} ${details.category?'in':''} category ${name}${films?': '+films:details.request?.filterQuery?': all results of a search':''}`.replace(/\s+/g,' ');}
+ if(kind==='sign-in'||kind==='sign-out')return `${kinds[kind]} on ${details.device?.browser||'a browser'} · ${details.device?.os||'unknown device'}`;
+ if(kind==='browse'||kind==='story-search'){const text=query.search||query.q||'';const parts=filters.filter(([key])=>!['search','q','sort'].includes(key)).map(([key,value])=>`${filterNames[key]||key}: ${value}`);
+  return [text?`“${text}”`:(kind==='browse'?'Browsed':'Search'),...parts].join(' · ')+(query.offset&&query.offset!=='0'?` · more results from ${Number(query.offset)+1}`:'');}
+ return details.method&&details.path?`${details.method} ${details.path}`:kinds[kind]||kind;
+}
+function detailValue(value){
+ if(value instanceof Node)return value;
+ if(value&&typeof value==='object'){const pre=node('pre',JSON.stringify(value,null,2));return pre;}
+ return document.createTextNode(String(value));
+}
+function activityEvent(kind,event){
+ const details=event.details||{},item=node('details',null,'activity-event'),summary=node('summary'),list=node('dl');
+ const time=node('time',new Date(event.at).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit'}));time.dateTime=new Date(event.at).toISOString();
+ summary.append(time,node('strong',activitySummary(kind,details)));
+ const rows=[['Exact time',`${new Date(event.at).toLocaleString(undefined,{dateStyle:'full',timeStyle:'long'})} (${new Date(event.at).toISOString().replace('T',' ').replace(/\.\d+Z$/,' UTC')})`],['Activity',kinds[kind]||kind]];
+ if(details.movie)rows.push(['Film',`${filmLabel(details.movie)} · Frame id ${details.movie.id}`]);
+ if(details.movies?.length){const ul=node('ul');for(const movie of details.movies)ul.append(node('li',`${filmLabel(movie)} · Frame id ${movie.id}`));rows.push(['Films',ul]);}
+ if(details.category)rows.push(['Category',`${details.category.name||'Unnamed'} · id ${details.category.id}`]);
+ const query=Object.entries(details.query||{});
+ if(query.length){const ul=node('ul');for(const [key,value] of query)ul.append(node('li',`${filterNames[key]||({search:'Title search',q:'Search text',sort:'Sort',offset:'Starting at result',limit:'Results per page',list:'List',ids:'Matched film ids',plotFirst:'Plot match ids',view:'View',maxResults:'Maximum results',compare:'Compare by'}[key])||key}: ${value}`));rows.push(['Search and filters',ul]);}
+ if(details.request)rows.push(['What was sent',details.request]);
+ if(details.signInMethod)rows.push(['Sign-in method',details.signInMethod]);
+ if(details.page)rows.push(['Page they were on',details.page]);
+ if(details.device)rows.push(['Device',`${details.device.browser} · ${details.device.os}`],['Browser identification',details.device.userAgent||'Not sent']);
+ if(details.method)rows.push(['Request',`${details.method} ${details.path||''}`]);
+ if(details.status!=null)rows.push(['Result',`HTTP ${details.status}${details.durationMs!=null?` · ${number(details.durationMs)} ms`:''}`]);
+ if(details.truncated)rows.push(['Note','Details were too long and were shortened.']);
+ if(!details.method&&!details.device)rows.push(['Note','Recorded before detailed activity logging was added.']);
+ for(const [label,value] of rows){const dd=node('dd');dd.append(detailValue(value));list.append(node('dt',label),dd);}
+ item.append(summary,list);return item;
+}
+async function showActivityDetails(row){
+ const dialog=$('activity-dialog'),events=$('activity-events');
+ $('activity-dialog-title').textContent=`${kinds[row.kind]||row.kind} · ${row.email}`;
+ $('activity-dialog-subtitle').textContent=`${row.day} (UTC) · ${number(row.count)} ${row.count===1?'action':'actions'} in total`;
+ events.replaceChildren(node('p','Loading details…','empty'));if(!dialog.open)dialog.showModal();
+ try{
+  const data=await api('/api/admin/activity/events?'+new URLSearchParams({email:row.email,day:row.day,kind:row.kind}));
+  events.replaceChildren(...data.events.map(event=>activityEvent(row.kind,event)));
+  if(data.events.length===1)events.firstChild.open=true;
+  const missing=row.count-data.events.length;
+  if(missing>0)events.append(node('p',`${number(missing)} earlier ${missing===1?'action was':'actions were'} recorded before details were kept, or beyond the latest 500.`,'note'));
+  if(!data.events.length&&!missing)events.append(node('p','No details recorded.','empty'));
+ }catch(error){events.replaceChildren(node('p',error.message,'empty'));}
+}
+$('close-activity-dialog').onclick=()=>$('activity-dialog').close();
+$('expand-activity').onclick=()=>$('activity-events').querySelectorAll('details').forEach(item=>item.open=true);
+$('collapse-activity').onclick=()=>$('activity-events').querySelectorAll('details').forEach(item=>item.open=false);
+
 async function searchHistory(){
  const params=new URLSearchParams({email:$('search-email').value.trim(),q:$('search-query').value.trim(),kind:$('search-kind').value,before:String(searchCursor)}),data=await api('/api/admin/searches?'+params);
  nextSearchCursor=data.nextCursor;$('search-older').disabled=!nextSearchCursor;$('search-newest').disabled=!searchCursor;

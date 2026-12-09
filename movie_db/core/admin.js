@@ -1,6 +1,6 @@
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
-import {ensureAccountActivity,recordAccountActivity} from './account-activity.js';
+import {ensureAccountActivity,recordAccountActivity,listActivityEvents} from './account-activity.js';
 import {createSearchLog} from './search-log.js';
 const known=`WITH known(email) AS (
  SELECT email FROM frame_users UNION SELECT email FROM frame_account_bindings UNION SELECT email FROM frame_account_sessions
@@ -49,6 +49,12 @@ export function createAdmin(db,{dataPath,now=Date.now}={}){
     db.prepare('INSERT INTO frame_admin_audit(actor,action,subject,affected,created_at) VALUES(?,?,?,?,?)').run(actor,'sessions-revoked',email,affected,at);db.exec('COMMIT');return {affected};
    }catch(error){db.exec('ROLLBACK');throw error;}
   },
-  record(email,kind){recordAccountActivity(db,email,kind,now());}
+  record(email,kind,details=null){recordAccountActivity(db,email,kind,now(),details);},
+  activityEvents(email,day,kind){
+   if(typeof email!=='string'||email.length>254||!/^\S+@\S+\.\S+$/.test(email))throw bad('Choose a user.');
+   if(typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day))throw bad('Choose a day.');
+   if(typeof kind!=='string'||!/^[a-z-]{1,40}$/.test(kind))throw bad('Choose an activity.');
+   return listActivityEvents(db,{email:email.trim().toLowerCase(),day,kind});
+  }
  };
 }

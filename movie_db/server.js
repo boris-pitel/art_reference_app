@@ -17,6 +17,7 @@ import {createPickExplainer} from './isearch/explanations.js';
 import {checkPlotCandidates,plotCheckCandidates,prioritizeSupported} from './isearch/clue-reranking.js';
 import {createCritiqueFinder,openCritiqueCache} from './core/critiques.js';
 import {readAnthologies,withAnthologyGenre} from './core/anthologies.js';
+import {requestDetails,movieFromPath,summarizeBody,moviesById} from './core/activity-details.js';
 import {createFilmIdentifier,filmIdentificationPayload,matchIdentifiedFilms,renderIdentificationPreview} from './isearch/identify.js';
 import {readSubjects} from './enrichment/tmdb-store.js';
 import {readAccessOptions} from './core/access.js';
@@ -77,6 +78,16 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   ensureDirectors(db);
   syncDirectors(db);
   const critiqueCache=openCritiqueCache(db);
+  // Full details of one user action for Admin → User activity.
+  const activityDetails=(req,url,res,started)=>{
+   const details={...requestDetails(req,url),status:res.statusCode,durationMs:Math.round(performance.now()-started)};
+   const movie=movieFromPath(db,url.pathname);if(movie)details.movie=movie;
+   const body=summarizeBody(req.activityBody);if(body&&Object.keys(body).length)details.request=body;
+   if(Array.isArray(req.activityBody?.movieIds))details.movies=moviesById(db,req.activityBody.movieIds);
+   const category=/^\/api\/categories\/(\d+)/.exec(url.pathname);
+   if(category){const row=db.prepare('SELECT name FROM user_categories WHERE id=?').get(Number(category[1]));details.category={id:Number(category[1]),...(row?{name:row.name}:{})};}
+   return details;
+  };
   ensureRatingsSchema(db);
   ensureSynologySchema(db);
   db.exec('PRAGMA foreign_keys=ON; CREATE TABLE IF NOT EXISTS watchlist (movie_id INTEGER PRIMARY KEY REFERENCES movies(id) ON DELETE CASCADE, added_at TEXT NOT NULL)');
@@ -140,6 +151,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
           if(url.pathname==='/api/admin/overview')return send(200,await admin.overview());
           if(url.pathname==='/api/admin/users')return send(200,{users:admin.users(url.searchParams.get('q')||'')});
           if(url.pathname==='/api/admin/activity')return send(200,{activity:admin.activity(url.searchParams.get('email')||'')});
+          if(url.pathname==='/api/admin/activity/events')return send(200,{events:admin.activityEvents(url.searchParams.get('email')||'',url.searchParams.get('day')||'',url.searchParams.get('kind')||'')});
           if(url.pathname==='/api/admin/searches')return send(200,admin.searches(url.searchParams));
           if(url.pathname==='/api/admin/audit')return send(200,{events:admin.audit()});
           return send(404,{error:'Administration page not found'});
@@ -159,7 +171,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       }
       if(user){
         const activity=url.pathname==='/api/browse'?'browse':url.pathname==='/api/isearch'?'story-search':/^\/api\/movies\/\d+\/similar$/.test(url.pathname)?'similar-films':req.method!=='GET'&&url.pathname.startsWith('/api/watchlist/')?'watchlist-change':req.method==='POST'&&/^\/api\/recommendations\/\d+\/email$/.test(url.pathname)?'recommendation-email':req.method!=='GET'&&url.pathname.startsWith('/api/recommendations/')?'recommendation-change':req.method!=='GET'&&url.pathname.startsWith('/api/categories')?'category-change':req.method==='POST'&&/^\/api\/movies\/\d+\/critiques$/.test(url.pathname)?'critic-search':null;
-        if(activity&&!(url.pathname==='/api/isearch'&&req.method==='POST'))res.once('finish',()=>{if(res.statusCode>=200&&res.statusCode<300)try{admin.record(user.email,activity);}catch(error){console.error('Could not record account activity:',error.message);}});
+        if(activity&&!(url.pathname==='/api/isearch'&&req.method==='POST'))res.once('finish',()=>{if(res.statusCode>=200&&res.statusCode<300)try{admin.record(user.email,activity,activityDetails(req,url,res,requestStarted));}catch(error){console.error('Could not record account activity:',error.message);}});
       }
       if(url.pathname==='/api/categories'||url.pathname.startsWith('/api/categories/')){
         const groups=browsing.groups();
@@ -168,7 +180,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         const match=/^\/api\/categories\/(\d+)(\/items)?$/.exec(url.pathname);
         if(match&&!match[2]&&req.method==='DELETE'){categories.delete(user.id,Number(match[1]));return send(200,{deleted:true});}
         if(!(url.pathname==='/api/categories'&&req.method==='POST')&&!(match?.[2]&&['PUT','DELETE'].includes(req.method)))return send(405,{error:'Method not allowed'});
-        const chunks=[];let bytes=0;for await(const chunk of req){bytes+=chunk.length;if(bytes>250000)return send(413,{error:'Category request is too large'});chunks.push(chunk);}let body;try{body=JSON.parse(Buffer.concat(chunks).toString());if(!body||typeof body!=='object'||Array.isArray(body))throw Error();}catch{return send(400,{error:'Invalid JSON'});}
+        const chunks=[];let bytes=0;for await(const chunk of req){bytes+=chunk.length;if(bytes>250000)return send(413,{error:'Category request is too large'});chunks.push(chunk);}let body;try{body=JSON.parse(Buffer.concat(chunks).toString());if(!body||typeof body!=='object'||Array.isArray(body))throw Error();}catch{return send(400,{error:'Invalid JSON'});}req.activityBody=body;
         if(url.pathname==='/api/categories')return send(201,{category:categories.create(user.id,body.name)});
         const id=Number(match[1]);categories.owned(user.id,id);let movies;
         if(req.method==='PUT'&&typeof body.filterQuery==='string'){if(body.filterQuery.length>200000)return send(400,{error:'Search is too large'});const filters=new URLSearchParams(body.filterQuery);await prepareAuthor(filters);movies=browsing.eligible(categoryParams(filters,user.id),savedListIds(filters,user.id)).map(m=>m.id);}
@@ -177,14 +189,14 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       }
       if(url.pathname==='/api/downloads'||url.pathname.startsWith('/api/downloads/')){
         const account=await identify(req);if(account.email!==localEmail)return send(403,{error:'Only the catalogue owner can manage downloaded movies.'});
-        if(req.method==='POST')res.once('finish',()=>{if(res.statusCode>=200&&res.statusCode<300)try{admin.record(account.email,'download-management');}catch(error){console.error('Could not record download activity:',error.message);}});
+        if(req.method==='POST')res.once('finish',()=>{if(res.statusCode>=200&&res.statusCode<300)try{admin.record(account.email,'download-management',activityDetails(req,url,res,requestStarted));}catch(error){console.error('Could not record download activity:',error.message);}});
         const local=['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)&&/^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(req.headers.host||'')&&!Object.keys(req.headers).some(k=>k.startsWith('cf-')||k.startsWith('x-forwarded-')||k==='forwarded');
         if(req.method==='GET'&&url.pathname==='/api/downloads')return send(200,{...downloads.status(),local});
         if(req.method!=='POST')return send(405,{error:'Method not allowed'});
         if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin))return send(403,{error:'Only same-origin JSON requests are allowed'});
         if(url.pathname==='/api/downloads/config'&&!local)return send(403,{error:'Enter BitTorrent credentials only in Frame on this computer at http://127.0.0.1:4318/downloads.'});
         const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>4096)return send(413,{error:'Request is too large'});chunks.push(chunk);}
-        let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{return send(400,{error:'Invalid JSON'});}
+        let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{return send(400,{error:'Invalid JSON'});}req.activityBody=body;
         if(url.pathname==='/api/downloads/config')return send(200,await downloads.configure(body));
         if(url.pathname==='/api/downloads/pause')return send(200,downloads.pause());
         if(url.pathname==='/api/downloads/resume')return send(200,downloads.resume());
@@ -233,7 +245,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         if(req.method!=='POST')return send(405,{error:'Method not allowed'});
         if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin))return send(403,{error:'Only same-origin JSON requests are allowed'});
         const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>4096)return send(413,{error:'Request is too large'});chunks.push(chunk);}
-        let body;try{body=JSON.parse(Buffer.concat(chunks));}catch{return send(400,{error:'Invalid JSON'});}
+        let body;try{body=JSON.parse(Buffer.concat(chunks));}catch{return send(400,{error:'Invalid JSON'});}req.activityBody=body;
         const requested=Number(emailMatch[1]);
         if(!Number.isSafeInteger(requested)||!db.prepare('SELECT 1 FROM movies WHERE id=?').get(requested))return send(404,{error:'Movie not found'});
         const movie=db.prepare('SELECT id,title,year,director,country,runtime_minutes,poster_url,description FROM movies WHERE id=?').get(browsing.groups().workId(requested));
