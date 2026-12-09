@@ -11,6 +11,12 @@ metadata and NAS-relative filenames to the Mac; it does not move or download fil
 It retries failed publications and starts at Windows sign-in. Its private ledger is
 `data/mac-migration/download-publication-status.json`.
 
+The Windows Frame server on port 4318 starts at Windows sign-in through
+`scripts/start-downloads-server.vbs` (Run entry "Frame downloads server"), which runs
+`scripts/windows-downloads-supervisor.cjs`. It checks every 15 seconds and restarts Frame when
+nothing answers on 4318; a running but slow server is never stopped. Log:
+`output/windows-downloads-supervisor.log`.
+
 ## Startup and storage
 
 The Mac application is `/Users/dpitel/FrameTrial-20261124/app`. Its private portable
