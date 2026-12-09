@@ -16,6 +16,7 @@ import {createSnapshotKeeper} from './isearch/snapshot-keeper.js';
 import {createPickExplainer} from './isearch/explanations.js';
 import {checkPlotCandidates,plotCheckCandidates,prioritizeSupported} from './isearch/clue-reranking.js';
 import {createCritiqueFinder,openCritiqueCache} from './core/critiques.js';
+import {readAnthologies,withAnthologyGenre} from './core/anthologies.js';
 import {createFilmIdentifier,filmIdentificationPayload,matchIdentifiedFilms,renderIdentificationPreview} from './isearch/identify.js';
 import {readSubjects} from './enrichment/tmdb-store.js';
 import {readAccessOptions} from './core/access.js';
@@ -433,6 +434,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         movie.iSearchSubtitles=subtitleStatus===false&&members.some(member=>member!==id&&hasIndexedSubtitles(searchIndexPath,member)===true)
           ? true : subtitleStatus;
         movie.relatedTitles=db.prepare("SELECT m.id,m.title FROM movies m JOIN provider_movies p ON p.movie_id=m.id WHERE p.provider_id='mhz_choice' AND p.provider_movie_id='1100369' AND EXISTS(SELECT 1 FROM provider_movies root WHERE root.movie_id=? AND root.provider_id='prime_video' AND root.provider_movie_id='tv:3034')").all(id);
+        const anthology=readAnthologies(db,members);movie.anthology=[...new Set(members.flatMap(member=>anthology.get(member)||[]))];if(movie.anthology.length)withAnthologyGenre(movie);
         movie.subjects=readSubjects(db,id).get(id)||[];
         movie.literarySources=authors.sources(members);
         movie.access_options=members.flatMap(member=>readAccessOptions(db,member).get(member)||[]);

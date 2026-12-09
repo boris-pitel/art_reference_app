@@ -362,6 +362,7 @@ async function showDetails(id,{fromSimilar=false,trigger=null,restoring=false}={
     const seconds = movie.duration_seconds;
     const runtime = seconds ? [seconds >= 60 ? `${Math.floor(seconds / 60)} min` : null, seconds % 60 ? `${seconds % 60} sec` : null].filter(Boolean).join(' ') : movie.runtime_minutes ? movie.runtime_minutes + ' min' : null;
     body.append(el('p','FULL MOVIE DETAILS','detail-kicker'),title,el('div',[movie.content_type === 'series' ? 'Series' : 'Film',movie.year,countryName(movie.country),movie.season_count ? `${movie.season_count} ${movie.season_count === 1 ? 'season' : 'seasons'}` : null,runtime].filter(Boolean).join(' · '),'detail-meta'));
+    if(movie.anthology?.length){const note=el('p','Anthology · a collection of short films or separate stories in one feature','anthology-note');note.title='Identified from '+movie.anthology.join('; ');body.append(note);}
     body.append(watchButton(movie),watchButton(movie,'recommendations'));
     body.append(categoryButton(movie));
     if(inRecommendationsTab()||recommendations.has(movie.workId??movie.id))body.append(recommendEmail.button(movie));

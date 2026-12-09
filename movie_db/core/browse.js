@@ -5,6 +5,7 @@ import {ratingsForWork} from './ratings.js';
 import {readSynologyFiles,synologyProvider} from './synology.js';
 import {createTitleGroupCache,uniqueWorks,canonicalPresentation} from './title-groups.js';
 import {filterMovies} from '../isearch/core.js';
+import {readAnthologies,withAnthologyGenre} from './anthologies.js';
 import {searchText,movieGenres,movieSpokenLanguages,directorIndex,actorIndex,directorNames,directorKey,compareMovies,countryName,productionCountries,displayDirectors} from '../public/catalogue.js';
 import {styles,styleDirectors,styleWorkEligible} from '../public/styles.js';
 const styleKeys=new Set(styles.flatMap(styleDirectors).map(directorKey));
@@ -25,6 +26,7 @@ export function createBrowserCatalogue(db,{actorCachePath}={}){
   const current=db.prepare('PRAGMA data_version').get().data_version;if(snapshot&&current===version)return snapshot;
   const movies=db.prepare('SELECT id,title,year,director,director_scope,country,cast_text,genres_json,spoken_languages_json,content_type,season_count,poster_url,runtime_minutes,duration_seconds FROM movies ORDER BY title COLLATE NOCASE,id').all(),byId=new Map(movies.map(m=>[m.id,m]));
   const groups=workGroups();
+  for(const id of readAnthologies(db).keys()){const movie=byId.get(id);if(movie)withAnthologyGenre(movie);}
   const languagesByWork=new Map();for(const movie of movies){const id=groups.workId(movie.id);if(!languagesByWork.has(id))languagesByWork.set(id,new Set());for(const language of movieSpokenLanguages(movie))languagesByWork.get(id).add(language);}
   for(const movie of movies){
    const workId=groups.workId(movie.id);

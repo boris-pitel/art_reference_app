@@ -463,3 +463,5 @@ body[data-search-view="description"] :is(.pill-access,.pill-style,.filter-chips)
 .critique-summary{margin:6px 0 0;font-size:13px;line-height:1.6;color:#d0d6c8}
 /* TV browsers: the details card scrolls with the page instead of inside the dialog. */
 .tv-mode #details{position:absolute;bottom:auto;max-height:none;overflow:visible;margin:24px auto}
+
+.anthology-note{display:block;width:fit-content;margin:10px 0 4px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;color:var(--accent);font-size:12px}

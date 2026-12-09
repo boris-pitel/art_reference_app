@@ -64,7 +64,8 @@ export function matchesLength(movie,range){
  const minutes=movieMinutes(movie);
  if(range==='unknown')return minutes==null&&!isShortTagged(movie);
  const match=lengthRanges.find(([id])=>id===range);if(!match)return true;
- if(minutes==null)return range==='short'&&isShortTagged(movie);
+ // A collection of shorts is feature length even when no runtime is listed.
+ if(minutes==null)return range==='short'&&isShortTagged(movie)&&!movieGenres(movie).includes('Anthology');
  return minutes>match[2]&&minutes<=match[3];
 }
 export const isDocumentary=movie=>movieGenres(movie).some(genre=>/\bdocumentar(?:y|ies)\b/i.test(genre));
