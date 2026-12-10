@@ -22,7 +22,7 @@ for(const template of ['director-filter','actor-filter','author-filter'])$('more
 let directors = [], directorLabels = new Map(), actors = [], actorLabels = new Map();
 let providerList=[];
 let styleSelection='';
-let watchlist = new Set(), watchBusy = new Set(), recommendations=new Set(), recommendationBusy=new Set();
+let watchlist = new Set(), watchBusy = new Set(), recommendations=new Set(), recommendationBusy=new Set(), watched=new Set(), watchedBusy=new Set();
 let smartResults=null, smartSequence=0, smartBusy=false, smartController=null, smartPhase='idle';
 let catalogueTotal=0,styleTotals={},browseSequence=0,browseController=null,browseTimer;
 let catalogue = [], detailRequest = 0, visibleLimit = 48, openMovieId = null, similarController=null;
@@ -107,9 +107,9 @@ async function load() {
   $('error').hidden = true;
   $('results').textContent = 'Loading your collection…';
   try {
-    const [data,saved,recommended]=await Promise.all([json('/api/browse/meta'),json('/api/watchlist'),json('/api/recommendations'),refreshCategories().catch(()=>{})]);
+    const [data,saved,recommended,seen]=await Promise.all([json('/api/browse/meta'),json('/api/watchlist'),json('/api/recommendations'),json('/api/watched'),refreshCategories().catch(()=>{})]);
     canIdentify=!!data.canIdentify;
-    catalogueTotal=data.total;styleTotals=data.styleTotals;watchlist=new Set(saved.items.map(i=>i.movie_id));recommendations=new Set(recommended.items.map(i=>i.movie_id));
+    catalogueTotal=data.total;styleTotals=data.styleTotals;watchlist=new Set(saved.items.map(i=>i.movie_id));recommendations=new Set(recommended.items.map(i=>i.movie_id));watched=new Set(seen.items.map(i=>i.movie_id));
     for(const id of ['genre','country','language','year'])$(id).length=1;
     renderProviderOptions(data.providers);data.genres.forEach(g=>option($('genre'),g));option($('genre'),'unknown','Unknown / not listed');
     data.countries.forEach(c=>option($('country'),c));option($('country'),'unknown');data.years.forEach(y=>option($('year'),String(y)));
@@ -173,16 +173,17 @@ async function fetchPage(more,sequence){
   updateFilterChips();
   $('list').options[1].textContent = `Favorites (${watchlist.size})`;
   $('list').options[2].textContent = `My recommendations (${recommendations.size})`;
-  const selectedSaved=$('list').value==='recommendations'?recommendations:watchlist,selectedLabel=$('list').value==='recommendations'?'My recommendations':'Favorites';
+  $('list').options[3].textContent = `Watched (${watched.size})`;
+  const {set:selectedSaved,label:selectedLabel}=personalList(selectedListKind());
   $('empty').querySelector('h3').textContent = $('list').value && !selectedSaved.size ? selectedLabel+' is empty' : 'No titles found';
-  $('empty').querySelector('p').textContent = $('list').value && !selectedSaved.size ? 'Choose All titles and add a film to '+selectedLabel+'.' : $('provider').value==='none'?'Select one or more providers to see titles.':'Try another title or change your filters.';
+  $('empty').querySelector('p').textContent = $('list').value && !selectedSaved.size ? (selectedListKind()==='watched'?'Choose All titles and mark a film as watched.':'Choose All titles and add a film to '+selectedLabel+'.') : $('provider').value==='none'?'Select one or more providers to see titles.':'Try another title or change your filters.';
   if(smartPhase==='edited'){$('empty').querySelector('h3').textContent='Ready to search';$('empty').querySelector('p').textContent='Choose Search my catalog to look for your updated clue.';}
   else if(smartPhase==='error'){$('empty').querySelector('h3').textContent='Search could not finish';$('empty').querySelector('p').textContent='Try Search my catalog again, or clear your description to browse the collection.';}
   else if(smartPhase==='complete'&&!rows.length){$('empty').querySelector('h3').textContent='No matches found';$('empty').querySelector('p').textContent='Try another description or change your filters.';}
   $('empty').hidden = smartBusy || data.total !== 0; if(!more)$('grid').replaceChildren();
   for (const movie of rows) {
     const card = el('button',null,'card'); card.type = 'button'; card.setAttribute('aria-label',`View ${movie.title}`);
-    const art = image(movie.poster_url,movie.title); art.append(el('span',movie.providers.map(p => p.name).join(' · '),'badge'));
+    const art = image(movie.poster_url,movie.title); art.append(el('span',movie.providers.map(p => p.name).join(' · '),'badge'));if(watched.has(movie.workId??movie.id))art.append(el('span','✓ Watched','watched-badge'));
     card.append(art,el('h3',movie.title),el('div',[movie.content_type === 'series' ? 'Series' : 'Film',movie.year,countryName(movie.country)].filter(Boolean).join(' · '),'card-meta'));
     card.append(el('p',`Genre: ${movieGenres(movie).join(' · ') || 'Not listed'}`,'card-genres'));
     card.append(el('p',ratingLabel(movie.ratings?.[0]),'card-rating'));
@@ -190,7 +191,7 @@ async function fetchPage(more,sequence){
     let evidence;
     if(smartMatch){ evidence=el('details',null,'smart-evidence'); evidence.append(el('summary','Why this match?')); if(smartMatch.reasons.length)evidence.append(el('p',smartMatch.reasons.join(' · '))); if(smartMatch.excerpt)evidence.append(el('p',smartMatch.excerpt)); else evidence.append(el('p','Closest match from the available metadata; no plot is stored.')); if(smartMatch.source==='subtitle'&&safeUrl(smartMatch.sourceUrl)){const source=el('a','Subtitle source ↗');source.href=safeUrl(smartMatch.sourceUrl);source.target='_blank';source.rel='noopener noreferrer';evidence.append(source);} }
     card.append(el('span','View full details ↗','view-details'));
-    card.onclick = () => showDetails(movie.id); const item = el('div',null,'catalogue-item'); item.append(card,directorLinks(movie)); if(evidence)item.append(evidence); item.append(watchButton(movie),watchButton(movie,'recommendations'),categoryButton(movie)); if(inRecommendationsTab())item.append(recommendEmail.button(movie)); $(plotMatchIds.has(movie.id)?'plot-grid':'grid').append(item);
+    card.onclick = () => showDetails(movie.id); const item = el('div',null,'catalogue-item'); item.append(card,directorLinks(movie)); if(evidence)item.append(evidence); item.append(watchButton(movie),watchButton(movie,'recommendations'),watchButton(movie,'watched'),categoryButton(movie)); if(inRecommendationsTab())item.append(recommendEmail.button(movie)); $(plotMatchIds.has(movie.id)?'plot-grid':'grid').append(item);
   }
   updatePlotSections();
   if(jumpToPlotMatches){
@@ -363,7 +364,7 @@ async function showDetails(id,{fromSimilar=false,trigger=null,restoring=false}={
     const runtime = seconds ? [seconds >= 60 ? `${Math.floor(seconds / 60)} min` : null, seconds % 60 ? `${seconds % 60} sec` : null].filter(Boolean).join(' ') : movie.runtime_minutes ? movie.runtime_minutes + ' min' : null;
     body.append(el('p','FULL MOVIE DETAILS','detail-kicker'),title,el('div',[movie.content_type === 'series' ? 'Series' : 'Film',movie.year,countryName(movie.country),movie.season_count ? `${movie.season_count} ${movie.season_count === 1 ? 'season' : 'seasons'}` : null,runtime].filter(Boolean).join(' · '),'detail-meta'));
     if(movie.anthology?.length){const note=el('p','Anthology · a collection of short films or separate stories in one feature','anthology-note');note.title='Identified from '+movie.anthology.join('; ');body.append(note);}
-    body.append(watchButton(movie),watchButton(movie,'recommendations'));
+    body.append(watchButton(movie),watchButton(movie,'recommendations'),watchButton(movie,'watched'));
     body.append(categoryButton(movie));
     if(inRecommendationsTab()||recommendations.has(movie.workId??movie.id))body.append(recommendEmail.button(movie));
     body.append(similarFilms(movie,request));
@@ -472,15 +473,15 @@ function watchButton(movie,kind='watchlist') {
   return button;
 }
 function updateWatchButton(button) {
-  const kind=button.dataset.listKind||'watchlist',list=kind==='recommendations'?recommendations:watchlist,busy=kind==='recommendations'?recommendationBusy:watchBusy,label=kind==='recommendations'?'My recommendations':'Favorites';
+  const kind=button.dataset.listKind||'watchlist',{set:list,busy,label}=personalList(kind);
   const id = Number(button.dataset.movieId), saved = list.has(id);
-  button.textContent = kind==='recommendations'?(saved?'✓ Recommended · Remove':'+ Recommend'):(saved ? '✓ Favorited · Remove' : '+ Add to Favorites');
+  button.textContent = kind==='recommendations'?(saved?'✓ Recommended · Remove':'+ Recommend'):kind==='watched'?(saved?'✓ Watched · Undo':'+ Mark as watched'):(saved ? '✓ Favorited · Remove' : '+ Add to Favorites');
   button.setAttribute('aria-pressed',String(saved));
-  button.setAttribute('aria-label',(saved ? 'Remove ' : 'Add ') + button.dataset.movieTitle + (saved ? ' from '+label : ' to '+label));
+  button.setAttribute('aria-label',kind==='watched'?(saved?'Unmark ':'Mark ')+button.dataset.movieTitle+' as watched':(saved ? 'Remove ' : 'Add ') + button.dataset.movieTitle + (saved ? ' from '+label : ' to '+label));
   button.disabled = busy.has(id);
 }
 async function toggleWatch(id,title,kind='watchlist') {
-  const list=kind==='recommendations'?recommendations:watchlist,busy=kind==='recommendations'?recommendationBusy:watchBusy,label=kind==='recommendations'?'My recommendations':'Favorites';
+  const {set:list,busy,label}=personalList(kind);
   if (busy.has(id)) return;
   busy.add(id);
   document.querySelectorAll('.watchlist-button').forEach(updateWatchButton);
@@ -489,13 +490,16 @@ async function toggleWatch(id,title,kind='watchlist') {
     const response = await frameFetch('/api/'+kind+'/' + id,{method:saved?'PUT':'DELETE',headers:{'Content-Type':'application/json'}});
     if (!response.ok) {const data=await response.json().catch(()=>({}));throw new Error(data.error || 'Could not update '+label+'. Please try again.');}
     if (saved) list.add(id); else list.delete(id);
-    $('watch-status').textContent = title + (saved ? ' added to '+label+'.' : ' removed from '+label+'.');
+    $('watch-status').textContent = title + (kind==='watched'?(saved?' marked as watched.':' unmarked as watched.'):saved ? ' added to '+label+'.' : ' removed from '+label+'.');
     $('watch-status').hidden = false;
     render(); if (smartResults && $('list').value) scheduleIntelligentSearch();
   } catch(error) { $('watch-status').textContent = error.message; $('watch-status').hidden = false; }
   finally { busy.delete(id); document.querySelectorAll('.watchlist-button').forEach(updateWatchButton); }
 }
 
+// The account's private lists, keyed by their API name.
+function personalList(kind){return kind==='recommendations'?{set:recommendations,busy:recommendationBusy,label:'My recommendations'}:kind==='watched'?{set:watched,busy:watchedBusy,label:'Watched'}:{set:watchlist,busy:watchBusy,label:'Favorites'};}
+function selectedListKind(){return {'to-watch':'watchlist',recommendations:'recommendations',watched:'watched'}[$('list').value];}
 let smartTimer;
 let searchView=false,canIdentify=false;
 let identifySignature='',identifyBusy=false,identifyQueued='',identifyRevision=0;
@@ -697,8 +701,8 @@ $('isearch').addEventListener('input',()=>{
 
 function updateLibraryTab(){
  const list=$('list').value;
- const active=searchView==='description'?'description':!searchView&&['to-watch','recommendations'].includes(list)?list:'browse';
- const headings={browse:'Find your next film.',description:'Find a film by description','to-watch':'Favorites',recommendations:'Recommendations'};
+ const active=searchView==='description'?'description':!searchView&&['to-watch','recommendations','watched'].includes(list)?list:'browse';
+ const headings={browse:'Find your next film.',description:'Find a film by description','to-watch':'Favorites',recommendations:'Recommendations',watched:'Watched'};
  $('library-heading').textContent=searchView==='catalog-plot'?'Search catalog by plot or dialogue':headings[active];
  document.title=active==='browse'&&!searchView?'Frame — Your movie library':'Frame — '+$('library-heading').textContent;
  for(const id of Object.keys(headings)){
@@ -742,8 +746,8 @@ function updateStyleCounts(movies){
 }
 
 async function changeCatalogueList(){
- if(['to-watch','recommendations'].includes($('list').value)){
-  const kind=$('list').value==='recommendations'?'recommendations':'watchlist';
+ if(['to-watch','recommendations','watched'].includes($('list').value)){
+  const kind={'to-watch':'watchlist',recommendations:'recommendations',watched:'watched'}[$('list').value];
   $('exclude-documentaries').checked=false;
   $('exact-title').checked=false;
   clearIntelligentSearch(false);styleSelection='';
@@ -751,7 +755,7 @@ async function changeCatalogueList(){
   renderStyleDirectors();
   document.querySelectorAll('[role=listbox]').forEach(node=>node.hidden=true);
   render();
-  try{const saved=await json('/api/'+kind);if(kind==='recommendations')recommendations=new Set(saved.items.map(item=>item.movie_id));else watchlist=new Set(saved.items.map(item=>item.movie_id));render();}
+  try{const saved=await json('/api/'+kind);const ids=new Set(saved.items.map(item=>item.movie_id));if(kind==='recommendations')recommendations=ids;else if(kind==='watched')watched=ids;else watchlist=new Set(saved.items.map(item=>item.movie_id));render();}
   catch(error){$('watch-status').hidden=false;$('watch-status').textContent='Could not refresh your private list. Showing the last loaded saved list.';}
  }else{render();if(smartResults||smartBusy)scheduleIntelligentSearch();}
 }

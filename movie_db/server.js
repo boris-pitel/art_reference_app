@@ -1,4 +1,5 @@
 import {createUserRecommendations} from './core/user-recommendations.js';
+import {createUserWatched} from './core/user-watched.js';
 import {createRecommendationEmail} from './core/recommendation-email.js';
 import {ensureCreditScope} from './core/credit-scope.js';
 import {ensureLearning,browseCourses} from './learning/store.js';
@@ -43,6 +44,7 @@ const libraryTabs = [
   ['description', '/?view=description', 'Find a film by description'],
   ['to-watch', '/?list=to-watch', 'Favorites'],
   ['recommendations', '/?list=recommendations', 'Recommendations'],
+  ['watched', '/?list=watched', 'Watched'],
   ['learning', '/learning', 'Learning'],
   ['classical', '/classical', 'Classical Music'],
 ];
@@ -54,7 +56,7 @@ function renderLibraryTabs(html, url) {
     const view = url.searchParams.get('view');
     if (view === 'description') active = 'description';
     else if (view === 'catalog-plot' || url.searchParams.get('isearch')?.trim()) active = 'browse';
-    else active = ['to-watch', 'recommendations'].includes(list) ? list : 'browse';
+    else active = ['to-watch', 'recommendations', 'watched'].includes(list) ? list : 'browse';
   }
   const links = libraryTabs.map(([id, href, label]) =>
     `<a id="tab-${id}" href="${href}"${id === active ? ' aria-current="page"' : ''}>${label}</a>`);
@@ -97,8 +99,9 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   const identify=req=>accounts.identify(req,legacyIdentify);
   const watchlist=createUserWatchlist(db,localEmail);
   const recommendations=createUserRecommendations(db);
+  const watched=createUserWatched(db);
   const recommendationEmail=createRecommendationEmail(db,{configPath:resolve(dirname(databasePath),'frame-mail.json'),...options.recommendationEmail});
-  const savedListIds=(params,userId)=>(params.get('list')==='recommendations'?recommendations:watchlist).ids(userId);
+  const savedListIds=(params,userId)=>({recommendations,watched}[params.get('list')]??watchlist).ids(userId);
   const categories=createCategories(db);
   const admin=createAdmin(db,{dataPath:dirname(databasePath),...options.admin});
   ensureCreditScope(db);
@@ -163,7 +166,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         let body;try{body=JSON.parse(Buffer.concat(chunks));}catch{return send(400,{error:'Invalid JSON'});}
         return send(200,admin.revokeSessions(account.email,body?.email));
       }
-      const personal = url.pathname === '/api/recommendations' || url.pathname.startsWith('/api/recommendations/') || url.pathname === '/api/watchlist' || url.pathname.startsWith('/api/watchlist/') || url.pathname === '/api/categories' || url.pathname.startsWith('/api/categories/') || url.pathname === '/api/browse' || url.pathname === '/api/isearch' || url.pathname === '/api/isearch/identify-preview' || /^\/api\/movies\/\d+\/(similar|theme-profile|critiques)$/.test(url.pathname);
+      const personal = url.pathname === '/api/watched' || url.pathname.startsWith('/api/watched/') || url.pathname === '/api/recommendations' || url.pathname.startsWith('/api/recommendations/') || url.pathname === '/api/watchlist' || url.pathname.startsWith('/api/watchlist/') || url.pathname === '/api/categories' || url.pathname.startsWith('/api/categories/') || url.pathname === '/api/browse' || url.pathname === '/api/isearch' || url.pathname === '/api/isearch/identify-preview' || /^\/api\/movies\/\d+\/(similar|theme-profile|critiques)$/.test(url.pathname);
       const user = personal ? await identify(req) : null;
       if(user&&req.method==='GET'&&url.pathname!=='/api/isearch/identify-preview'){
         searchEvent=describeSearch(url.pathname,url.searchParams);searchUser=user;
@@ -171,7 +174,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         await prepareAuthor(url.searchParams);
       }
       if(user){
-        const activity=url.pathname==='/api/browse'?'browse':url.pathname==='/api/isearch'?'story-search':/^\/api\/movies\/\d+\/similar$/.test(url.pathname)?'similar-films':req.method!=='GET'&&url.pathname.startsWith('/api/watchlist/')?'watchlist-change':req.method==='POST'&&/^\/api\/recommendations\/\d+\/email$/.test(url.pathname)?'recommendation-email':req.method!=='GET'&&url.pathname.startsWith('/api/recommendations/')?'recommendation-change':req.method!=='GET'&&url.pathname.startsWith('/api/categories')?'category-change':req.method==='POST'&&/^\/api\/movies\/\d+\/critiques$/.test(url.pathname)?'critic-search':null;
+        const activity=url.pathname==='/api/browse'?'browse':url.pathname==='/api/isearch'?'story-search':/^\/api\/movies\/\d+\/similar$/.test(url.pathname)?'similar-films':req.method!=='GET'&&url.pathname.startsWith('/api/watchlist/')?'watchlist-change':req.method!=='GET'&&url.pathname.startsWith('/api/watched/')?'watched-change':req.method==='POST'&&/^\/api\/recommendations\/\d+\/email$/.test(url.pathname)?'recommendation-email':req.method!=='GET'&&url.pathname.startsWith('/api/recommendations/')?'recommendation-change':req.method!=='GET'&&url.pathname.startsWith('/api/categories')?'category-change':req.method==='POST'&&/^\/api\/movies\/\d+\/critiques$/.test(url.pathname)?'critic-search':null;
         if(activity&&!(url.pathname==='/api/isearch'&&req.method==='POST'))res.once('finish',()=>{if(res.statusCode>=200&&res.statusCode<300)try{admin.record(user.email,activity,activityDetails(req,url,res,requestStarted));}catch(error){console.error('Could not record account activity:',error.message);}});
       }
       if(url.pathname==='/api/categories'||url.pathname.startsWith('/api/categories/')){
@@ -254,14 +257,14 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         const origin=options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin??`http://${req.headers.host}`;
         return send(200,await recommendationEmail.send({sender:user.email,recipient:body?.to,note:body?.note??'',movie,origin}));
       }
-      const personalList=url.pathname.startsWith('/api/recommendations')?recommendations:watchlist;
-      if (['/api/watchlist','/api/recommendations'].includes(url.pathname) && req.method === 'GET') {
+      const personalList=url.pathname.startsWith('/api/recommendations')?recommendations:url.pathname.startsWith('/api/watched')?watched:watchlist;
+      if (['/api/watchlist','/api/recommendations','/api/watched'].includes(url.pathname) && req.method === 'GET') {
         const {workId}=browsing.groups();
         const items=uniqueWorks(personalList.items(user.id),workId,item=>item.movie_id)
           .map(item=>({...item,movie_id:workId(item.movie_id)}));
         return send(200,{user:{email:user.email},items});
       }
-      if (/^\/api\/(?:watchlist|recommendations)\/\d+$/.test(url.pathname) && ['PUT','DELETE'].includes(req.method)) {
+      if (/^\/api\/(?:watchlist|recommendations|watched)\/\d+$/.test(url.pathname) && ['PUT','DELETE'].includes(req.method)) {
         if (!isSameOriginWrite(req.headers, options.publicOrigin ?? process.env.PUBLIC_ORIGIN ?? accounts.publicOrigin)) return send(403,{error:'Only same-origin JSON requests are allowed'});
         const id = Number(url.pathname.split('/').pop());
         if (!Number.isSafeInteger(id) || !db.prepare('SELECT id FROM movies WHERE id=?').get(id)) return send(404,{error:'Movie not found'});

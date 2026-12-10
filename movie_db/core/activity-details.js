@@ -21,7 +21,7 @@ export function requestDetails(req,url){
 
 // Finds the film an action was about, from its API path.
 export function movieFromPath(db,pathname=''){
- const match=/^\/api\/(?:movies|watchlist|recommendations)\/(\d+)(?:\/|$)/.exec(pathname)||/^\/api\/categories\/\d+\/movies\/(\d+)/.exec(pathname);
+ const match=/^\/api\/(?:movies|watchlist|recommendations|watched)\/(\d+)(?:\/|$)/.exec(pathname)||/^\/api\/categories\/\d+\/movies\/(\d+)/.exec(pathname);
  if(!match)return null;
  const row=db.prepare('SELECT id,title,year FROM movies WHERE id=?').get(Number(match[1]));
  return row?{id:row.id,title:row.title,year:row.year}:{id:Number(match[1])};

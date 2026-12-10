@@ -48,7 +48,7 @@ export function createAdmin(db,{dataPath,now=Date.now}={}){
    const list=table=>has(table)?db.prepare(`SELECT m.id,m.title,m.year,m.director,l.added_at addedAt FROM ${table} l JOIN movies m ON m.id=l.movie_id WHERE l.user_id=? ORDER BY l.added_at DESC,m.title`).all(email):[];
    const categories=has('user_categories')?db.prepare('SELECT id,name,created_at createdAt FROM user_categories WHERE user_id=? ORDER BY name COLLATE NOCASE').all(email).map(category=>({...category,
     movies:has('category_movies')?db.prepare('SELECT m.id,m.title,m.year,m.director,c.added_at addedAt FROM category_movies c JOIN movies m ON m.id=c.movie_id WHERE c.category_id=? ORDER BY c.added_at DESC,m.title').all(category.id):[]})):[];
-   return {email,favorites:list('user_watchlist'),recommendations:list('user_recommendations'),categories};
+   return {email,favorites:list('user_watchlist'),recommendations:list('user_recommendations'),watched:list('user_watched'),categories};
   },
   audit(){return db.prepare('SELECT actor,action,subject,affected,created_at createdAt FROM frame_admin_audit ORDER BY id DESC LIMIT 200').all();},
   revokeSessions(actor,email){

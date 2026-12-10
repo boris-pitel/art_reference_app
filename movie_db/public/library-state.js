@@ -1,11 +1,11 @@
-const entryKeys = { description: 'view', 'catalog-plot': 'view', 'to-watch': 'list', recommendations: 'list' };
+const entryKeys = { description: 'view', 'catalog-plot': 'view', 'to-watch': 'list', recommendations: 'list', watched: 'list' };
 
 export function catalogueSection(params) {
   const view = params.get('view');
   if (view === 'description') return view;
   if (view === 'catalog-plot' || params.get('isearch')?.trim()) return 'catalog-plot';
   const list = params.get('list');
-  return ['to-watch', 'recommendations'].includes(list) ? list : 'browse';
+  return ['to-watch', 'recommendations', 'watched'].includes(list) ? list : 'browse';
 }
 
 function storageKey(account, section) {
