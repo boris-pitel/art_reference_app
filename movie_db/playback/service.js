@@ -29,6 +29,19 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
  const db=new DatabaseSync(databasePath,{readOnly:true});db.exec('PRAGMA busy_timeout=1000');
  const grants=new DatabaseSync(grantsPath);grants.exec('PRAGMA busy_timeout=1000; CREATE TABLE IF NOT EXISTS streaming_grants(email TEXT PRIMARY KEY,granted_at INTEGER NOT NULL)');
  const playbackHistory=createPlaybackHistory(grants,{now});
+ // A film counts as watched once the viewer reaches its last 10% (or its end)
+ // after at least 10 minutes of actual viewing, so skipping ahead does not count.
+ let catalogue;
+ function markWatched(s,progress){
+  if(s.markedWatched||!progress)return;
+  const reachedEnd=progress.state==='ended'||s.durationSeconds>0&&progress.positionSeconds>=s.durationSeconds*0.9;
+  if(!reachedEnd||progress.watchedSeconds<Math.min(600,(s.durationSeconds||600)*0.25))return;
+  s.markedWatched=true;
+  try{
+   if(!catalogue){catalogue=new DatabaseSync(databasePath);catalogue.exec('PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS user_watched(user_id TEXT NOT NULL,movie_id INTEGER NOT NULL REFERENCES movies(id) ON DELETE CASCADE,added_at TEXT NOT NULL,PRIMARY KEY(user_id,movie_id))');}
+   catalogue.prepare('INSERT OR IGNORE INTO user_watched(user_id,movie_id,added_at) VALUES(?,?,?)').run(s.email,s.movieId,new Date(now()).toISOString());
+  }catch(error){s.markedWatched=false;console.error('Could not mark the film as watched:',error.message);}
+ }
  const owner=config.ownerEmail.trim().toLowerCase(),sessions=new Map(),starting=new Set();
  const headers=(device='frame-playback')=>({Authorization:`MediaBrowser Client="Frame", Device="Frame playback", DeviceId="${device}", Version="1.0", Token="${config.token}"`});
  function identify(req){
@@ -111,7 +124,7 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
     return send(res,200,playbackHistory.list({email:url.searchParams.get('email')||'',since:url.searchParams.get('since')||'',before:Number(url.searchParams.get('before')||0)}));
    }
    const progress=/^\/api\/playback\/sessions\/([\w-]+)\/progress$/.exec(url.pathname);
-   if(progress&&req.method==='POST'){const s=getSession(req,progress[1]);playbackHistory.update(s.historyId,await body(req));return send(res,200,{recorded:true});}
+   if(progress&&req.method==='POST'){const s=getSession(req,progress[1]);markWatched(s,playbackHistory.update(s.historyId,await body(req)));return send(res,200,{recorded:true});}
    if(url.pathname==='/api/playback/grants'){
     const user=identify(req);if(user.email!==owner)throw failure('Only the library owner can manage streaming access.',403);
     if(['PUT','DELETE'].includes(req.method)){
@@ -178,7 +191,7 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
     const audioChoices=audioStreams.map((x,i)=>({index:x.Index,label:[x.Title&&!String(x.DisplayTitle||'').includes(x.Title)?x.Title:'',x.DisplayTitle||((!x.Language||x.Language==='und')?`Audio ${i+1}`:x.Language)].filter(Boolean).join(' · '),language:x.Language||''}));
     if(audioIndex>=0&&!audioChoices.some(x=>x.index===audioIndex))throw failure('This audio track is no longer available.',422);
     const selectedAudio=audioIndex>=0?audioIndex:(source.DefaultAudioStreamIndex??audioStreams.find(x=>x.IsDefault)?.Index??audioStreams[0]?.Index??-1);
-    const s={id:opaque(),email:user.email,key:user.key,itemId,sourceId:source.Id,playSessionId:info.PlaySessionId,device,
+    const s={id:opaque(),email:user.email,key:user.key,movieId:row.movie_id,durationSeconds:(source.RunTimeTicks||0)/1e7,itemId,sourceId:source.Id,playSessionId:info.PlaySessionId,device,
      expires:now()+6*3600000,seen:now(),resources:new Map(),urls:new Map(),controllers:new Set()};
     const direct=subtitleIndex<0&&audioIndex<0&&source.SupportsDirectPlay&&['mp4','m4v','webm'].includes(source.Container);
     let stream=direct?`Videos/${itemId}/stream?static=true&mediaSourceId=${encodeURIComponent(source.Id)}`:source.TranscodingUrl;
@@ -244,7 +257,7 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
   }
  });
  const cleanup=setInterval(()=>{for(const s of sessions.values())if(s.expires<=now()||(!s.controllers.size&&now()-s.seen>180000))void stop(s,'expired');},10000);cleanup.unref();
- server.on('close',()=>{clearInterval(cleanup);for(const s of sessions.values())void stop(s);db.close();grants.close();});
+ server.on('close',()=>{clearInterval(cleanup);for(const s of sessions.values())void stop(s);db.close();grants.close();catalogue?.close();});
  return server;
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
