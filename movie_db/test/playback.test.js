@@ -45,6 +45,9 @@ test('Frame playback scopes every stream to a verified session and grant, rewrit
  assert.equal((await request('/api/playback/dvds')).status,200);
  assert.equal((await request('/api/playback/grants',{method:'PUT',body:{email:viewer}})).status,200);
  assert.equal((await request('/watch/7',{email:viewer})).status,200);
+ const playerHtml=await(await request('/watch/7?returnTo=%2F%3Fdirector%3DOtar%2BIosseliani%26movie%3D151633',{email:viewer})).text();assert.match(playerHtml,/<a href="\/\?director=Otar\+Iosseliani&amp;movie=151633">← Back to Frame<\/a>/);
+ assert.match(await(await request('/watch/7?returnTo=https%3A%2F%2Fevil.example',{email:viewer})).text(),/<a href="\/">← Back to Frame<\/a>/);
+ assert.match(await(await request('/watch/7',{email:viewer})).text(),/<a href="\/">← Back to Frame<\/a>/);
  let r=await request('/api/playback/sessions',{email:viewer,method:'POST',body:{fileId:7}});assert.equal(r.status,201);
  const s=await r.json();
  assert.equal((await request('/api/playback/sessions/'+s.id+'/progress',{email:other,method:'POST',body:{state:'playing',positionSeconds:10}})).status,403);

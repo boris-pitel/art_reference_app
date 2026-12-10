@@ -84,6 +84,8 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
   try{await jsonRequest('Sessions/Playing/Stopped',{method:'POST',device:s.device,body:{ItemId:s.itemId,MediaSourceId:s.sourceId,PlaySessionId:s.playSessionId,PositionTicks:0}});}catch{}
  }
  async function body(req){let n=0,chunks=[];for await(const c of req){n+=c.length;if(n>4096)throw failure('Request is too large.',413);chunks.push(c);}try{return JSON.parse(Buffer.concat(chunks));}catch{throw failure('Invalid playback request.');}}
+ // Only same-site paths are accepted as the page to return to after watching.
+ const safeReturn=url=>{const requested=new URL(url,'http://local').searchParams.get('returnTo')||'/';return requested.startsWith('/')&&!requested.startsWith('//')&&!requested.includes('\\')?requested:'/';};
  const send=(res,status,data,type='application/json')=>{res.writeHead(status,{'Content-Type':`${type}; charset=utf-8`,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});res.end(type==='application/json'?JSON.stringify(data):data);};
  const server=createServer(async(req,res)=>{
   try{
@@ -125,7 +127,7 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
    if(watch){
     const user=authorize(req),row=file(Number(watch[1]));
     if(req.method!=='GET')throw failure('Method not allowed.',405);
-    let html=await readFile(resolve(root,'playback/player.html'),'utf8');html=html.replaceAll('{{TITLE}}',escape(row.title)).replace('{{FILE_ID}}',String(row.id)).replace('{{OWNER}}',user.email===owner?'true':'false');
+    let html=await readFile(resolve(root,'playback/player.html'),'utf8');html=html.replaceAll('{{TITLE}}',escape(row.title)).replace('{{FILE_ID}}',String(row.id)).replace('{{OWNER}}',user.email===owner?'true':'false').replace('{{RETURN}}',escape(safeReturn(req.url)));
     res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; worker-src blob:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'");
     return send(res,200,html,'text/html');
    }
@@ -234,8 +236,7 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
    if(req.method==='GET'&&/^\/watch\/\d+(?:\?|$)/.test(req.url)){
     const denied=error.statusCode===403,title=denied?'Streaming access is not enabled':'Unable to open this movie';
     const message=denied?'Your Frame account does not have permission to stream the Synology library. Ask the library owner to enable streaming for your account.':error.statusCode?error.message:'Playback is temporarily unavailable. Please try again.';
-    const requestedReturn=new URL(req.url,'http://local').searchParams.get('returnTo')||'/';
-    const returnTo=requestedReturn.startsWith('/')&&!requestedReturn.startsWith('//')&&!requestedReturn.includes('\\')?requestedReturn:'/';const nonce=opaque();
+    const returnTo=safeReturn(req.url),nonce=opaque();
     res.setHeader('Content-Security-Policy',`default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'`);
     return send(res,error.statusCode||502,`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · Frame</title><style>body{margin:0;background:#111210;color:#eee9df;font:18px system-ui,sans-serif}main{max-width:640px;margin:12vh auto;padding:28px}h1{font:36px Georgia,serif}p{line-height:1.6}a{display:inline-block;margin-top:16px;padding:12px 18px;background:#e9b665;color:#141410;border-radius:6px;text-decoration:none}</style></head><body><main><p>Frame</p><h1>${escape(title)}</h1><p>${escape(message)}</p><a id="return-to-frame" href="${escape(returnTo)}">Back to previous results</a></main><script nonce="${nonce}">document.querySelector('#return-to-frame').addEventListener('click',function(event){event.preventDefault();if(history.length>1){history.back();return;}window.close();setTimeout(function(){location.assign(document.querySelector('#return-to-frame').href);},150);});</script></body></html>`,'text/html');
    }
