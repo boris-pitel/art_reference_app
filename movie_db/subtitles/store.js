@@ -30,8 +30,11 @@ export function subtitleDocuments(movie,track,cues){
   });
 }
 export async function saveSubtitleTrack(index,movies,track,cues,embed,{replaceAutomatic=false}={}){
-  const rightsUrl=track.licenseUrl||track.termsUrl;
-  if(track.language!=='en'||!['automatic','human'].includes(track.quality)||!/^https:\/\//.test(track.sourceUrl)||!/^https?:\/\//.test(rightsUrl))throw new Error('Invalid subtitle provenance');
+  const embedded=/^synology:[1-9]\d*:\d+$/.test(track.key)&&movies.length===1&&
+    track.sourceUrl===`https://movies.painterreference.com/?movie=${movies[0].id}`;
+  const rightsUrl=track.licenseUrl||track.termsUrl||'';
+  if(track.language!=='en'||!['automatic','human'].includes(track.quality)||!/^https:\/\//.test(track.sourceUrl)||
+    (!/^https?:\/\//.test(rightsUrl)&&!embedded))throw new Error('Invalid subtitle provenance');
   ensureSubtitleSchema(index);
   const docs=subtitleDocuments(movies[0],track,cues),vectors=[];
   const contentHash=createHash('sha256').update(JSON.stringify({cues,model:MODEL_KEY,chunkVersion,track})).digest('hex');

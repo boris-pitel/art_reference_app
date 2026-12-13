@@ -46,6 +46,11 @@ test('subtitle imports preserve plot index, are idempotent and replace a track a
     const embed=async texts=>texts.map(()=>Float32Array.from([0.7,0.7]));
     const first=await saveSubtitleTrack(db,movies,track,cues,embed);assert.equal(first.chunks,2);assert.equal(readSubtitleDocuments(db).length,2);
     const second=await saveSubtitleTrack(db,movies,track,cues,()=>{throw new Error('Should not re-embed');});assert.equal(second.unchanged,true);
+    const embedded={key:'synology:11:3',language:'en',quality:'human',sourceUrl:'https://movies.painterreference.com/?movie=1'};
+    await assert.rejects(saveSubtitleTrack(db,movies,embedded,cues,embed),/Invalid subtitle provenance/);
+    await saveSubtitleTrack(db,[movies[0]],embedded,cues,embed);
+    assert.equal(db.prepare("SELECT license_url FROM subtitle_tracks WHERE source_key='synology:11:3'").get().license_url,'');
+    db.exec("DELETE FROM subtitle_tracks WHERE source_key='synology:11:3'; DELETE FROM subtitle_documents WHERE source_key='synology:11:3'");
     assert.equal(db.prepare('SELECT text FROM documents').get().text,'Original plot');assert.equal(db.prepare("SELECT value FROM metadata WHERE key='ready'").get().value,'true');
     const changed=[...cues,{startMs:6000,endMs:9000,text:'The final sentence.'}];
     await assert.rejects(saveSubtitleTrack(db,movies,track,changed,async()=>{throw new Error('Model failed');}),/Model failed/);
