@@ -45,7 +45,9 @@ export function createRecommendationEmail(db, {configPath, config: injected, tra
     const sources = [['frame_users', 'email'], ['frame_account_bindings', 'email']].filter(([t]) => tables.has(t));
     if (!sources.length) return [];
     const rows = db.prepare(sources.map(([t, c]) => `SELECT lower(trim(${c})) email FROM ${t}`).join(' UNION ') + ' ORDER BY 1').all();
-    return [...new Set(rows.map(r => r.email).filter(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)))];
+    const refused = tables.has('frame_account_approvals')
+      ? new Set(db.prepare("SELECT email FROM frame_account_approvals WHERE status<>'approved'").all().map(r => r.email)) : new Set();
+    return [...new Set(rows.map(r => r.email).filter(email => !refused.has(email)).filter(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)))];
   }
 
   return {

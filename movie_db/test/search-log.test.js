@@ -1,3 +1,4 @@
+import {approveAccounts} from './support/approve.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
@@ -30,7 +31,7 @@ test('search descriptions distinguish dialogue and exclude hints, paging, and re
 test('HTTP search history includes I-search success and errors, stays owner-only, and logs actual result counts',async()=>{
  const folder=mkdtempSync(join(tmpdir(),'frame-search-log-')),path=join(folder,'movies.sqlite'),db=openDatabase(path);
  db.exec("INSERT INTO movies(id,title,content_type,director,country,year) VALUES(1,'First film','film','Director One','Poland',1957),(2,'Second film','film','Director Two','France',1960)");db.close();
- const app=createApp(path,{identity:{localEmail:'owner@example.com'},accounts:{config:{mode:'frame',publicOrigin:'https://movies.example.com'},provider:{async confirm(email){return {email,providerId:email};}}},downloadWorker:false,intelligentSearch:{async search(q){if(q==='broken')throw Error('Search timed out');return {results:[{id:1,score:1},{id:1,score:.9}]};},async similar(){return {results:[{id:2,score:.7}]};},close(){}}});
+ approveAccounts(path,'person@example.com');const app=createApp(path,{identity:{localEmail:'owner@example.com'},accounts:{config:{mode:'frame',publicOrigin:'https://movies.example.com'},provider:{async confirm(email){return {email,providerId:email};}}},downloadWorker:false,intelligentSearch:{async search(q){if(q==='broken')throw Error('Search timed out');return {results:[{id:1,score:1},{id:1,score:.9}]};},async similar(){return {results:[{id:2,score:.7}]};},close(){}}});
  app.listen(0,'127.0.0.1');await once(app,'listening');const base='http://127.0.0.1:'+app.address().port;
  const call=(route,cookie,body)=>fetch(base+route,{redirect:'manual',method:body?'POST':'GET',headers:{'x-forwarded-for':'203.0.113.5',...(cookie?{Cookie:cookie}:{}),...(body?{'Content-Type':'application/json',Origin:base}:{})},...(body?{body:JSON.stringify(body)}:{})});
  const signIn=async email=>(await call('/api/auth/confirm',null,{accessToken:email})).headers.get('set-cookie').split(';')[0];

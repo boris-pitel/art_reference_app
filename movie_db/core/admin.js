@@ -2,12 +2,14 @@ import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {ensureAccountActivity,recordAccountActivity,listActivityEvents} from './account-activity.js';
 import {createSearchLog} from './search-log.js';
+import {ensureApprovals} from './account-approvals.js';
 const known=`WITH known(email) AS (
  SELECT email FROM frame_users UNION SELECT email FROM frame_account_bindings UNION SELECT email FROM frame_account_sessions
- UNION SELECT user_id FROM user_watchlist UNION SELECT user_id FROM user_categories)`;
+ UNION SELECT user_id FROM user_watchlist UNION SELECT user_id FROM user_categories
+ EXCEPT SELECT email FROM frame_account_approvals WHERE status<>'approved')`;
 const bad=(message,statusCode=400)=>Object.assign(new Error(message),{statusCode});
 export function createAdmin(db,{dataPath,now=Date.now}={}){
- ensureAccountActivity(db);
+ ensureAccountActivity(db);ensureApprovals(db,now);
  const searches=createSearchLog(db,{now});
  db.exec('CREATE TABLE IF NOT EXISTS frame_admin_audit(id INTEGER PRIMARY KEY,actor TEXT NOT NULL,action TEXT NOT NULL,subject TEXT NOT NULL,affected INTEGER NOT NULL,created_at INTEGER NOT NULL)');
  async function statusFile(name){try{return JSON.parse(await readFile(join(dataPath,'subtitles/opensubtitles',name),'utf8'));}catch(error){if(error.code==='ENOENT')return null;return {unavailable:true};}}

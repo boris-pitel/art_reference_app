@@ -17,7 +17,7 @@ const $ = id => document.getElementById(id);
 const recommendEmail = createRecommendEmail({fetcher:(url,options)=>frameFetch(url,options)});
 const inRecommendationsTab = () => $('list')?.value==='recommendations';
 const recentSearches=setupRecentSearches({titleInput:$('search'),intelligentInput:$('isearch'),onTitle:()=>{render();if(smartResults||smartBusy)scheduleIntelligentSearch();},onIntelligent:()=>submitFilmSearch()});
-fetch('/api/admin/access',{redirect:'manual'}).then(response=>response.ok?response.json():null).then(data=>{if(data?.canAdmin)$('admin-link').hidden=false;}).catch(()=>{});
+fetch('/api/admin/access',{redirect:'manual'}).then(response=>response.ok?response.json():null).then(data=>{if(data?.canAdmin){$('admin-link').hidden=false;if(data.waitingAccounts)$('admin-link').textContent=`Admin · ${data.waitingAccounts} waiting`;}}).catch(()=>{});
 for(const template of ['director-filter','actor-filter','author-filter'])$('more-people').append($(template).content.cloneNode(true));
 let directors = [], directorLabels = new Map(), actors = [], actorLabels = new Map();
 let providerList=[];

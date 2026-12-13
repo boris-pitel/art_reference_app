@@ -75,11 +75,13 @@ async function emailCallback() {
   history.replaceState(null, '', location.pathname + location.search);
   if (fragment.get('type') === 'recovery') { recoveryToken = token; setMode('reset'); return; }
   try {
-    await trackFrameActivity(async () => {
+    const result = await trackFrameActivity(async () => {
       const response = await fetch('/api/auth/confirm', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({accessToken: token})});
       const data = await response.json();
       if (!response.ok) throw Error(data.error || 'This email link has expired.');
+      return data;
     });
+    if (!result.signedIn) { $('account-status').textContent = result.message || 'Please sign in.'; return; }
     location.assign(destination());
   } catch (error) { $('account-status').textContent = error.message; }
 }

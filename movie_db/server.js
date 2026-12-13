@@ -31,6 +31,7 @@ import {ensureSynologySchema,readSynologyFiles,attachSynologyFile,synologyRoot,s
 import {createDownloadService} from './downloads/service.js';
 import {createCategories} from './core/categories.js';
 import {createAccounts} from './core/accounts.js';
+import {createAiUsage} from './core/ai-usage.js';
 import {createAdmin} from './core/admin.js';
 import {describeSearch} from './core/search-log.js';
 import {createLiteraryAuthors} from './core/literary-authors.js';
@@ -95,7 +96,8 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   db.exec('PRAGMA foreign_keys=ON; CREATE TABLE IF NOT EXISTS watchlist (movie_id INTEGER PRIMARY KEY REFERENCES movies(id) ON DELETE CASCADE, added_at TEXT NOT NULL)');
   const localEmail=(options.identity?.localEmail || process.env.LOCAL_USER_EMAIL || localOwnerEmail).trim().toLowerCase();
   const legacyIdentify=createUserIdentity({...options.identity,localEmail});
-  const accounts=createAccounts(db,{configPath:resolve(dirname(databasePath),'frame-auth.json'),verifyLegacy:legacyIdentify,...options.accounts});
+  const accounts=createAccounts(db,{configPath:resolve(dirname(databasePath),'frame-auth.json'),verifyLegacy:legacyIdentify,ownerEmail:localEmail,...options.accounts});
+  const aiUsage=createAiUsage(db,{ownerEmail:localEmail,...options.aiUsage});
   const identify=req=>accounts.identify(req,legacyIdentify);
   const watchlist=createUserWatchlist(db,localEmail);
   const recommendations=createUserRecommendations(db);
@@ -138,7 +140,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       }
       if(url.pathname==='/admin'||url.pathname.startsWith('/api/admin/')){
         const account=await identify(req),canAdmin=account.email===localEmail;
-        if(url.pathname==='/api/admin/access'&&req.method==='GET')return send(200,{canAdmin});
+        if(url.pathname==='/api/admin/access'&&req.method==='GET')return send(200,{canAdmin,...(canAdmin?{waitingAccounts:accounts.approvals.waiting()}:{})});
         if(!canAdmin)return send(403,{error:'Only the catalogue owner can open administration.'});
         if(url.pathname==='/api/admin/downloads-authorize'&&req.method==='GET')return send(204,'','text/plain');
         if(url.pathname==='/api/admin/windows-downloads-mode'&&req.method==='GET')return send(200,{remoteWindows:!!options.downloadsManagedOnWindows});
@@ -152,7 +154,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         if(url.pathname==='/admin'&&req.method==='GET')return send(200,await readFile(resolve(root,'public/admin.html')),'text/html; charset=utf-8');
         if(req.method==='GET'){
           if(url.pathname==='/api/admin/overview')return send(200,await admin.overview());
-          if(url.pathname==='/api/admin/users')return send(200,{users:admin.users(url.searchParams.get('q')||'')});
+          if(url.pathname==='/api/admin/users')return send(200,{users:admin.users(url.searchParams.get('q')||''),requests:accounts.approvals.list(),owner:localEmail});
           if(url.pathname==='/api/admin/activity')return send(200,{activity:admin.activity(url.searchParams.get('email')||'')});
           if(url.pathname==='/api/admin/saved-lists')return send(200,admin.savedLists(url.searchParams.get('email')||''));
           if(url.pathname==='/api/admin/activity/events')return send(200,{events:admin.activityEvents(url.searchParams.get('email')||'',url.searchParams.get('day')||'',url.searchParams.get('kind')||'')});
@@ -160,10 +162,11 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
           if(url.pathname==='/api/admin/audit')return send(200,{events:admin.audit()});
           return send(404,{error:'Administration page not found'});
         }
-        if(url.pathname!=='/api/admin/sessions/revoke'||req.method!=='POST')return send(405,{error:'Method not allowed'});
+        if(!['/api/admin/sessions/revoke','/api/admin/accounts/decision'].includes(url.pathname)||req.method!=='POST')return send(405,{error:'Method not allowed'});
         if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin))return send(403,{error:'Only same-origin JSON requests are allowed'});
         const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>2048)return send(413,{error:'Request is too large'});chunks.push(chunk);}
         let body;try{body=JSON.parse(Buffer.concat(chunks));}catch{return send(400,{error:'Invalid JSON'});}
+        if(url.pathname==='/api/admin/accounts/decision')return send(200,accounts.approvals.decide(account.email,body?.email,body?.decision));
         return send(200,admin.revokeSessions(account.email,body?.email));
       }
       const personal = url.pathname === '/api/watched' || url.pathname.startsWith('/api/watched/') || url.pathname === '/api/recommendations' || url.pathname.startsWith('/api/recommendations/') || url.pathname === '/api/watchlist' || url.pathname.startsWith('/api/watchlist/') || url.pathname === '/api/categories' || url.pathname.startsWith('/api/categories/') || url.pathname === '/api/browse' || url.pathname === '/api/isearch' || url.pathname === '/api/isearch/identify-preview' || /^\/api\/movies\/\d+\/(similar|theme-profile|critiques)$/.test(url.pathname);
@@ -294,7 +297,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         if(req.method!=='POST')return send(405,{error:'Method not allowed'});
         if(!findCritiques)return send(503,{error:'Critic search is not configured.'});
         if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin))return send(403,{error:'Only same-origin JSON requests are allowed'});
-        return send(200,{configured:true,result:critiqueCache.set(workId,await findCritiques(movie))});
+        return send(200,{configured:true,result:critiqueCache.set(workId,await aiUsage.spend(user.email,()=>findCritiques(movie)))});
       }
       if(url.pathname==='/api/isearch/identify-preview'){
         if(req.method!=='GET')return send(405,{error:'Method not allowed'});
@@ -331,7 +334,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         try {
           const {workId,members}=browsing.groups();
           if(identifying){
-            const {guesses,outOfScope}=await identifyFilm(query,url.searchParams);
+            const {guesses,outOfScope}=await aiUsage.spend(user.email,()=>identifyFilm(query,url.searchParams));
             if(outOfScope)return send(200,{guesses:[],outOfScope:true});
             const labels={actor:'Actor',director:'Director',year:'Year',country:'Production country',language:'Spoken language',genre:'Genre',
               type:'Type',provider:'Provider',access:'Access',list:'List',category:'Category',style:'Style',search:'Title search',author:'Literary source',excludeDocumentaries:'Exclude documentaries',length:'Length'};
@@ -354,12 +357,13 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
             if (!storySearch) return send(422,{error:'Plot checks are available for story searches.'});
             const {candidates,additional}=plotCheckCandidates(db,results,result.plotClues??[],workId);
             try{
-              const {support,unchecked}=await checkPlotCandidates(query,candidates,{apiKey:plotApiKey,request:options.plotMatches?.request});
+              const {support,unchecked}=await aiUsage.spend(user.email,()=>checkPlotCandidates(query,candidates,{apiKey:plotApiKey,request:options.plotMatches?.request}));
               const checked=candidates.length-unchecked;
               if(!checked&&unchecked)return send(502,{error:'Could not check any plot matches. Your original results are still available.',unchecked});
               const ids=prioritizeSupported(candidates,support).filter(row=>support.has(row.id)).map(row=>row.id);
               return send(200,{ids,checked,additional:additional.filter(row=>support.has(row.id)),...(unchecked?{unchecked}:{})});
-            }catch{
+            }catch(error){
+              if(error.statusCode===429)throw error;
               return send(502,{error:'Could not check plot matches. Your original results are still available.'});
             }
           }
@@ -368,7 +372,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
             const lookup=db.prepare('SELECT id,title,year,director,country,genres_json,description FROM movies WHERE id=?');
             const movies=results.slice(0,5).map(({id})=>lookup.get(id)).filter(Boolean)
               .map(movie=>({...movie,description:movie.description?.slice(0,1000)??''}));
-            return send(200,{picks:movies.length?await explainPicks(query,movies):[]});
+            return send(200,{picks:movies.length?await aiUsage.spend(user.email,()=>explainPicks(query,movies)):[]});
           }
           return send(200,{...result,results,query,eligible:new Set(eligible.map(movie=>workId(movie.id))).size,
             ...(explainPicks&&storySearch&&results.length?{canExplain:true}:{}),

@@ -1,3 +1,4 @@
+import {approveAccounts} from './support/approve.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
@@ -33,7 +34,7 @@ test('admin requires owner authentication, limits exposed data, records successf
  mkdirSync(join(folder,'subtitles/opensubtitles'),{recursive:true});
  writeFileSync(join(folder,'subtitles/opensubtitles/catalogue-import-status.json'),JSON.stringify({state:'quota-reached',remaining:50,pending:0,totals:{indexed:20},quota:{remaining:0,requests:2000,secret:'DO-NOT-EXPOSE'},credentials:'DO-NOT-EXPOSE'}));
  const provider={async confirm(token){return {email:token,providerId:'id-'+token};}};
- const app=createApp(path,{identity:{localEmail:'owner@example.com'},accounts:{config:{mode:'frame',publicOrigin:'https://movies.example.com'},provider},downloadWorker:false,intelligentSearch:{close(){}}});
+ approveAccounts(path,'person@example.com');const app=createApp(path,{identity:{localEmail:'owner@example.com'},accounts:{config:{mode:'frame',publicOrigin:'https://movies.example.com'},provider},downloadWorker:false,intelligentSearch:{close(){}}});
  app.listen(0,'127.0.0.1');await once(app,'listening');const base='http://127.0.0.1:'+app.address().port;
  const call=(route,{cookie,body,origin=base,headers={}}={})=>fetch(base+route,{redirect:'manual',method:body?'POST':'GET',headers:{'x-forwarded-for':'203.0.113.9',...(cookie?{Cookie:cookie}:{}),...(body?{'Content-Type':'application/json',Origin:origin}:{}),...headers},...(body?{body:JSON.stringify(body)}:{})});
  const signIn=async email=>{const response=await call('/api/auth/confirm',{body:{accessToken:email}});assert.equal(response.status,200);return response.headers.get('set-cookie').split(';')[0];};

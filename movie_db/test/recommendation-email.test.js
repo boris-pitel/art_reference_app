@@ -1,3 +1,4 @@
+import {approveAccounts} from './support/approve.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync, rmSync} from 'node:fs';
@@ -68,7 +69,7 @@ test('recommendation email API requires sign-in and same origin, lists other use
   db.exec("INSERT INTO movies(id,title,year,director,content_type) VALUES(1,'Ashes and Diamonds',1958,'Andrzej Wajda','film')");
   db.close();
   const sent = [];
-  const app = createApp(path, {identity: {localEmail: 'owner@example.com'}, accounts: {config: {mode: 'frame', publicOrigin: 'https://movies.example.com'}, provider: {async confirm(email) { return {email, providerId: email}; }}},
+  approveAccounts(path,'alice@example.com','bob@example.com');const app = createApp(path, {identity: {localEmail: 'owner@example.com'}, accounts: {config: {mode: 'frame', publicOrigin: 'https://movies.example.com'}, provider: {async confirm(email) { return {email, providerId: email}; }}},
     recommendationEmail: {config, transport: {async sendMail(message) { sent.push(message); }}}, downloadWorker: false, intelligentSearch: {close() {}}});
   app.listen(0, '127.0.0.1'); await once(app, 'listening');
   const base = `http://127.0.0.1:${app.address().port}`;

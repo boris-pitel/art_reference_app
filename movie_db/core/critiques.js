@@ -1,6 +1,7 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { normalize } from '../isearch/core.js';
+import { isPrivateAddress, publicFetch } from './public-fetch.js';
 
 // Finds published criticism of one film with OpenAI web search, then opens every returned
 // link itself: a link that is gone or that does not mention the film is dropped.
@@ -34,17 +35,7 @@ For each article: language is the language it is written in; titleInArticle is t
   };
 }
 
-export function isPrivateAddress(address) {
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
-  if (mapped) return isPrivateAddress(mapped[1]);
-  if (isIP(address) === 4) {
-    const [a, b] = address.split('.').map(Number);
-    return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b <= 127)
-      || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
-  }
-  const value = address.toLowerCase();
-  return value === '::' || value === '::1' || /^f[cd]/.test(value) || /^fe[89ab]/.test(value);
-}
+export { isPrivateAddress };
 
 // Only public web pages may be opened: no addresses, credentials, local names or private networks.
 export async function publicUrl(raw, resolveHost = host => lookup(host, { all: true })) {
@@ -83,14 +74,14 @@ const mentions = (text, title) => {
 
 // verified: the page opened and names the film. unchecked: the site refused automated visits.
 // missing / mismatch: the link is dropped.
-export async function checkArticle(article, movie, { request = fetch, resolveHost } = {}) {
+export async function checkArticle(article, movie, { request = publicFetch, resolveHost } = {}) {
   let url = await publicUrl(article.url, resolveHost);
   for (let hop = 0; url && hop < 5; hop++) {
     let response;
     try {
       response = await request(url.href, { redirect: 'manual', signal: AbortSignal.timeout(12000),
         headers: { 'User-Agent': 'Mozilla/5.0 (compatible; FrameCriticismCheck/1.0)', Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'en,ru;q=0.8' } });
-    } catch { return { status: 'unchecked', url: url.href }; }
+    } catch (error) { return { status: error.code === 'EPRIVATE' ? 'missing' : 'unchecked', url: url.href }; }
     if (response.status >= 300 && response.status < 400 && response.headers.get('location')) {
       response.body?.cancel().catch(() => {});
       url = await publicUrl(new URL(response.headers.get('location'), url).href, resolveHost);
@@ -98,7 +89,9 @@ export async function checkArticle(article, movie, { request = fetch, resolveHos
     }
     if ([401, 403, 429].includes(response.status) || response.status >= 500) { response.body?.cancel().catch(() => {}); return { status: 'unchecked', url: url.href }; }
     if (!response.ok) { response.body?.cancel().catch(() => {}); return { status: 'missing', url: url.href }; }
-    const text = normalize((await readPage(response)).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' '));
+    let html;
+    try { html = await readPage(response); } catch { return { status: 'unchecked', url: url.href }; }
+    const text = normalize(html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' '));
     return { status: mentions(text, movie.title) || mentions(text, article.titleInArticle) ? 'verified' : 'mismatch', url: url.href };
   }
   return { status: 'missing', url: article.url };
@@ -106,7 +99,7 @@ export async function checkArticle(article, movie, { request = fetch, resolveHos
 
 const clean = (value, limit) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, limit);
 
-export function createCritiqueFinder({ apiKey = process.env.OPENAI_API_KEY, model = process.env.OPENAI_CRITIQUE_MODEL, request = fetch, pageRequest = request, resolveHost, now = () => new Date() } = {}) {
+export function createCritiqueFinder({ apiKey = process.env.OPENAI_API_KEY, model = process.env.OPENAI_CRITIQUE_MODEL, request = fetch, pageRequest = publicFetch, resolveHost, now = () => new Date() } = {}) {
   if (!apiKey?.trim()) return null;
   let busy = false;
   return async movie => {
