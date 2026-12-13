@@ -1,4 +1,4 @@
-const kinds=new Set(['sign-in','sign-out','browse','story-search','similar-films','watchlist-change','watched-change','category-change','download-management','recommendation-change','recommendation-email','critic-search']);
+const kinds=new Set(['sign-in','sign-out','browse','story-search','similar-films','watchlist-change','watched-change','friend-change','category-change','download-management','recommendation-change','recommendation-email','critic-search']);
 const cleaned=new WeakMap();
 const MAX_DETAILS=8000;
 export function ensureAccountActivity(db){

@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import nodemailer from 'nodemailer';
 
-// Sends "I recommend this film" emails between Frame users through Gmail SMTP.
+// Sends "I recommend this film" emails between Frame friends through Gmail SMTP.
 // Credentials live in data/frame-mail.json (git-ignored) or the environment:
 //   {"user": "you@gmail.com", "appPassword": "16-char Google App Password", "fromName": "Frame"}
 //   FRAME_SMTP_USER / FRAME_SMTP_APP_PASSWORD / FRAME_SMTP_FROM_NAME
@@ -10,7 +10,7 @@ const fail = (message, statusCode) => Object.assign(new Error(message), {statusC
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
 const oneLine = value => String(value ?? '').replace(/[\r\n\t]+/g, ' ').trim();
 
-export function createRecommendationEmail(db, {configPath, config: injected, transport: injectedTransport, now = Date.now, dailyLimit = 20, env = process.env} = {}) {
+export function createRecommendationEmail(db, {friendsOf, configPath, config: injected, transport: injectedTransport, now = Date.now, dailyLimit = 20, env = process.env} = {}) {
   db.exec(`CREATE TABLE IF NOT EXISTS frame_recommendation_emails(
     id INTEGER PRIMARY KEY, sender TEXT NOT NULL, recipient TEXT NOT NULL, movie_id INTEGER NOT NULL,
     note TEXT NOT NULL DEFAULT '', sent_at INTEGER NOT NULL);
@@ -40,28 +40,15 @@ export function createRecommendationEmail(db, {configPath, config: injected, tra
     }
     return transport;
   }
-  function knownUsers() {
-    const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(r => r.name));
-    const sources = [['frame_users', 'email'], ['frame_account_bindings', 'email']].filter(([t]) => tables.has(t));
-    if (!sources.length) return [];
-    const rows = db.prepare(sources.map(([t, c]) => `SELECT lower(trim(${c})) email FROM ${t}`).join(' UNION ') + ' ORDER BY 1').all();
-    const refused = tables.has('frame_account_approvals')
-      ? new Set(db.prepare("SELECT email FROM frame_account_approvals WHERE status<>'approved'").all().map(r => r.email)) : new Set();
-    return [...new Set(rows.map(r => r.email).filter(email => !refused.has(email)).filter(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)))];
-  }
-
   return {
     enabled,
-    recipients(sender) {
-      const self = sender.trim().toLowerCase();
-      return knownUsers().filter(email => email !== self);
-    },
+    recipients: sender => friendsOf(sender.trim().toLowerCase()),
     async send({sender, recipient, movie, note = '', origin}) {
       if (!enabled()) throw fail('Recommendation emails are not set up yet.', 503);
       const from = sender.trim().toLowerCase(), to = String(recipient || '').trim().toLowerCase();
       if (!to) throw fail('Choose who should receive the recommendation.', 400);
       if (to === from) throw fail('You cannot send a recommendation to yourself.', 400);
-      if (!knownUsers().includes(to)) throw fail('That person is not a Frame user.', 400);
+      if (!friendsOf(from).includes(to)) throw fail('You can send recommendations only to your friends on Frame.', 400);
       if (typeof note !== 'string') throw fail('The note must be text.', 400);
       note = note.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim();
       if (note.length > 500) throw fail('Keep the note under 500 characters.', 400);

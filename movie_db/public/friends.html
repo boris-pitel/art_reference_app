@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Frame — Friends</title><link rel="stylesheet" href="/style.css"></head>
+<body class="frame-browse"><header class="topbar library-header"><a class="brand" href="/" aria-label="Frame home"><span class="brand-mark" aria-hidden="true">F</span> Frame</a><nav class="library-nav" aria-label="Library sections"><!-- library tabs --></nav></header>
+<main class="friends-page">
+<p class="eyebrow">THE FILM LIBRARY</p><h1>Friends</h1>
+<p class="friends-intro">Friends can recommend films to each other by email. Apart from Frame’s owner, only your friends and people you send a request to can see your email address. Friends cannot see your Favorites, Watched films or categories.</p>
+<form id="friend-form" class="friend-form"><label for="friend-email">Add a friend by email</label><div><input id="friend-email" type="email" required maxlength="254" autocomplete="off" placeholder="name@example.com"><button type="submit" class="watchlist-button">Send request</button></div><p>They will see your email address with the request. Frame does not send them an email, so let them know.</p></form>
+<p id="friend-status" role="status" aria-live="polite">Loading your friends…</p>
+<section id="incoming-section" aria-labelledby="incoming-title" hidden><h2 id="incoming-title">Requests for you</h2><ul id="incoming" class="friend-list"></ul></section>
+<section id="friends-section" aria-labelledby="friends-title" hidden><h2 id="friends-title">Your friends</h2><p id="friends-empty" hidden>You have no friends on Frame yet. Send a request above to get started.</p><ul id="friends" class="friend-list"></ul></section>
+<section id="outgoing-section" aria-labelledby="outgoing-title" hidden><h2 id="outgoing-title">Requests you sent</h2><ul id="outgoing" class="friend-list"></ul></section>
+</main><script type="module" src="/friends.js"></script></body></html>

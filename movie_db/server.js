@@ -1,5 +1,6 @@
 import {createUserRecommendations} from './core/user-recommendations.js';
 import {createUserWatched} from './core/user-watched.js';
+import {createFriends} from './core/friends.js';
 import {createRecommendationEmail} from './core/recommendation-email.js';
 import {ensureCreditScope} from './core/credit-scope.js';
 import {ensureLearning,browseCourses} from './learning/store.js';
@@ -46,11 +47,12 @@ const libraryTabs = [
   ['to-watch', '/?list=to-watch', 'Favorites'],
   ['recommendations', '/?list=recommendations', 'Recommendations'],
   ['watched', '/?list=watched', 'Watched'],
+  ['friends', '/friends', 'Friends'],
   ['learning', '/learning', 'Learning'],
   ['classical', '/classical', 'Classical Music'],
 ];
 
-function renderLibraryTabs(html, url) {
+function renderLibraryTabs(html, url, friendRequests = 0) {
   const list = url.searchParams.get('list');
   let active = url.pathname.slice(1);
   if (!active) {
@@ -60,7 +62,7 @@ function renderLibraryTabs(html, url) {
     else active = ['to-watch', 'recommendations', 'watched'].includes(list) ? list : 'browse';
   }
   const links = libraryTabs.map(([id, href, label]) =>
-    `<a id="tab-${id}" href="${href}"${id === active ? ' aria-current="page"' : ''}>${label}</a>`);
+    `<a id="tab-${id}" href="${href}"${id === active ? ' aria-current="page"' : ''}>${label}${id === 'friends' && friendRequests ? ` · ${friendRequests} ${friendRequests === 1 ? 'request' : 'requests'}` : ''}</a>`);
   return html.replace('<!-- library tabs -->', links.join('\n'));
 }
 
@@ -102,7 +104,8 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   const watchlist=createUserWatchlist(db,localEmail);
   const recommendations=createUserRecommendations(db);
   const watched=createUserWatched(db);
-  const recommendationEmail=createRecommendationEmail(db,{configPath:resolve(dirname(databasePath),'frame-mail.json'),...options.recommendationEmail});
+  const recommendationEmail=createRecommendationEmail(db,{configPath:resolve(dirname(databasePath),'frame-mail.json'),friendsOf:email=>friends.emails(email),...options.recommendationEmail});
+  const friends=createFriends(db,{approved:email=>accounts.approvals.approved(email),...options.friends});
   const savedListIds=(params,userId)=>({recommendations,watched}[params.get('list')]??watchlist).ids(userId);
   const categories=createCategories(db);
   const admin=createAdmin(db,{dataPath:dirname(databasePath),...options.admin});
@@ -169,7 +172,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         if(url.pathname==='/api/admin/accounts/decision')return send(200,accounts.approvals.decide(account.email,body?.email,body?.decision));
         return send(200,admin.revokeSessions(account.email,body?.email));
       }
-      const personal = url.pathname === '/api/watched' || url.pathname.startsWith('/api/watched/') || url.pathname === '/api/recommendations' || url.pathname.startsWith('/api/recommendations/') || url.pathname === '/api/watchlist' || url.pathname.startsWith('/api/watchlist/') || url.pathname === '/api/categories' || url.pathname.startsWith('/api/categories/') || url.pathname === '/api/browse' || url.pathname === '/api/isearch' || url.pathname === '/api/isearch/identify-preview' || /^\/api\/movies\/\d+\/(similar|theme-profile|critiques)$/.test(url.pathname);
+      const personal = url.pathname === '/api/friends' || url.pathname.startsWith('/api/friends/') || url.pathname === '/api/watched' || url.pathname.startsWith('/api/watched/') || url.pathname === '/api/recommendations' || url.pathname.startsWith('/api/recommendations/') || url.pathname === '/api/watchlist' || url.pathname.startsWith('/api/watchlist/') || url.pathname === '/api/categories' || url.pathname.startsWith('/api/categories/') || url.pathname === '/api/browse' || url.pathname === '/api/isearch' || url.pathname === '/api/isearch/identify-preview' || /^\/api\/movies\/\d+\/(similar|theme-profile|critiques)$/.test(url.pathname);
       const user = personal ? await identify(req) : null;
       if(user&&req.method==='GET'&&url.pathname!=='/api/isearch/identify-preview'){
         searchEvent=describeSearch(url.pathname,url.searchParams);searchUser=user;
@@ -177,7 +180,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         await prepareAuthor(url.searchParams);
       }
       if(user){
-        const activity=url.pathname==='/api/browse'?'browse':url.pathname==='/api/isearch'?'story-search':/^\/api\/movies\/\d+\/similar$/.test(url.pathname)?'similar-films':req.method!=='GET'&&url.pathname.startsWith('/api/watchlist/')?'watchlist-change':req.method!=='GET'&&url.pathname.startsWith('/api/watched/')?'watched-change':req.method==='POST'&&/^\/api\/recommendations\/\d+\/email$/.test(url.pathname)?'recommendation-email':req.method!=='GET'&&url.pathname.startsWith('/api/recommendations/')?'recommendation-change':req.method!=='GET'&&url.pathname.startsWith('/api/categories')?'category-change':req.method==='POST'&&/^\/api\/movies\/\d+\/critiques$/.test(url.pathname)?'critic-search':null;
+        const activity=url.pathname==='/api/browse'?'browse':req.method==='POST'&&url.pathname.startsWith('/api/friends/')?'friend-change':url.pathname==='/api/isearch'?'story-search':/^\/api\/movies\/\d+\/similar$/.test(url.pathname)?'similar-films':req.method!=='GET'&&url.pathname.startsWith('/api/watchlist/')?'watchlist-change':req.method!=='GET'&&url.pathname.startsWith('/api/watched/')?'watched-change':req.method==='POST'&&/^\/api\/recommendations\/\d+\/email$/.test(url.pathname)?'recommendation-email':req.method!=='GET'&&url.pathname.startsWith('/api/recommendations/')?'recommendation-change':req.method!=='GET'&&url.pathname.startsWith('/api/categories')?'category-change':req.method==='POST'&&/^\/api\/movies\/\d+\/critiques$/.test(url.pathname)?'critic-search':null;
         if(activity&&!(url.pathname==='/api/isearch'&&req.method==='POST'))res.once('finish',()=>{if(res.statusCode>=200&&res.statusCode<300)try{admin.record(user.email,activity,activityDetails(req,url,res,requestStarted));}catch(error){console.error('Could not record account activity:',error.message);}});
       }
       if(url.pathname==='/api/categories'||url.pathname.startsWith('/api/categories/')){
@@ -242,6 +245,18 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         }
         browsing.invalidate();
         return send(200,{files:readSynologyFiles(db,groups.members(id),options.synology?.root)});
+      }
+      if(url.pathname==='/api/friends'){
+        if(req.method!=='GET')return send(405,{error:'Method not allowed'});
+        return send(200,friends.overview(user.email));
+      }
+      if(url.pathname.startsWith('/api/friends/')){
+        if(req.method!=='POST')return send(405,{error:'Method not allowed'});
+        if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin))return send(403,{error:'Only same-origin JSON requests are allowed'});
+        const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>2048)return send(413,{error:'Request is too large'});chunks.push(chunk);}
+        let body;try{body=JSON.parse(Buffer.concat(chunks));}catch{return send(400,{error:'Invalid JSON'});}req.activityBody=body;
+        const result=friends.act(user.email,url.pathname.slice('/api/friends/'.length),body?.email);
+        return send(200,{...result,...friends.overview(user.email)});
       }
       if(url.pathname==='/api/recommendations/email-recipients'&&req.method==='GET'){
         const enabled=recommendationEmail.enabled();
@@ -464,10 +479,13 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         for (const listing of movie.listings){listing.offers = db.prepare('SELECT country_code,access_type,url FROM availability WHERE provider_movie_id=?').all(listing.id);listing.accessOptions=movie.access_options.filter(o=>o.listingId===listing.id);}
         return send(200, movie);
       }
-      const files = { '/classical':['classical.html','text/html'], '/learning':['learning.html','text/html'],'/learning.js':['learning.js','text/javascript'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/people-hints.js':['people-hints.js','text/javascript'], '/recent-searches.js':['recent-searches.js','text/javascript'], '/recommend-email.js':['recommend-email.js','text/javascript'], '/critic-links.js':['critic-links.js','text/javascript'], '/critiques.js':['critiques.js','text/javascript'], '/view-history.js':['view-history.js','text/javascript'], '/detail-history.js':['detail-history.js','text/javascript'], '/catalogue.js': ['catalogue.js', 'text/javascript'], '/styles.js': ['styles.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
+      const files = { '/friends':['friends.html','text/html'], '/friends.js':['friends.js','text/javascript'], '/classical':['classical.html','text/html'], '/learning':['learning.html','text/html'],'/learning.js':['learning.js','text/javascript'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/people-hints.js':['people-hints.js','text/javascript'], '/recent-searches.js':['recent-searches.js','text/javascript'], '/recommend-email.js':['recommend-email.js','text/javascript'], '/critic-links.js':['critic-links.js','text/javascript'], '/critiques.js':['critiques.js','text/javascript'], '/view-history.js':['view-history.js','text/javascript'], '/detail-history.js':['detail-history.js','text/javascript'], '/catalogue.js': ['catalogue.js', 'text/javascript'], '/styles.js': ['styles.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
       if (!files[url.pathname]) return send(404, { error: 'Not found' });
       const [file, type] = files[url.pathname];
-      if(type==='text/html')return send(200,renderLibraryTabs(await readFile(resolve(root,'public',file),'utf8'),url),'text/html; charset=utf-8');
+      if(type==='text/html'){
+        const viewer=await identify(req).catch(()=>null);
+        return send(200,renderLibraryTabs(await readFile(resolve(root,'public',file),'utf8'),url,viewer?friends.waiting(viewer.email):0),'text/html; charset=utf-8');
+      }
       return send(200, await readFile(resolve(root, 'public', file)), `${type}; charset=utf-8`);
     } catch (error) { if(error.statusCode)return send(error.statusCode,{error:error.message});console.error(error); send(500, { error: 'Unable to load catalogue' }); }
   });

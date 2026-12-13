@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id),node=(tag,text,className)=>{const item=document.createElement(tag);if(text!=null)item.textContent=text;if(className)item.className=className;return item;};
 const titles={overview:'Overview',users:'Users & sign-ins',activity:'User activity',searches:'Search history',imports:'Subtitle imports',playback:'Playback history',streaming:'Streaming access',dvds:'DVD preparation',audit:'Admin audit log'};
-const kinds={'sign-in':'Signed in','sign-out':'Signed out',browse:'Browsed the catalogue','story-search':'I-search','similar-films':'Found similar films','watchlist-change':'Updated Favorites','watched-change':'Updated Watched','category-change':'Updated categories','download-management':'Managed downloads','recommendation-change':'Updated recommendations','recommendation-email':'Emailed a recommendation','critic-search':'Searched for reviews'};
+const kinds={'sign-in':'Signed in','sign-out':'Signed out',browse:'Browsed the catalogue','story-search':'I-search','similar-films':'Found similar films','watchlist-change':'Updated Favorites','watched-change':'Updated Watched','friend-change':'Updated Friends','category-change':'Updated categories','download-management':'Managed downloads','recommendation-change':'Updated recommendations','recommendation-email':'Emailed a recommendation','critic-search':'Searched for reviews'};
 const states={'quota-reached':'Waiting for daily quota',importing:'Importing subtitles',indexing:'Building search index',complete:'Import complete',starting:'Starting',publishing:'Publishing search index',running:'Importing subtitles',stopped:'Stopped'};
 const date=value=>value?new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'Not recorded';
 const number=value=>Number(value||0).toLocaleString();
@@ -24,6 +24,7 @@ function filmLabel(movie){return movie?.title?`${movie.title}${movie.year?` (${m
 function activitySummary(kind,details){
  const film=filmLabel(details.movie),query=details.query||{},filters=Object.entries(query).filter(([key])=>!['offset','limit','ids','plotFirst'].includes(key));
  if(kind==='watchlist-change')return `${details.method==='DELETE'?'Removed from':'Added to'} Favorites: ${film}`;
+ if(kind==='friend-change')return `${({request:'Friend request to',accept:'Accepted',decline:'Declined',withdraw:'Withdrew request to',remove:'Removed friend'})[String(details.path||'').split('/').pop()]||'Friends'}: ${details.request?.email||'unknown'}`;
  if(kind==='watched-change')return `${details.method==='DELETE'?'Unmarked as watched':'Marked as watched'}: ${film}`;
  if(kind==='recommendation-change')return `${details.method==='DELETE'?'Removed from':'Added to'} recommendations: ${film}`;
  if(kind==='recommendation-email')return `Emailed a recommendation: ${film}`;

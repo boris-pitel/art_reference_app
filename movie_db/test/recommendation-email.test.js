@@ -18,10 +18,12 @@ function memoryDb(users = ['alice@example.com', 'bob@example.com', 'carol@exampl
   for (const email of users) db.prepare('INSERT INTO frame_users VALUES(?,1,1,1)').run(email);
   return db;
 }
+// alice is friends with bob and carol; dave has an account but is nobody's friend.
+const friendsOf = email => email === 'alice@example.com' ? ['bob@example.com', 'carol@example.com'] : [];
 const movie = {id: 7, title: 'Ashes & <Diamonds>', year: 1958, director: 'Andrzej Wajda', country: 'Poland', runtime_minutes: 103, poster_url: 'https://img.example/p.jpg', description: 'A young Home Army soldier.'};
 
 test('recommendation email goes to a known user with an escaped note, reply-to sender and a Frame link', async () => {
-  const sent = [], mail = createRecommendationEmail(memoryDb(), {config, transport: {async sendMail(message) { sent.push(message); }}});
+  const sent = [], mail = createRecommendationEmail(memoryDb(), {friendsOf, config, transport: {async sendMail(message) { sent.push(message); }}});
   assert.equal(mail.enabled(), true);
   assert.deepEqual(mail.recipients('Alice@example.com'), ['bob@example.com', 'carol@example.com']);
   const result = await mail.send({sender: 'alice@example.com', recipient: 'BOB@example.com', movie, note: 'You <must> see it', origin: 'https://movies.example.com/'});
@@ -40,9 +42,10 @@ test('recommendation email goes to a known user with an escaped note, reply-to s
 
 test('recommendation email rejects unknown, self, duplicate and over-limit sends and stays off without credentials', async () => {
   let at = 1_000_000, sends = 0;
-  const db = memoryDb(), mail = createRecommendationEmail(db, {config, dailyLimit: 2, now: () => at, transport: {async sendMail() { sends++; }}});
+  const db = memoryDb(), mail = createRecommendationEmail(db, {friendsOf, config, dailyLimit: 2, now: () => at, transport: {async sendMail() { sends++; }}});
   const send = (recipient, extra = {}) => mail.send({sender: 'alice@example.com', recipient, movie, origin: 'https://m.example', ...extra});
   await assert.rejects(send('stranger@example.com'), {statusCode: 400});
+  await assert.rejects(send('dave@example.com'), {statusCode: 400});
   await assert.rejects(send('alice@example.com'), {statusCode: 400});
   await assert.rejects(send('bob@example.com', {note: 'x'.repeat(501)}), {statusCode: 400});
   await send('bob@example.com');
@@ -53,12 +56,12 @@ test('recommendation email rejects unknown, self, duplicate and over-limit sends
   await send('bob@example.com');
   assert.equal(sends, 3);
 
-  const failing = createRecommendationEmail(memoryDb(), {config, transport: {async sendMail() { throw new Error('535 auth'); }}});
+  const failing = createRecommendationEmail(memoryDb(), {friendsOf, config, transport: {async sendMail() { throw new Error('535 auth'); }}});
   const originalError = console.error; console.error = () => {};
   try { await assert.rejects(failing.send({sender: 'alice@example.com', recipient: 'bob@example.com', movie, origin: 'https://m.example'}), {statusCode: 502}); }
   finally { console.error = originalError; }
 
-  const off = createRecommendationEmail(memoryDb(), {env: {}});
+  const off = createRecommendationEmail(memoryDb(), {friendsOf, env: {}});
   assert.equal(off.enabled(), false);
   await assert.rejects(off.send({sender: 'alice@example.com', recipient: 'bob@example.com', movie, origin: 'https://m.example'}), {statusCode: 503});
 });
@@ -76,7 +79,11 @@ test('recommendation email API requires sign-in and same origin, lists other use
   const call = (route, cookie, method = 'GET', body, origin = base) => fetch(base + route, {method, headers: {'x-forwarded-for': '203.0.113.5', ...(origin.startsWith('https:') ? {Host: 'movies.example.com'} : {}), ...(cookie ? {Cookie: cookie} : {}), ...(method === 'GET' ? {} : {'Content-Type': 'application/json', Origin: origin})}, ...(body ? {body: JSON.stringify(body)} : {})});
   const login = async email => (await call('/api/auth/confirm', null, 'POST', {accessToken: email})).headers.get('set-cookie').split(';')[0];
   try {
-    const alice = await login('alice@example.com'); await login('bob@example.com');
+    const alice = await login('alice@example.com'), bob = await login('bob@example.com');
+    assert.deepEqual((await (await call('/api/recommendations/email-recipients', alice)).json()).recipients, [], 'another account is not listed before becoming a friend');
+    assert.equal((await call('/api/recommendations/1/email', alice, 'POST', {to: 'bob@example.com'})).status, 400);
+    assert.equal((await call('/api/friends/request', alice, 'POST', {email: 'bob@example.com'})).status, 200);
+    assert.equal((await call('/api/friends/accept', bob, 'POST', {email: 'alice@example.com'})).status, 200);
     assert.equal((await call('/api/recommendations/email-recipients')).status, 401);
     assert.deepEqual(await (await call('/api/recommendations/email-recipients', alice)).json(), {enabled: true, recipients: ['bob@example.com']});
     assert.equal((await call('/api/recommendations/1/email', alice, 'POST', {to: 'bob@example.com'}, 'https://evil.example')).status, 403);

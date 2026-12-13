@@ -1,10 +1,10 @@
-// "Email" button for the Recommendations tab: sends one film to another Frame user.
+// "Email" button for the Recommendations tab: sends one film to a friend on Frame.
 function el(tag, text, className) { const node = document.createElement(tag); if (text != null) node.textContent = text; if (className) node.className = className; return node; }
 
 export function createRecommendEmail({fetcher = fetch, doc = document} = {}) {
   let recipientsRequest;
   const loadRecipients = () => recipientsRequest ??= fetcher('/api/recommendations/email-recipients')
-    .then(async response => { if (!response.ok) throw new Error('Could not load Frame users.'); return response.json(); })
+    .then(async response => { if (!response.ok) throw new Error('Could not load your friends.'); return response.json(); })
     .catch(error => { recipientsRequest = undefined; throw error; });
 
   let dialog;
@@ -24,19 +24,19 @@ export function createRecommendEmail({fetcher = fetch, doc = document} = {}) {
     const close = el('button', '×', 'close'); close.type = 'button'; close.setAttribute('aria-label', 'Close'); close.onclick = () => box.close();
     const title = el('h2', 'Email this recommendation'); title.id = 'recommend-email-title';
     const subject = el('p', movie.title + (movie.year ? ` (${movie.year})` : ''), 'recommend-email-movie');
-    const status = el('p', 'Loading Frame users…', 'recommend-email-status'); status.setAttribute('role', 'status');
+    const status = el('p', 'Loading your friends…', 'recommend-email-status'); status.setAttribute('role', 'status');
     box.replaceChildren(close, title, subject, status);
     if (!box.open) box.showModal();
     let data;
     try { data = await loadRecipients(); }
     catch (error) { status.textContent = error.message; return; }
     if (!data.enabled) { status.textContent = 'Recommendation emails are not set up yet. Ask the catalogue owner to add the Gmail sender.'; return; }
-    if (!data.recipients.length) { status.textContent = 'There are no other Frame users to send to yet.'; return; }
+    if (!data.recipients.length) { const link = el('a', 'Add a friend'); link.href = '/friends'; status.replaceChildren('You can send recommendations to your friends on Frame. ', link, ' to get started.'); return; }
 
     const form = el('form', null, 'recommend-email-form');
     const toLabel = el('label', 'Send to');
     const to = el('select'); to.name = 'to'; to.required = true;
-    to.append(Object.assign(el('option', 'Choose a Frame user'), {value: ''}), ...data.recipients.map(email => Object.assign(el('option', email), {value: email})));
+    to.append(Object.assign(el('option', 'Choose a friend'), {value: ''}), ...data.recipients.map(email => Object.assign(el('option', email), {value: email})));
     toLabel.append(to);
     const noteLabel = el('label', 'Personal note (optional)');
     const note = el('textarea'); note.name = 'note'; note.maxLength = 500; note.rows = 4; note.placeholder = 'Why you think they will like it';
@@ -65,7 +65,7 @@ export function createRecommendEmail({fetcher = fetch, doc = document} = {}) {
     open,
     button(movie) {
       const button = el('button', '✉ Email', 'text-button recommend-email-button'); button.type = 'button';
-      button.setAttribute('aria-label', `Email ${movie.title} to a Frame user`);
+      button.setAttribute('aria-label', `Email ${movie.title} to a friend`);
       button.onclick = event => { event.stopPropagation(); open({id: movie.workId ?? movie.id, title: movie.title, year: movie.year}); };
       return button;
     },
