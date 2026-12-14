@@ -1,6 +1,7 @@
 import {createUserRecommendations} from './core/user-recommendations.js';
 import {createUserWatched} from './core/user-watched.js';
 import {createFriends} from './core/friends.js';
+import {createFriendEmail} from './core/friend-email.js';
 import {createDirectorBios} from './core/director-bios.js';
 import {setSecurityHeaders} from './core/security-headers.js';
 import {createRecommendationEmail} from './core/recommendation-email.js';
@@ -50,6 +51,7 @@ const libraryTabs = [
   ['recommendations', '/?list=recommendations', 'Recommendations'],
   ['watched', '/?list=watched', 'Watched'],
   ['friends', '/friends', 'Friends'],
+  ['help', '/help', 'Help'],
 ];
 
 function renderLibraryTabs(html, url, friendRequests = 0, isAdmin = false) {
@@ -65,6 +67,11 @@ function renderLibraryTabs(html, url, friendRequests = 0, isAdmin = false) {
     `<a id="tab-${id}" href="${href}"${id === active ? ' aria-current="page"' : ''}>${label}${id === 'friends' && friendRequests ? ` · ${friendRequests} ${friendRequests === 1 ? 'request' : 'requests'}` : ''}</a>`);
   if (!isAdmin) html = html.replace(/\s*<aside id="download-review-notice"[\s\S]*?<\/aside>/, '');
   return html.replace('<!-- library tabs -->', links.join('\n'));
+}
+
+// People who have not signed in can read Help, but the library itself stays closed to them.
+function renderSignInTab(html) {
+  return html.replace('<!-- library tabs -->', '<a href="/login">Sign in</a>');
 }
 
 export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),options={}) {
@@ -109,7 +116,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   const watched=createUserWatched(db);
   const recommendationEmail=createRecommendationEmail(db,{configPath:resolve(dirname(databasePath),'frame-mail.json'),friendsOf:email=>friends.emails(email),canSee:(email,id)=>membership.homeLibrary(email)||browsing.listed(id),...options.recommendationEmail});
   const approvalEmail=createApprovalEmail(db,{ownerEmail:localEmail,enabled:recommendationEmail.enabled,deliver:recommendationEmail.deliver,origin:()=>options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin,...options.approvalEmail});
-  const friends=createFriends(db,{approved:email=>accounts.approvals.approved(email),...options.friends});
+  const friends=createFriends(db,{approved:email=>accounts.approvals.approved(email),sendEmail:createFriendEmail({enabled:recommendationEmail.enabled,deliver:recommendationEmail.deliver,origin:()=>options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin}),...options.friends});
   const savedListIds=(params,userId)=>({recommendations,watched}[params.get('list')]??watchlist).ids(userId);
   const categories=createCategories(db);
   const admin=createAdmin(db,{dataPath:dirname(databasePath),...options.admin});
@@ -143,7 +150,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       if(url.pathname==='/activity.js')return send(200,await readFile(resolve(root,'public/activity.js')),'text/javascript; charset=utf-8');
       if(url.pathname==='/activity.css')return send(200,await readFile(resolve(root,'public/activity.css')),'text/css; charset=utf-8');
       let viewer=null;
-      if(accounts.mode==='frame'&&url.pathname!=='/style.css'){
+      if(accounts.mode==='frame'&&!['/style.css','/help','/help.js'].includes(url.pathname)){
         try{viewer=await identify(req);}catch(error){if(error.statusCode!==401)throw error;if(url.pathname.startsWith('/api/'))return send(401,{error:'Please sign in to Kino Lantern.'});res.writeHead(303,{'Location':'/login?next='+encodeURIComponent(url.pathname+url.search),'Cache-Control':'no-store'});return res.end();}
       }
       if(!viewer)viewer=await identify(req).catch(()=>null);
@@ -470,11 +477,12 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         for (const listing of movie.listings){listing.offers = db.prepare('SELECT country_code,access_type,url FROM availability WHERE provider_movie_id=?').all(listing.id);listing.accessOptions=movie.access_options.filter(o=>o.listingId===listing.id);}
         return send(200, movie);
       }
-      const files = { '/friends':['friends.html','text/html'], '/friends.js':['friends.js','text/javascript'], '/director-card.js':['director-card.js','text/javascript'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/people-hints.js':['people-hints.js','text/javascript'], '/recent-searches.js':['recent-searches.js','text/javascript'], '/recommend-email.js':['recommend-email.js','text/javascript'], '/critic-links.js':['critic-links.js','text/javascript'], '/critiques.js':['critiques.js','text/javascript'], '/view-history.js':['view-history.js','text/javascript'], '/detail-history.js':['detail-history.js','text/javascript'], '/catalogue.js': ['catalogue.js', 'text/javascript'], '/styles.js': ['styles.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
+      const files = { '/friends':['friends.html','text/html'], '/friends.js':['friends.js','text/javascript'], '/help':['help.html','text/html'], '/help.js':['help.js','text/javascript'], '/director-card.js':['director-card.js','text/javascript'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/people-hints.js':['people-hints.js','text/javascript'], '/recent-searches.js':['recent-searches.js','text/javascript'], '/recommend-email.js':['recommend-email.js','text/javascript'], '/critic-links.js':['critic-links.js','text/javascript'], '/critiques.js':['critiques.js','text/javascript'], '/view-history.js':['view-history.js','text/javascript'], '/detail-history.js':['detail-history.js','text/javascript'], '/catalogue.js': ['catalogue.js', 'text/javascript'], '/styles.js': ['styles.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
       if (!files[url.pathname]) return send(404, { error: 'Not found' });
       const [file, type] = files[url.pathname];
       if(type==='text/html'){
-        return send(200,renderLibraryTabs(await readFile(resolve(root,'public',file),'utf8'),url,viewer?friends.waiting(viewer.email):0,isAdmin),'text/html; charset=utf-8');
+        const page=await readFile(resolve(root,'public',file),'utf8');
+        return send(200,viewer?renderLibraryTabs(page,url,friends.waiting(viewer.email),isAdmin):renderSignInTab(page),'text/html; charset=utf-8');
       }
       return send(200, await readFile(resolve(root, 'public', file)), `${type}; charset=utf-8`);
     } catch (error) { if(error.statusCode)return send(error.statusCode,{error:error.message});console.error(error); send(500, { error: 'Unable to load catalogue' }); }

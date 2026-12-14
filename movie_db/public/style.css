@@ -422,3 +422,27 @@ body[data-search-view="description"] :is(.pill-access,.pill-style,.filter-chips)
 .friends-page .watchlist-button{margin:0}
 .director-card{position:fixed;inset:auto;margin:0;z-index:60;width:min(400px,calc(100vw - 16px));max-height:min(380px,calc(100vh - 16px));overflow:auto;padding:16px 18px;background:#252d23;color:var(--text);border:1px solid #4a5842;border-radius:8px;box-shadow:0 14px 40px #000a;font-size:13px;line-height:1.6;text-align:left}
 .director-card strong{display:block;font-family:Georgia,serif;font-weight:400;font-size:19px;line-height:1.3}.director-card p{margin:8px 0 0}.director-card .director-card-facts{margin-top:3px;font-size:12px;color:var(--muted)}.director-card-source{display:inline-block;margin-top:10px;font-size:12px;color:var(--accent)}
+
+/* Help, readable without signing in. */
+.help-page { max-width: 760px; margin: 0 auto; padding: 28px 20px 80px; font-size: 16px; line-height: 1.65; }
+.help-page:lang(ru) { font-family: 'DM Sans', 'Segoe UI', Roboto, Arial, sans-serif; }
+.help-languages { position: sticky; top: 12px; z-index: 5; width: max-content; margin-left: auto; display: flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); }
+.help-languages a { padding: 7px 16px; border-radius: 999px; color: var(--muted); font-size: 14px; text-decoration: none; }
+.help-languages a:hover { color: var(--text); }
+.help-languages a[aria-current] { background: var(--accent); color: #22190d; font-weight: 600; }
+.help-page h1 { margin: 20px 0 16px; font-family: 'Playfair Display', Georgia, serif; font-size: clamp(32px, 6vw, 46px); font-weight: 500; line-height: 1.15; }
+.help-page h2 { margin: 0 0 12px; font-family: 'Playfair Display', Georgia, serif; font-size: 27px; font-weight: 500; line-height: 1.25; }
+.help-page h3 { margin: 24px 0 6px; font-size: 17px; }
+.help-page section { margin-top: 44px; scroll-margin-top: 70px; }
+.help-page p { margin: 0 0 14px; }
+.help-page li { margin-bottom: 8px; }
+.help-page ul, .help-page ol { margin: 0 0 14px; padding-left: 24px; }
+.help-page b { color: var(--accent); font-weight: 600; }
+.help-page .help-lead { font-size: 18px; }
+.help-note, .help-example { padding: 12px 16px; border-left: 3px solid var(--accent); background: var(--panel); }
+.help-contents { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+.help-contents a { padding: 7px 13px; border: 1px solid var(--line); border-radius: 999px; color: var(--text); font-size: 14px; text-decoration: none; }
+.help-contents a:hover { border-color: var(--accent); color: var(--accent); }
+.help-page details { border-top: 1px solid var(--line); padding: 14px 0; }
+.help-page summary { cursor: pointer; font-weight: 600; }
+.help-page details p { margin: 10px 0 0; }

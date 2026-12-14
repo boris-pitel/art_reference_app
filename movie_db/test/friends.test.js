@@ -8,6 +8,7 @@ import {join} from 'node:path';
 import {once} from 'node:events';
 import {openDatabase} from '../core/database.js';
 import {createFriends} from '../core/friends.js';
+import {createFriendEmail} from '../core/friend-email.js';
 import {createApp} from '../server.js';
 
 const A='alice@example.com',B='bob@example.com',C='carol@example.com',GHOST='nobody@example.com';
@@ -67,4 +68,21 @@ test('the Friends page and API need sign-in, and requests show in the menu',asyn
   assert.match(await(await call('/friends',alice)).text(),/href="\/friends" aria-current="page">Friends</);
   assert.deepEqual((await(await call('/api/friends/accept',bob,{email:A})).json()).friends.map(f=>f.email),[A]);
  }finally{await new Promise(done=>app.close(done));rmSync(folder,{recursive:true,force:true});}
+});
+test('a member gets one email about a friend request; strangers and people who declined get none',async()=>{
+ const sent=[],settle=()=>new Promise(done=>setTimeout(done,10));let broken=false;
+ const {friends}=setup({sendEmail:async(from,to)=>{if(broken)throw Error('offline');sent.push([from,to]);return true;}}),log=console.error;
+ const ask=async(from,to)=>{friends.act(from,'request',to);await settle();};
+ await ask(A,GHOST);assert.deepEqual(sent,[]);
+ await ask(A,B);await ask(A,B);friends.act(A,'withdraw',B);await ask(A,B);assert.deepEqual(sent,[[A,B]],'repeating a request does not send it again');
+ friends.act(B,'decline',A);friends.act(A,'withdraw',B);await ask(A,B);assert.equal(sent.length,1);
+ broken=true;console.error=()=>{};try{await ask(A,C);}finally{console.error=log;}assert.equal(friends.waiting(C),1,'the request stays even if the email fails');
+ broken=false;friends.act(A,'withdraw',C);await ask(A,C);assert.deepEqual(sent.at(-1),[A,C]);
+ await ask(C,A);assert.equal(sent.length,2,'answering with a request makes friends without another email');
+});
+test('the friend request email names the sender safely and links to Friends',async()=>{
+ const mail=[],options={enabled:()=>true,deliver:async message=>{mail.push(message);},origin:()=>'https://movies.example.com/'};
+ assert.equal(await createFriendEmail(options)('<a>@example.com',B),true);const [message]=mail;
+ assert.equal(message.to,B);assert.match(message.text,/Accept or decline: https:\/\/movies\.example\.com\/friends/);assert.doesNotMatch(message.html,/<a>@/);assert.doesNotMatch(message.text,/synology|home/i);
+ assert.equal(await createFriendEmail({...options,enabled:()=>false})(A,B),false);assert.equal(mail.length,1);
 });

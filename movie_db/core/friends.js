@@ -17,8 +17,17 @@ function ensureFriends(db,approved,now){
   db.exec('COMMIT');
  }catch(error){db.exec('ROLLBACK');throw error;}
 }
-export function createFriends(db,{approved=()=>true,now=Date.now,dailyLimit=10}={}){
+export function createFriends(db,{approved=()=>true,now=Date.now,dailyLimit=10,sendEmail=async()=>false}={}){
  ensureFriends(db,approved,now);
+ if(!db.prepare('PRAGMA table_info(frame_friends)').all().some(column=>column.name==='emailed_at'))db.exec('ALTER TABLE frame_friends ADD COLUMN emailed_at INTEGER');
+ // One email per request, only to members. It runs on its own, so neither the answer nor its speed tells the sender anything.
+ async function announce(me,other){
+  if(!approved(other)||!db.prepare("UPDATE frame_friends SET emailed_at=? WHERE requester=? AND recipient=? AND status='pending' AND withdrawn=0 AND emailed_at IS NULL").run(now(),me,other).changes)return;
+  let sent=false;
+  try{sent=await sendEmail(me,other);}catch(error){console.error('Friend request email failed:',error.message);}
+  // Asking again later may try once more.
+  if(!sent)try{db.prepare('UPDATE frame_friends SET emailed_at=NULL WHERE requester=? AND recipient=?').run(me,other);}catch{/* The site is closing. */}
+ }
  const normal=email=>email.trim().toLowerCase();
  const row=db.prepare('SELECT * FROM frame_friends WHERE requester=? AND recipient=?');
  const friendRows=db.prepare("SELECT CASE WHEN requester=? THEN recipient ELSE requester END email,decided_at since FROM frame_friends WHERE status='accepted' AND (requester=? OR recipient=?) ORDER BY 1");
@@ -44,9 +53,10 @@ export function createFriends(db,{approved=()=>true,now=Date.now,dailyLimit=10}=
    if(theirs?.status!=='accepted'&&(!mine||mine.withdrawn)){
     if(db.prepare('SELECT count(*) n FROM frame_friends WHERE requester=? AND created_at>?').get(me,now()-DAY).n>=dailyLimit)throw fail(`You can send up to ${dailyLimit} friend requests a day. Please try again tomorrow.`,429);
     // A withdrawn request keeps its earlier answer, so asking again cannot get around a decline.
-    db.prepare("INSERT INTO frame_friends VALUES(?,?,'pending',0,?,NULL) ON CONFLICT DO UPDATE SET withdrawn=0,created_at=excluded.created_at").run(me,other,now());
+    db.prepare("INSERT INTO frame_friends(requester,recipient,status,withdrawn,created_at) VALUES(?,?,'pending',0,?) ON CONFLICT DO UPDATE SET withdrawn=0,created_at=excluded.created_at").run(me,other,now());
+    setImmediate(()=>announce(me,other).catch(error=>console.error('Friend request email failed:',error.message)));
    }
-   return {message:`Request saved. If ${other} uses Kino Lantern, they will see it on their Friends page.`};
+   return {message:`Request saved. If ${other} uses Kino Lantern, they will get an email and see it on their Friends page.`};
   },
   accept(me,other){
    if(!incoming(me).some(request=>request.email===other))throw fail('That friend request is no longer available.',404);

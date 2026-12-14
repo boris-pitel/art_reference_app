@@ -177,7 +177,7 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     assert.match(homeHtml,/Your movie library/);
     assert.match(homeHtml,/id="frame-startup"[^>]+role="status".*Loading your collection/);
     const tabs=[['downloads','/downloads'],['browse','/'],['description','/?view=description'],
-      ['to-watch','/?list=to-watch'],['recommendations','/?list=recommendations'],['watched','/?list=watched'],['friends','/friends']];
+      ['to-watch','/?list=to-watch'],['recommendations','/?list=recommendations'],['watched','/?list=watched'],['friends','/friends'],['help','/help']];
     for(const [active,path] of tabs){
       const html=path==='/'?homeHtml:await (await fetch(base+path)).text();
       const nav=html.match(/<nav class="library-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];

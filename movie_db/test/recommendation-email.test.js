@@ -92,8 +92,9 @@ test('recommendation email API requires sign-in and same origin, lists other use
     const ok = await call('/api/recommendations/1/email', alice, 'POST', {to: 'bob@example.com', note: 'Watch this'});
     assert.equal(ok.status, 200);
     assert.equal((await ok.json()).to, 'bob@example.com');
-    assert.equal(sent.length, 1);
-    assert.match(sent[0].text, /https:\/\/movies\.example\.com\/\?movie=1/);
+    assert.equal(sent.length, 2);
+    assert.equal(sent[0].to, 'bob@example.com');assert.match(sent[0].text, /https:\/\/movies\.example\.com\/friends/);
+    assert.match(sent[1].text, /https:\/\/movies\.example\.com\/\?movie=1/);
     assert.equal((await call('/api/recommendations/1/email', alice, 'POST', {to: 'bob@example.com'})).status, 409);
   } finally { app.close(); await once(app, 'close'); rmSync(folder, {recursive: true, force: true}); }
 });

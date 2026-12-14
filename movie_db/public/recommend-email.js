@@ -64,7 +64,7 @@ export function createRecommendEmail({fetcher = fetch, doc = document} = {}) {
   return {
     open,
     button(movie) {
-      const button = el('button', '✉ Email', 'text-button recommend-email-button'); button.type = 'button';
+      const button = el('button', '✉ Email recommendation', 'text-button recommend-email-button'); button.type = 'button';
       button.setAttribute('aria-label', `Email ${movie.title} to a friend`);
       button.onclick = event => { event.stopPropagation(); open({id: movie.workId ?? movie.id, title: movie.title, year: movie.year}); };
       return button;
