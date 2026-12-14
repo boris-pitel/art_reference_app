@@ -4,7 +4,6 @@ import {setupRecentSearches} from './recent-searches.js';
 import {styles,selectedStyleDirectors,styleMatcher} from './styles.js';
 import {lengthRanges,matchesAccess,matchesTitle,isDocumentary,ratingLabel,movieSpokenLanguages,spokenLanguageLabel} from './catalogue.js';
 import {createDetailHistory} from './detail-history.js';
-import {synologySection} from './synology.js';
 import {trackFrameActivity} from './activity.js';
 import {catalogueSection,rememberLibraryParams,restoreLibraryParams} from './library-state.js';
 import { providerIds, matchesProviders, searchText, compareMovies, countryName, movieGenres, genreName, directorKey, directorNames, directorIndex, displayDirectors, matchesDirector, actorIndex, displayActors, matchesActor } from './catalogue.js';
@@ -96,6 +95,7 @@ $('manage-categories').onclick=()=>showCategories();$('categorize-results').oncl
 async function refreshDownloadNotice(){
  if(document.hidden)return;
  try{
+  if(!$('tab-downloads')||!$('download-review-notice'))return;
   const response=await frameFetch('/api/downloads',undefined,{background:true});if(!response.ok)return;
   const data=await response.json(),waiting=(data.jobs||[]).filter(job=>job.stage==='review');
   const notice=$('download-review-notice'),link=$('tab-downloads');if(!notice||!link)return;
@@ -397,7 +397,9 @@ async function showDetails(id,{fromSimilar=false,trigger=null,restoring=false}={
     }
     body.append(critiqueSection(movie,{fetcher:frameFetch,isCurrent:()=>request===detailRequest&&$('details').open}));
     const permalink = el('a','Link to this details card ↗','details-permalink'); permalink.href = cardUrl.pathname + cardUrl.search; body.append(permalink);
-    body.append(el('h3','Ways to watch'),synologySection(movie,{fetcher:frameFetch,onChanged:async()=>{render();try{const meta=await json('/api/browse/meta');renderProviderOptions(meta.providers);}catch{}}}));
+    body.append(el('h3','Ways to watch'));
+    // Sent only to members who can use the home library.
+    if(movie.homeLibraryModule){const home=el('div');body.append(home);import(movie.homeLibraryModule).then(library=>home.replaceWith(library.default(movie,{fetcher:frameFetch,onChanged:async()=>{render();try{const meta=await json('/api/browse/meta');renderProviderOptions(meta.providers);}catch{}}}))).catch(()=>{});}
     for (const listing of movie.listings) {
       const box = el('div',null,'watch-box'); const info = el('div');
       const catalogueOnly = listing.details_status?.startsWith('catalogue_only');
@@ -807,7 +809,6 @@ function actorLinks(movie){
 const providerDescriptions={
  hbo_max:'US HBO Max subscription films and series. Availability supplied by JustWatch via TMDB. Amazon Channel and Cinemax subscriptions are excluded.',
  tubi:'Free films with advertisements. Kino Lantern currently includes Tubi’s Russian-language film selection available in the US. Check the playback page for available audio and subtitles.',
- synology:'Your movie files on the home Synology NAS. Open the file path on a computer, or watch in Infuse on Apple TV while connected to your home network.',
  henri:'Free films from the Cinémathèque française. Rare cinema, restored classics, shorts and documentaries. Subtitle availability varies; regional playback is not individually verified.',
  prime_video:'US Prime Video and Amazon Video catalogue. Included-with-Prime, rent, buy and extra-channel subscriptions are separate access options. Availability supplied by JustWatch via TMDB.',
  netflix:'Netflix US films added when no match was found in your library. Availability supplied by JustWatch via TMDB.',
@@ -832,7 +833,7 @@ function renderProviderOptions(providers){
  providerList=[...providers].sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'}));
  const panel=$('provider-options');panel.replaceChildren();
  for(const provider of providerList){const row=el('div',null,'provider-option'),label=el('label'),box=el('input');box.type='checkbox';box.value=provider.id;box.dataset.provider=provider.id;label.append(box,el('span',provider.name));
- const info=el('button','ⓘ','provider-info');info.type='button';info.setAttribute('aria-label','About '+provider.name);info.setAttribute('aria-expanded','false');const tip=el('span',null,'provider-tip');tip.id='provider-tip-'+provider.id;info.setAttribute('aria-controls',tip.id);info.setAttribute('aria-describedby',tip.id);tip.append(el('span',(providerDescriptions[provider.id]||'Streaming film catalogue.')+' Availability varies by title and region.'));
+ const info=el('button','ⓘ','provider-info');info.type='button';info.setAttribute('aria-label','About '+provider.name);info.setAttribute('aria-expanded','false');const tip=el('span',null,'provider-tip');tip.id='provider-tip-'+provider.id;info.setAttribute('aria-controls',tip.id);info.setAttribute('aria-describedby',tip.id);tip.append(el('span',(provider.description||providerDescriptions[provider.id]||'Streaming film catalogue.')+' Availability varies by title and region.'));
  const url=safeUrl(provider.website);if(url){const link=el('a','Visit provider ↗');link.href=url;link.target='_blank';link.rel='noopener noreferrer';tip.append(link);}
  info.onclick=()=>{const open=info.getAttribute('aria-expanded')!=='true';document.querySelectorAll('.provider-info').forEach(n=>n.setAttribute('aria-expanded','false'));info.setAttribute('aria-expanded',String(open));};
  row.append(label,info,tip);panel.append(row);box.onchange=()=>{$('provider').value=[...panel.querySelectorAll('input:checked')].map(n=>n.value).join(',')||'none';render();if(smartResults||smartBusy)scheduleIntelligentSearch();};

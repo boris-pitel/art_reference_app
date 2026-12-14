@@ -119,11 +119,11 @@ export function createDirectorBios(db,{apiKey,token,appRoot,fetcher=fetch,now=Da
   }catch(error){if(bio?.text)return bio;throw error;}
  }
  return {
-  async get(name,movieId=null){
+  async get(name,movieId=null,{listed=()=>true}={}){
    const key=directorKey(directorNames(name)[0]??name);
    const director=key&&db.prepare('SELECT id,name,name_key,movie_count FROM directors WHERE name_key=?').get(key);
    if(!director)throw fail('Director not found',404);
-   const answer={name:director.name,films:director.movie_count};
+   const answer={name:director.name};
    if(!token&&!apiKey)return answer;
    // Only a film that credits this director helps to identify them.
    if(movieId&&!db.prepare('SELECT 1 FROM movie_directors WHERE movie_id=? AND director_id=?').get(movieId,director.id))movieId=null;
@@ -134,7 +134,7 @@ export function createDirectorBios(db,{apiKey,token,appRoot,fetcher=fetch,now=Da
    }
    const {provisional,...bio}=await pending.get(id);
    if(bio.text)return {...answer,...bio};
-   const titles=db.prepare('SELECT m.title,MAX(m.year) year FROM movie_directors md JOIN movies m ON m.id=md.movie_id WHERE md.director_id=? GROUP BY m.title ORDER BY year DESC,m.title LIMIT 5').all(director.id);
+   const titles=db.prepare('SELECT m.id,m.title,MAX(m.year) year FROM movie_directors md JOIN movies m ON m.id=md.movie_id WHERE md.director_id=? GROUP BY m.title ORDER BY year DESC,m.title').all(director.id).filter(film=>listed(film.id)).slice(0,5);
    return {...answer,...bio,titles:titles.map(film=>film.year?`${film.title} (${film.year})`:film.title)};
   },
  };

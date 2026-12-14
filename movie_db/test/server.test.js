@@ -119,12 +119,9 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     assert.equal((await (await fetch(base+'/api/browse?ids=')).json()).total,0);
     assert.deepEqual((await (await fetch(base+'/api/people?kind=director&q=Dire')).json()).names,['Director']);
     assert.equal((await fetch(base+'/api/people?kind=bad')).status,400);
-    const catalogue = await (await fetch(base+'/api/catalogue')).json();
-    assert.equal(catalogue.movies.length,1);
-    assert.equal(catalogue.movies[0].providers[0].name,'Test provider');
-    for (const word of ['description','drama','french','test provider']) assert.ok(catalogue.movies[0].search_text.includes(word));
-    assert.equal(catalogue.movies[0].checked_at,'2026-10-27T00:00:00Z');
-    const details = await (await fetch(base+'/api/movies/'+catalogue.movies[0].id)).json();
+    assert.equal(page.movies[0].providers[0].name,'Test provider');
+    assert.equal((await fetch(base+'/api/catalogue')).status,404);
+    const details = await (await fetch(base+'/api/movies/'+page.movies[0].id)).json();
     assert.equal(details.ratings[0].source,'tmdb');assert.equal(details.ratings[0].score,8.123);assert.equal(details.ratings[0].votes,2517);
     assert.deepEqual(page.movies[0].ratings,details.ratings);
     assert.equal(details.description,'Film description');
@@ -142,8 +139,7 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
       assert.equal((await readDetails()).iSearchSubtitles,true);
     }finally{index.close();}
     assert.equal(details.extendedPlots[0].plot,'Extended synopsis with a lighthouse.');
-    assert.ok(catalogue.movies[0].search_text.includes('lighthouse'));
-    assert.ok(catalogue.movies[0].search_text.includes('painting'));assert.equal(details.subjects[0].name,'painting');assert.equal(details.subjects[0].source,'tmdb');
+    assert.equal(details.subjects[0].name,'painting');assert.equal(details.subjects[0].source,'tmdb');
     const smart=await (await fetch(base+'/api/isearch?q=lonely%20on%20shore&provider=test')).json();
     assert.equal(smart.results[0].id,movieId);assert.deepEqual(searched,{query:'lonely on shore',ids:[movieId]});
     assert.equal(smart.canExplain,true);assert.equal(modelInput,undefined);
@@ -177,7 +173,7 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     assert.equal(details.listings[0].offers.length,0);
     assert.equal((await fetch(base+'/api/movies/999')).status,404);
     assert.equal((await fetch(base+'/data/movies.sqlite')).status,404);
-    assert.equal((await fetch(base+'/api/catalogue',{method:'POST'})).status,405);
+    assert.equal((await fetch(base+'/api/browse',{method:'POST'})).status,405);
     const home = await fetch(base+'/');
     assert.equal(home.status,200);
     const homeHtml=await home.text();

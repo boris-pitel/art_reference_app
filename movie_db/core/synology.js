@@ -4,7 +4,8 @@ import {stat,realpath} from 'node:fs/promises';
 export const synologyRoot=process.env.FRAME_SYNOLOGY_ROOT||String.raw`\\192.168.1.14\family share\movies`;
 export const synologyPaths=root=>root.startsWith('/')?posix:win32;
 export const nativeSynologyPath=(root,relative)=>synologyPaths(root).join(root,...relative.replaceAll('/','\\').split('\\'));
-export const synologyProvider={id:'synology',name:'Synology'};
+export const synologyProvider={id:'synology',name:'Synology',
+ description:'Your movie files on the home Synology NAS. Open the file path on a computer, or watch in Infuse on Apple TV while connected to your home network.'};
 const videoExtensions=new Set(['.mkv','.mp4','.avi','.mov','.m4v','.webm','.mpg','.mpeg','.ts','.m2ts']);
 const bad=message=>Object.assign(new Error(message),{statusCode:400});
 export function ensureSynologySchema(db){db.exec(`CREATE TABLE IF NOT EXISTS synology_files (

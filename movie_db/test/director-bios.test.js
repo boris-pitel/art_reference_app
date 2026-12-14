@@ -50,7 +50,7 @@ test('directors sharing a name are told apart by the film, and answers are remem
  const bios=createDirectorBios(db,{apiKey:'k',fetcher});
  const [first,same]=await Promise.all([bios.get('Steve McQueen',1),bios.get('Steve McQueen',1)]);
  assert.deepEqual(first,same);assert.equal(first.source,'Wikipedia');assert.equal(first.facts,'Born 1969 · London, England');
- assert.equal(first.sourceUrl,'https://en.wikipedia.org/wiki/Steve_McQueen_(director)');assert.equal(first.films,2);
+ assert.equal(first.sourceUrl,'https://en.wikipedia.org/wiki/Steve_McQueen_(director)');
  assert.equal(calls.length,5);
  const second=await bios.get('Steve McQueen',2);
  assert.equal(second.text,'A different person.');assert.equal(second.source,'TMDB');assert.equal(second.facts,'1930–1980');
@@ -67,7 +67,7 @@ test('a film without credits falls back to the director’s other films; failure
  answers['/person/7']={biography:'Ann Example directs.'};
  assert.equal((await bios.get('Ann Example',1)).text,'Ann Example directs.');
  await assert.rejects(bios.get('Nobody Known'),{statusCode:404});
- assert.deepEqual(await createDirectorBios(db,{apiKey:'',fetcher}).get('Ann Example',1),{name:'Ann Example',films:2});
+ assert.deepEqual(await createDirectorBios(db,{apiKey:'',fetcher}).get('Ann Example',1),{name:'Ann Example'});
 });
 
 test('when Wikipedia says wait, Frame stops asking it, shows TMDB’s text and returns later',async()=>{

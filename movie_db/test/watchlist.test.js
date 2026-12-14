@@ -26,6 +26,6 @@ test('To Watch persists across app restarts, remains unique and protects writes'
   items=(await (await fetch(base+'/api/watchlist')).json()).items;assert.equal(items.length,1);assert.equal(items[0].added_at,added);
   assert.equal((await write('DELETE')).status,200);await write('DELETE');
   assert.deepEqual((await (await fetch(base+'/api/watchlist')).json()).items,[]);
-  assert.equal((await (await fetch(base+'/api/catalogue')).json()).movies.length,1);
+  assert.equal((await (await fetch(base+'/api/browse')).json()).total,1);
  }finally{if(app.listening)await stop();rmSync(folder,{recursive:true,force:true});}
 });

@@ -9,6 +9,10 @@ does not require new accounts, new movie links or a replacement player.
 Updated November 18: Frame's Watch in browser link now uses its embedded
 `/watch/<file-id>` player, a separate loopback playback service and a restricted
 internal Jellyfin identity. Actual Chromium playback and seeking were tested.
+Update 2026-12-14: separate streaming grants were replaced by membership levels
+(core/membership.js). General members never see the home library; Family & friends
+and Admin can stream it. Grant wording below is historical.
+
 The owner can grant/revoke streaming access for verified Frame accounts; other
 registrants have no default library access. Jellyfin remote access remains off.
 The Lightsail gateway, private SSH transport, restart recovery and traffic guard

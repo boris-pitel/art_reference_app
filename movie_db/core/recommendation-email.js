@@ -10,7 +10,7 @@ const fail = (message, statusCode) => Object.assign(new Error(message), {statusC
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
 const oneLine = value => String(value ?? '').replace(/[\r\n\t]+/g, ' ').trim();
 
-export function createRecommendationEmail(db, {friendsOf, configPath, config: injected, transport: injectedTransport, now = Date.now, dailyLimit = 20, env = process.env} = {}) {
+export function createRecommendationEmail(db, {friendsOf, canSee = () => true, configPath, config: injected, transport: injectedTransport, now = Date.now, dailyLimit = 20, env = process.env} = {}) {
   db.exec(`CREATE TABLE IF NOT EXISTS frame_recommendation_emails(
     id INTEGER PRIMARY KEY, sender TEXT NOT NULL, recipient TEXT NOT NULL, movie_id INTEGER NOT NULL,
     note TEXT NOT NULL DEFAULT '', sent_at INTEGER NOT NULL);
@@ -49,6 +49,7 @@ export function createRecommendationEmail(db, {friendsOf, configPath, config: in
       if (!to) throw fail('Choose who should receive the recommendation.', 400);
       if (to === from) throw fail('You cannot send a recommendation to yourself.', 400);
       if (!friendsOf(from).includes(to)) throw fail('You can send recommendations only to your friends on Kino Lantern.', 400);
+      if (!canSee(to, movie.id)) throw fail('This film is not available to that person.', 409);
       if (typeof note !== 'string') throw fail('The note must be text.', 400);
       note = note.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim();
       if (note.length > 500) throw fail('Keep the note under 500 characters.', 400);

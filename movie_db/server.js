@@ -12,7 +12,7 @@ import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import { searchText,isDocumentary } from './public/catalogue.js';
+import { isDocumentary } from './public/catalogue.js';
 import {createBrowserCatalogue} from './core/browse.js';
 import {uniqueWorks,canonicalPresentation} from './core/title-groups.js';
 import {createIntelligentSearch,hasIndexedSubtitles} from './isearch/service.js';
@@ -30,7 +30,7 @@ import {createUserIdentity,localOwnerEmail} from './core/user-identity.js';
 import {createUserWatchlist} from './core/user-watchlist.js';
 import {openThemeProfiles,profileKey} from './isearch/theme-profiles.js';
 import {ensureRatingsSchema,ratingsForWork} from './core/ratings.js';
-import {ensureSynologySchema,readSynologyFiles,attachSynologyFile,synologyRoot,synologyProvider} from './core/synology.js';
+import {ensureSynologySchema,readSynologyFiles,attachSynologyFile,synologyRoot} from './core/synology.js';
 import {createDownloadService} from './downloads/service.js';
 import {createCategories} from './core/categories.js';
 import {createAccounts} from './core/accounts.js';
@@ -54,7 +54,7 @@ const libraryTabs = [
   ['classical', '/classical', 'Classical Music'],
 ];
 
-function renderLibraryTabs(html, url, friendRequests = 0) {
+function renderLibraryTabs(html, url, friendRequests = 0, isAdmin = false) {
   const list = url.searchParams.get('list');
   let active = url.pathname.slice(1);
   if (!active) {
@@ -63,8 +63,9 @@ function renderLibraryTabs(html, url, friendRequests = 0) {
     else if (view === 'catalog-plot' || url.searchParams.get('isearch')?.trim()) active = 'browse';
     else active = ['to-watch', 'recommendations', 'watched'].includes(list) ? list : 'browse';
   }
-  const links = libraryTabs.map(([id, href, label]) =>
+  const links = libraryTabs.filter(([id]) => isAdmin || id !== 'downloads').map(([id, href, label]) =>
     `<a id="tab-${id}" href="${href}"${id === active ? ' aria-current="page"' : ''}>${label}${id === 'friends' && friendRequests ? ` · ${friendRequests} ${friendRequests === 1 ? 'request' : 'requests'}` : ''}</a>`);
+  if (!isAdmin) html = html.replace(/\s*<aside id="download-review-notice"[\s\S]*?<\/aside>/, '');
   return html.replace('<!-- library tabs -->', links.join('\n'));
 }
 
@@ -101,13 +102,14 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   db.exec('PRAGMA foreign_keys=ON; CREATE TABLE IF NOT EXISTS watchlist (movie_id INTEGER PRIMARY KEY REFERENCES movies(id) ON DELETE CASCADE, added_at TEXT NOT NULL)');
   const localEmail=(options.identity?.localEmail || process.env.LOCAL_USER_EMAIL || localOwnerEmail).trim().toLowerCase();
   const legacyIdentify=createUserIdentity({...options.identity,localEmail});
-  const accounts=createAccounts(db,{configPath:resolve(dirname(databasePath),'frame-auth.json'),verifyLegacy:legacyIdentify,ownerEmail:localEmail,...options.accounts});
+  const accounts=createAccounts(db,{configPath:resolve(dirname(databasePath),'frame-auth.json'),verifyLegacy:legacyIdentify,ownerEmail:localEmail,grantsPath:resolve(dirname(databasePath),'playback-grants.sqlite'),...options.accounts});
+  const {membership}=accounts;
   const aiUsage=createAiUsage(db,{ownerEmail:localEmail,...options.aiUsage});
   const identify=req=>accounts.identify(req,legacyIdentify);
   const watchlist=createUserWatchlist(db,localEmail);
   const recommendations=createUserRecommendations(db);
   const watched=createUserWatched(db);
-  const recommendationEmail=createRecommendationEmail(db,{configPath:resolve(dirname(databasePath),'frame-mail.json'),friendsOf:email=>friends.emails(email),...options.recommendationEmail});
+  const recommendationEmail=createRecommendationEmail(db,{configPath:resolve(dirname(databasePath),'frame-mail.json'),friendsOf:email=>friends.emails(email),canSee:(email,id)=>membership.homeLibrary(email)||browsing.listed(id),...options.recommendationEmail});
   const friends=createFriends(db,{approved:email=>accounts.approvals.approved(email),...options.friends});
   const savedListIds=(params,userId)=>({recommendations,watched}[params.get('list')]??watchlist).ids(userId);
   const categories=createCategories(db);
@@ -142,13 +144,20 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       if(url.pathname==='/account.js')return send(200,await readFile(resolve(root,'public/account.js')),'text/javascript; charset=utf-8');
       if(url.pathname==='/activity.js')return send(200,await readFile(resolve(root,'public/activity.js')),'text/javascript; charset=utf-8');
       if(url.pathname==='/activity.css')return send(200,await readFile(resolve(root,'public/activity.css')),'text/css; charset=utf-8');
+      let viewer=null;
       if(accounts.mode==='frame'&&url.pathname!=='/style.css'){
-        try{await identify(req);}catch(error){if(error.statusCode!==401)throw error;if(url.pathname.startsWith('/api/'))return send(401,{error:'Please sign in to Kino Lantern.'});res.writeHead(303,{'Location':'/login?next='+encodeURIComponent(url.pathname+url.search),'Cache-Control':'no-store'});return res.end();}
+        try{viewer=await identify(req);}catch(error){if(error.statusCode!==401)throw error;if(url.pathname.startsWith('/api/'))return send(401,{error:'Please sign in to Kino Lantern.'});res.writeHead(303,{'Location':'/login?next='+encodeURIComponent(url.pathname+url.search),'Cache-Control':'no-store'});return res.end();}
       }
+      if(!viewer)viewer=await identify(req).catch(()=>null);
+      const level=viewer?membership.level(viewer.email):'general',isAdmin=level==='admin',homeLibrary=level!=='general';
+      // Scripts that describe the home library or downloads are not sent to people who cannot use them.
+      if(url.pathname==='/synology.js'&&!homeLibrary||['/downloads','/downloads.js','/admin.js'].includes(url.pathname)&&!isAdmin)return send(404,{error:'Not found'});
+      const requestedMovie=/^\/api\/(?:movies|watchlist|recommendations|watched)\/(\d{1,15})(?:\/|$)/.exec(url.pathname);
+      if(viewer&&!homeLibrary&&requestedMovie&&req.method!=='DELETE'&&!browsing.listed(Number(requestedMovie[1])))return send(404,{error:'Movie not found'});
       if(url.pathname==='/admin'||url.pathname.startsWith('/api/admin/')){
-        const account=await identify(req),canAdmin=account.email===localEmail;
+        const account=await identify(req),canAdmin=membership.isAdmin(account.email);
         if(url.pathname==='/api/admin/access'&&req.method==='GET')return send(200,{canAdmin,...(canAdmin?{waitingAccounts:accounts.approvals.waiting()}:{})});
-        if(!canAdmin)return send(403,{error:'Only the catalogue owner can open administration.'});
+        if(!canAdmin)return send(403,{error:'Only administrators can open this page.'});
         if(url.pathname==='/api/admin/downloads-authorize'&&req.method==='GET')return send(204,'','text/plain');
         if(url.pathname==='/api/admin/windows-downloads-mode'&&req.method==='GET')return send(200,{remoteWindows:!!options.downloadsManagedOnWindows});
         if(url.pathname==='/api/admin/windows-download-movie'&&req.method==='GET'){
@@ -161,7 +170,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         if(url.pathname==='/admin'&&req.method==='GET')return send(200,await readFile(resolve(root,'public/admin.html')),'text/html; charset=utf-8');
         if(req.method==='GET'){
           if(url.pathname==='/api/admin/overview')return send(200,await admin.overview());
-          if(url.pathname==='/api/admin/users')return send(200,{users:admin.users(url.searchParams.get('q')||''),requests:accounts.approvals.list(),owner:localEmail});
+          if(url.pathname==='/api/admin/users')return send(200,{users:admin.users(url.searchParams.get('q')||'').map(user=>({...user,level:membership.level(user.email)})),requests:accounts.approvals.list(),owner:localEmail,canManageAdmins:account.email===localEmail});
           if(url.pathname==='/api/admin/activity')return send(200,{activity:admin.activity(url.searchParams.get('email')||'')});
           if(url.pathname==='/api/admin/saved-lists')return send(200,admin.savedLists(url.searchParams.get('email')||''));
           if(url.pathname==='/api/admin/activity/events')return send(200,{events:admin.activityEvents(url.searchParams.get('email')||'',url.searchParams.get('day')||'',url.searchParams.get('kind')||'')});
@@ -169,11 +178,20 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
           if(url.pathname==='/api/admin/audit')return send(200,{events:admin.audit()});
           return send(404,{error:'Administration page not found'});
         }
-        if(!['/api/admin/sessions/revoke','/api/admin/accounts/decision'].includes(url.pathname)||req.method!=='POST')return send(405,{error:'Method not allowed'});
+        if(!['/api/admin/sessions/revoke','/api/admin/accounts/decision','/api/admin/accounts/level'].includes(url.pathname)||req.method!=='POST')return send(405,{error:'Method not allowed'});
         if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin))return send(403,{error:'Only same-origin JSON requests are allowed'});
         const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>2048)return send(413,{error:'Request is too large'});chunks.push(chunk);}
         let body;try{body=JSON.parse(Buffer.concat(chunks));}catch{return send(400,{error:'Invalid JSON'});}
-        if(url.pathname==='/api/admin/accounts/decision')return send(200,accounts.approvals.decide(account.email,body?.email,body?.decision));
+        if(url.pathname==='/api/admin/accounts/level')return send(200,membership.set(account.email,body?.email,body?.level));
+        membership.guard(account.email,body?.email);
+        if(url.pathname==='/api/admin/accounts/decision'){
+          const {email,decision,level}=body??{};
+          // Removing somebody also removes their level, so a later approval starts again as a general member.
+          if(decision==='declined'&&typeof email==='string'&&membership.level(email.trim().toLowerCase())!=='general')membership.set(account.email,email,'general');
+          const decided=accounts.approvals.decide(account.email,email,decision);
+          if(decision==='approved'&&level)membership.set(account.email,email,level);
+          return send(200,{...decided,level:membership.level(decided.email)});
+        }
         return send(200,admin.revokeSessions(account.email,body?.email));
       }
       const personal = url.pathname === '/api/director-bio' || url.pathname === '/api/friends' || url.pathname.startsWith('/api/friends/') || url.pathname === '/api/watched' || url.pathname.startsWith('/api/watched/') || url.pathname === '/api/recommendations' || url.pathname.startsWith('/api/recommendations/') || url.pathname === '/api/watchlist' || url.pathname.startsWith('/api/watchlist/') || url.pathname === '/api/categories' || url.pathname.startsWith('/api/categories/') || url.pathname === '/api/browse' || url.pathname === '/api/isearch' || url.pathname === '/api/isearch/identify-preview' || /^\/api\/movies\/\d+\/(similar|theme-profile|critiques)$/.test(url.pathname);
@@ -197,12 +215,12 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         const chunks=[];let bytes=0;for await(const chunk of req){bytes+=chunk.length;if(bytes>250000)return send(413,{error:'Category request is too large'});chunks.push(chunk);}let body;try{body=JSON.parse(Buffer.concat(chunks).toString());if(!body||typeof body!=='object'||Array.isArray(body))throw Error();}catch{return send(400,{error:'Invalid JSON'});}req.activityBody=body;
         if(url.pathname==='/api/categories')return send(201,{category:categories.create(user.id,body.name)});
         const id=Number(match[1]);categories.owned(user.id,id);let movies;
-        if(req.method==='PUT'&&typeof body.filterQuery==='string'){if(body.filterQuery.length>200000)return send(400,{error:'Search is too large'});const filters=new URLSearchParams(body.filterQuery);await prepareAuthor(filters);movies=browsing.eligible(categoryParams(filters,user.id),savedListIds(filters,user.id)).map(m=>m.id);}
-        else{if(!Array.isArray(body.movieIds)||body.movieIds.length>20000||body.movieIds.some(id=>!Number.isSafeInteger(id)||id<1))return send(400,{error:'Select valid movie IDs'});movies=body.movieIds;const count=db.prepare('SELECT count(*) n FROM movies WHERE id IN (SELECT value FROM json_each(?))').get(JSON.stringify([...new Set(movies)])).n;if(count!==new Set(movies).size)return send(404,{error:'Movie not found'});}
+        if(req.method==='PUT'&&typeof body.filterQuery==='string'){if(body.filterQuery.length>200000)return send(400,{error:'Search is too large'});const filters=new URLSearchParams(body.filterQuery);await prepareAuthor(filters);movies=browsing.eligible(categoryParams(filters,user.id),savedListIds(filters,user.id),{homeLibrary}).map(m=>m.id);}
+        else{if(!Array.isArray(body.movieIds)||body.movieIds.length>20000||body.movieIds.some(id=>!Number.isSafeInteger(id)||id<1))return send(400,{error:'Select valid movie IDs'});movies=body.movieIds;const count=db.prepare('SELECT count(*) n FROM movies WHERE id IN (SELECT value FROM json_each(?))').get(JSON.stringify([...new Set(movies)])).n;if(count!==new Set(movies).size||req.method==='PUT'&&!homeLibrary&&movies.some(id=>!browsing.listed(id)))return send(404,{error:'Movie not found'});}
         return send(200,req.method==='PUT'?categories.add(user.id,id,movies,groups):categories.remove(user.id,id,movies,groups));
       }
       if(url.pathname==='/api/downloads'||url.pathname.startsWith('/api/downloads/')){
-        const account=await identify(req);if(account.email!==localEmail)return send(403,{error:'Only the catalogue owner can manage downloaded movies.'});
+        const account=await identify(req);if(!membership.isAdmin(account.email))return send(403,{error:'Only administrators can open this page.'});
         if(req.method==='POST')res.once('finish',()=>{if(res.statusCode>=200&&res.statusCode<300)try{admin.record(account.email,'download-management',activityDetails(req,url,res,requestStarted));}catch(error){console.error('Could not record download activity:',error.message);}});
         const local=['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)&&/^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(req.headers.host||'')&&!Object.keys(req.headers).some(k=>k.startsWith('cf-')||k.startsWith('x-forwarded-')||k==='forwarded');
         if(req.method==='GET'&&url.pathname==='/api/downloads')return send(200,{...downloads.status(),local});
@@ -222,6 +240,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       }
       if(/^\/api\/movies\/\d+\/jellyfin$/.test(url.pathname)){
         await identify(req);
+        if(!homeLibrary)return send(404,{error:'Not found'});
         if(req.method!=='GET')return send(405,{error:'Method not allowed'});
         const id=Number(url.pathname.split('/')[3]);
         if(!Number.isSafeInteger(id)||!db.prepare('SELECT 1 FROM movies WHERE id=?').get(id))return send(404,{error:'Movie not found'});
@@ -230,10 +249,11 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         return send(200,await jellyfin.links(files));
       }
       if(url.pathname==='/api/synology'||/^\/api\/movies\/\d+\/synology(?:\/\d+)?$/.test(url.pathname)){
-        const account=await identify(req),canEdit=account.email===localEmail;
+        const account=await identify(req),canEdit=membership.isAdmin(account.email);
+        if(!homeLibrary)return send(404,{error:'Not found'});
         if(url.pathname==='/api/synology')return req.method==='GET'?send(200,{canEdit,root:synologyRoot}):send(405,{error:'Method not allowed'});
         if(!['POST','DELETE'].includes(req.method))return send(405,{error:'Method not allowed'});
-        if(!canEdit)return send(403,{error:'Only the catalogue owner can manage Synology files.'});
+        if(!canEdit)return send(403,{error:'Only administrators can manage Synology files.'});
         if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin))return send(403,{error:'Only same-origin JSON requests are allowed'});
         const id=Number(url.pathname.split('/')[3]),groups=browsing.groups();
         if(!db.prepare('SELECT 1 FROM movies WHERE id=?').get(id))return send(404,{error:'Movie not found'});
@@ -299,10 +319,10 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       if(/^\/api\/movies\/\d+\/theme-profile$/.test(url.pathname)){
         const id=Number(url.pathname.split('/')[3]),canonical=browsing.groups().workId(id);
         if(!db.prepare('SELECT 1 FROM movies WHERE id=?').get(canonical))return send(404,{error:'Movie not found'});
-        const key=profileKey(db,canonical),canEdit=user.email===localEmail;
+        const key=profileKey(db,canonical),canEdit=membership.isAdmin(user.email);
         if(req.method==='GET')return send(200,{record:themeProfiles.get(key),canEdit,localOnly:true});
         if(req.method!=='POST')return send(405,{error:'Method not allowed'});
-        if(!canEdit)return send(403,{error:'Only the catalogue owner can review shared theme profiles.'});
+        if(!canEdit)return send(403,{error:'Only administrators can review shared theme profiles.'});
         if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin))return send(403,{error:'Only same-origin JSON requests are allowed'});
         const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>32768)return send(413,{error:'Profile review is too large'});chunks.push(chunk);}
         let value;try{value=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{return send(400,{error:'Invalid JSON'});}
@@ -328,10 +348,10 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       if (req.method !== 'GET' && !(url.pathname === '/api/isearch' && req.method === 'POST')) return send(405, { error: 'Method not allowed' });
       if(url.pathname==='/api/learning')return send(200,browseCourses(db,url.searchParams));
       if(/^\/api\/learning\/\d+$/.test(url.pathname)){const row=db.prepare('SELECT id,record_json FROM learning_courses WHERE id=?').get(Number(url.pathname.split('/').pop()));return row?send(200,{...JSON.parse(row.record_json),id:row.id}):send(404,{error:'Course not found'});}
-      if(url.pathname==='/api/browse/meta')return send(200,{...browsing.meta(),...(identifyFilm?{canIdentify:true}:{})});
-      if(url.pathname==='/api/browse')return send(200,browsing.browse(categoryParams(url.searchParams,user.id),savedListIds(url.searchParams,user.id),{preserveIdsOrder:url.searchParams.has('ids')}));
-      if(url.pathname==='/api/director-bio'){const name=url.searchParams.get('name')||'',movie=url.searchParams.get('movie');if(!name.trim()||name.length>200||(movie!==null&&!/^[1-9]\d{0,14}$/.test(movie)))return send(400,{error:'Invalid director'});return send(200,await directorBios.get(name,movie&&Number(movie)));}
-      if(url.pathname==='/api/people'){const kind=url.searchParams.get('kind'),q=url.searchParams.get('q')||'';if(!['actor','director','author'].includes(kind)||q.length>200)return send(400,{error:'Invalid people search'});if(kind==='author'){if(await authors.ensure(q))browsing.invalidateQueries();return send(200,{names:authors.suggestions(q)});}return send(200,{names:browsing.people(kind,q)});}
+      if(url.pathname==='/api/browse/meta')return send(200,{...browsing.meta({homeLibrary}),...(identifyFilm?{canIdentify:true}:{})});
+      if(url.pathname==='/api/browse')return send(200,browsing.browse(categoryParams(url.searchParams,user.id),savedListIds(url.searchParams,user.id),{preserveIdsOrder:url.searchParams.has('ids'),homeLibrary}));
+      if(url.pathname==='/api/director-bio'){const name=url.searchParams.get('name')||'',movie=url.searchParams.get('movie');if(!name.trim()||name.length>200||(movie!==null&&!/^[1-9]\d{0,14}$/.test(movie)))return send(400,{error:'Invalid director'});return send(200,await directorBios.get(name,movie&&Number(movie),homeLibrary?{}:{listed:browsing.listed}));}
+      if(url.pathname==='/api/people'){const kind=url.searchParams.get('kind'),q=url.searchParams.get('q')||'';if(!['actor','director','author'].includes(kind)||q.length>200)return send(400,{error:'Invalid people search'});if(kind==='author'){if(await authors.ensure(q))browsing.invalidateQueries();return send(200,{names:authors.suggestions(q)});}return send(200,{names:browsing.people(kind,q,{homeLibrary})});}
       if (url.pathname === '/api/isearch') {
         const explaining = req.method === 'POST';
         const identifying=explaining&&url.searchParams.get('identify')==='1';
@@ -346,7 +366,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         }
         const query=(url.searchParams.get('q')||'').trim();if(!query||query.length>600)return send(400,{error:'Describe what you want to find in 1–600 characters.'});
         const saved=savedListIds(url.searchParams,user.id);
-        const eligible=browsing.eligible(categoryParams(url.searchParams,user.id),saved);
+        const eligible=browsing.eligible(categoryParams(url.searchParams,user.id),saved,{homeLibrary});
         if(checking){
           if(checkingPlots)return send(429,{error:'Another plot check is running. Try again shortly.'});
           checkingPlots=true;
@@ -365,9 +385,9 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
               for(const related of ({style:['styleDirectors'],search:['exactTitle']}[key]??[])){
                 if(url.searchParams.has(related))filter.set(related,url.searchParams.get(related));
               }
-              return !browsing.eligible(categoryParams(filter,user.id),saved).length;
+              return !browsing.eligible(categoryParams(filter,user.id),saved,{homeLibrary}).length;
             }).map(([,label])=>label);
-            return send(200,{guesses:matchIdentifiedFilms(guesses,browsing.eligible(new URLSearchParams()),workId,
+            return send(200,{guesses:matchIdentifiedFilms(guesses,browsing.eligible(new URLSearchParams(),undefined,{homeLibrary}),workId,
               new Set(eligible.map(movie=>movie.id)),excludedFilters)});
           }
           const result=await intelligent.search(query,eligible,{plotClues:checking});
@@ -409,50 +429,17 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         const mode=url.searchParams.get('mode')||'story';
         if(!['story','themes'].includes(mode))return send(400,{error:'Unknown similarity mode'});
         const seed={...movie,workId:groups.workId(id),memberIds:groups.members(id),similarityMode:mode,themeKey:profileKey(db,movie.id)};
-        const eligible=browsing.eligible(categoryParams(url.searchParams,user.id),savedListIds(url.searchParams,user.id)).filter(candidate=>
+        const eligible=browsing.eligible(categoryParams(url.searchParams,user.id),savedListIds(url.searchParams,user.id),{homeLibrary}).filter(candidate=>
           groups.workId(candidate.id)!==seed.workId&&(candidate.content_type??'film')===(seed.content_type??'film')&&
           isDocumentary(candidate)===isDocumentary(seed));
         try{
           const result=await intelligent.similar(seed,eligible);
-          const cards=browsing.browse(new URLSearchParams({ids:result.results.map(r=>r.id).join(','),limit:'24'})).movies;
+          const cards=browsing.browse(new URLSearchParams({ids:result.results.map(r=>r.id).join(','),limit:'24'}),undefined,{homeLibrary}).movies;
           const byId=new Map(cards.map(card=>[card.id,card]));
           const plotFor=db.prepare('SELECT description FROM movies WHERE id=?');
           return send(200,{...result,seed:{id:movie.id,title:movie.title,year:movie.year},
             results:result.results.filter(r=>byId.has(r.id)).map(r=>({...byId.get(r.id),...r,plot:plotFor.get(r.id)?.description?.trim()||''})),eligible:eligible.length});
         }catch(error){return send(['NO_PLOT','NO_PROFILE'].includes(error.code)?422:503,{error:error.message});}
-      }
-      if (url.pathname === '/api/catalogue') {
-        const groups=browsing.groups();
-        const movies = uniqueWorks(db.prepare('SELECT * FROM movies ORDER BY title COLLATE NOCASE,id').all(),groups.workId);
-        const subjects=readSubjects(db),access=readAccessOptions(db);
-        const synologyIds=new Set(readSynologyFiles(db).map(file=>groups.workId(file.movieId)));
-        for(const movie of movies){
-          movie.subjects=subjects.get(movie.id)||[];
-          movie.access_options=groups.members(movie.id).flatMap(id=>access.get(id)||[]);
-        }
-        const plotRows = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='movie_plots'").get() ? db.prepare('SELECT movie_id,plot FROM movie_plots').all() : [];
-        const extraText = new Map(); for (const plot of plotRows) extraText.set(plot.movie_id,(extraText.get(plot.movie_id)||'') + ' ' + plot.plot);
-        const listings = db.prepare(`SELECT pm.*,p.id AS provider_key,p.name,p.website FROM provider_movies pm JOIN providers p ON p.id=pm.provider_id`).all();
-        const offers = db.prepare('SELECT * FROM availability').all();
-        const byListing = new Map();
-        for (const offer of offers) {
-          if (!byListing.has(offer.provider_movie_id)) byListing.set(offer.provider_movie_id, []);
-          byListing.get(offer.provider_movie_id).push(offer);
-        }
-        const byMovie = new Map();
-        for (const listing of listings) {
-          const { movie_id } = listing;
-          if (!byMovie.has(movie_id)) byMovie.set(movie_id, []);
-          byMovie.get(movie_id).push({ ...listing, offers: byListing.get(listing.id) || [] });
-        }
-        for (const movie of movies) {
-          const linked = groups.members(movie.id).flatMap(id=>byMovie.get(id)||[]);
-          movie.search_text = searchText({ movie, listings: linked, extendedPlot:extraText.get(movie.id) });
-          movie.checked_at = linked.map(p => p.checked_at).sort().at(-1) || null;
-          movie.providers = [...new Map(linked.map(p=>[p.provider_key,{id:p.provider_key,name:p.name}])).values()];
-          if(synologyIds.has(groups.workId(movie.id)))movie.providers.push(synologyProvider);
-        }
-        return send(200, { movies, providers: [...db.prepare('SELECT * FROM providers ORDER BY name').all(),...(synologyIds.size?[synologyProvider]:[])] });
       }
       if(url.pathname==='/downloads')return send(200,await readFile(resolve(root,'public/downloads.html')),'text/html; charset=utf-8');
       if(url.pathname==='/downloads.js')return send(200,await readFile(resolve(root,'public/downloads.js')),'text/javascript; charset=utf-8');
@@ -466,7 +453,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         if (!movie) return send(404, { error: 'Movie not found' });
         const groups=browsing.groups(),members=groups.members(id);
         movie.workId=groups.workId(id);
-        movie.synologyFiles=readSynologyFiles(db,members,options.synology?.root);
+        if(homeLibrary)Object.assign(movie,{synologyFiles:readSynologyFiles(db,members,options.synology?.root),homeLibraryModule:'/synology.js'});
         movie.ratings=ratingsForWork(db,members);
         if(movie.workId!==id)Object.assign(movie,canonicalPresentation(movie,
           db.prepare('SELECT id,title,year,poster_url FROM movies WHERE id=?').get(movie.workId)));
@@ -488,8 +475,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       if (!files[url.pathname]) return send(404, { error: 'Not found' });
       const [file, type] = files[url.pathname];
       if(type==='text/html'){
-        const viewer=await identify(req).catch(()=>null);
-        return send(200,allowInlineModule(res,renderLibraryTabs(await readFile(resolve(root,'public',file),'utf8'),url,viewer?friends.waiting(viewer.email):0)),'text/html; charset=utf-8');
+        return send(200,allowInlineModule(res,renderLibraryTabs(await readFile(resolve(root,'public',file),'utf8'),url,viewer?friends.waiting(viewer.email):0,isAdmin)),'text/html; charset=utf-8');
       }
       return send(200, await readFile(resolve(root, 'public', file)), `${type}; charset=utf-8`);
     } catch (error) { if(error.statusCode)return send(error.statusCode,{error:error.message});console.error(error); send(500, { error: 'Unable to load catalogue' }); }

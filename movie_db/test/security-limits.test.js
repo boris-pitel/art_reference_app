@@ -1,3 +1,4 @@
+import {ensureMembership} from '../core/membership.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -51,7 +52,7 @@ test('accounts waiting for approval are not offered as, or accepted as, email re
   await confirm('stranger@example.com');const old=cookieOf(await confirm('old@example.com'));
   assert.ok(!JSON.stringify(await(await call('/api/recommendations/email-recipients',{cookie:old})).json()).includes('stranger'));
   assert.equal((await call('/api/recommendations/1/email',{cookie:old,body:{to:'stranger@example.com'}})).status,400);assert.equal(sent.length,0);
- },{recommendationEmail:{config:{user:'a@example.com',appPassword:'x',fromName:'Frame'},transport:{async sendMail(m){sent.push(m);}}}},db=>{ensureApprovals(db);db.exec("INSERT INTO frame_account_approvals VALUES('old@example.com','approved',0,0)");});
+ },{recommendationEmail:{config:{user:'a@example.com',appPassword:'x',fromName:'Frame'},transport:{async sendMail(m){sent.push(m);}}}},db=>{ensureApprovals(db);db.exec("INSERT INTO frame_account_approvals VALUES('old@example.com','approved',0,0)");ensureMembership(db);db.exec("INSERT INTO frame_membership VALUES('old@example.com','family',0)");});
 });
 
 test('one visitor’s failed sign-ins do not lock out other visitors or the account owner',()=>fixture(async({call,confirm})=>{

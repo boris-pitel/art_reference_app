@@ -7,12 +7,14 @@ import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
 import {createPlayback} from '../playback/service.js';
 
-test('Frame playback scopes every stream to a verified session and grant, rewrites manifests without credentials, and revokes active sessions',async t=>{
+test('Frame playback scopes every stream to a verified session and membership, rewrites manifests without credentials, and revokes active sessions',async t=>{
  const dir=mkdtempSync(join(tmpdir(),'frame-playback-')),path=join(dir,'movies.sqlite'),db=new DatabaseSync(path);
  db.exec(`CREATE TABLE movies(id INTEGER PRIMARY KEY,title TEXT); INSERT INTO movies VALUES(1,'A movie');
  CREATE TABLE synology_files(id INTEGER PRIMARY KEY,movie_id INTEGER,relative_path TEXT); INSERT INTO synology_files VALUES(7,1,'Director/Film.mkv'); INSERT INTO synology_files VALUES(8,1,'Director/DVD/VIDEO_TS/VIDEO_TS.IFO');
  CREATE TABLE frame_account_sessions(token_hash TEXT,email TEXT,expires_at INTEGER);
  CREATE TABLE frame_account_bindings(email TEXT PRIMARY KEY,provider_id TEXT,verified_at INTEGER);`);
+ db.exec("CREATE TABLE frame_membership(email TEXT PRIMARY KEY,level TEXT,changed_at INTEGER)");
+ const setLevel=(email,level)=>db.prepare('INSERT OR REPLACE INTO frame_membership VALUES(?,?,0)').run(email,level);
  let at=100000;
  const owner='owner@example.com',viewer='viewer@example.com',other='other@example.com';
  const token=email=>email===owner?'a'.repeat(43):email===viewer?'b'.repeat(43):'c'.repeat(43);
@@ -36,14 +38,15 @@ test('Frame playback scopes every stream to a verified session and grant, rewrit
  const base='http://127.0.0.1:'+service.address().port;
  async function request(path,{email=owner,method='GET',body}={}){return fetch(base+path,{method,headers:{'X-Forwarded-Proto':'https',...(email?{Cookie:'frame_session='+token(email)}:{}),...(method==='GET'?{}:{Origin:base,'Content-Type':'application/json'})},body:body?JSON.stringify(body):undefined,redirect:'manual'});}
  assert.equal((await request('/watch/7',{email:null})).status,303);
- const deniedPage=await request('/watch/7?returnTo=%2F%3Fdirector%3DWajda',{email:viewer});assert.equal(deniedPage.status,403);assert.match(deniedPage.headers.get('content-type'),/text\/html/);const deniedHtml=await deniedPage.text();assert.match(deniedHtml,/Streaming access is not enabled/);assert.match(deniedHtml,/Back to previous results/);assert.match(deniedHtml,/href="\/\?director=Wajda"/);assert.match(deniedHtml,/history.back\(\)/);assert.match(deniedHtml,/window.close\(\)/);assert.match(deniedPage.headers.get('content-security-policy'),/script-src 'nonce-/);const unsafeReturn=await(await request('/watch/7?returnTo=%2F%2Fevil.example',{email:viewer})).text();assert.match(unsafeReturn,/id="return-to-frame" href="\/"/);assert.ok(!deniedHtml.includes('private-jellyfin-key'));
- const deniedStart=await request('/api/playback/sessions',{email:viewer,method:'POST',body:{fileId:7}});assert.equal(deniedStart.status,403);assert.match(deniedStart.headers.get('content-type'),/application\/json/);assert.match((await deniedStart.json()).error,/not enabled/);
- assert.equal((await request('/api/playback/grants',{email:viewer})).status,403);
+ const deniedPage=await request('/watch/7?returnTo=%2F%3Fdirector%3DWajda',{email:viewer});assert.equal(deniedPage.status,403);assert.match(deniedPage.headers.get('content-type'),/text\/html/);const deniedHtml=await deniedPage.text();assert.match(deniedHtml,/not available for your account/);assert.doesNotMatch(deniedHtml,/synology|jellyfin|stream/i);assert.match(deniedHtml,/Back to previous results/);assert.match(deniedHtml,/href="\/\?director=Wajda"/);assert.match(deniedHtml,/history.back\(\)/);assert.match(deniedHtml,/window.close\(\)/);assert.match(deniedPage.headers.get('content-security-policy'),/script-src 'nonce-/);const unsafeReturn=await(await request('/watch/7?returnTo=%2F%2Fevil.example',{email:viewer})).text();assert.match(unsafeReturn,/id="return-to-frame" href="\/"/);assert.ok(!deniedHtml.includes('private-jellyfin-key'));
+ const deniedStart=await request('/api/playback/sessions',{email:viewer,method:'POST',body:{fileId:7}});assert.equal(deniedStart.status,403);assert.match(deniedStart.headers.get('content-type'),/application\/json/);assert.match((await deniedStart.json()).error,/not available for your account/);
  assert.equal((await request('/api/playback/history',{email:viewer})).status,403);
  assert.equal((await request('/api/playback/dvds',{email:viewer})).status,403);
  assert.equal((await request('/api/playback/dvds/retry',{email:viewer,method:'POST',body:{fileId:8}})).status,403);
  assert.equal((await request('/api/playback/dvds')).status,200);
- assert.equal((await request('/api/playback/grants',{method:'PUT',body:{email:viewer}})).status,200);
+ setLevel(viewer,'family');
+ assert.equal((await request('/api/playback/history',{email:viewer})).status,403);
+ setLevel(other,'admin');assert.equal((await request('/api/playback/history',{email:other})).status,200);setLevel(other,'general');
  assert.equal((await request('/watch/7',{email:viewer})).status,200);
  const playerHtml=await(await request('/watch/7?returnTo=%2F%3Fdirector%3DOtar%2BIosseliani%26movie%3D151633',{email:viewer})).text();assert.match(playerHtml,/<a href="\/\?director=Otar\+Iosseliani&amp;movie=151633">← Back to Kino Lantern<\/a>/);
  assert.match(await(await request('/watch/7?returnTo=https%3A%2F%2Fevil.example',{email:viewer})).text(),/<a href="\/">← Back to Kino Lantern<\/a>/);
@@ -88,7 +91,7 @@ assert.ok(!JSON.stringify(s).includes('private-jellyfin-key'));assert.ok(!JSON.s
  manifest=await (await request(nested,{email:viewer})).text();const segment=manifest.split('\n').find(x=>x.startsWith('/api/'));
  r=await request(segment,{email:viewer});assert.equal(r.status,206);assert.equal(r.headers.get('content-range'),'bytes 0-10/100');assert.equal(await r.text(),'video-bytes');
  assert.equal((await request(s.src.replace(/resource\/.+$/,'resource/forged'),{email:viewer})).status,404);
- await request('/api/playback/grants',{method:'DELETE',body:{email:viewer}});
+ setLevel(viewer,'general');
  assert.equal((await request(segment,{email:viewer})).status,403);
  external=true;r=await request('/api/playback/sessions',{method:'POST',body:{fileId:7}});assert.equal(r.status,502);
  external=false;r=await request('/api/playback/sessions',{method:'POST',body:{fileId:7}});const expiring=await r.json();

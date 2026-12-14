@@ -10,6 +10,7 @@ import {dirname,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {isLocalAccountRequest} from '../core/accounts.js';
 import {isSameOriginWrite} from '../core/request-origin.js';
+import {membershipLevel} from '../core/membership.js';
 import {matchJellyfinFiles} from '../core/jellyfin.js';
 import {createDvdPreparation} from './dvd.js';
 import {createDvdWorkerClient} from './dvd-worker.js';
@@ -27,7 +28,7 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
  if(base.protocol!=='http:'||base.username||base.password||!config.token||!config.userId)throw Error('Invalid private playback configuration');
  const dvdPreparation=injectedDvdPreparation||(config.dvdPreparation?.enabled?(config.dvdPreparation.workerToken?createDvdWorkerClient(config.dvdPreparation):createDvdPreparation({mediaRoot:config.dvdPreparation.mediaRoot,jellyfinMediaRoot:config.mediaRoot||'/media/movies',cacheRoot:config.dvdPreparation.cacheRoot,stateRoot:resolve(dirname(databasePath),'dvd-preparation'),probePath:config.dvdPreparation.probePath})):null);
  const db=new DatabaseSync(databasePath,{readOnly:true});db.exec('PRAGMA busy_timeout=1000');
- const grants=new DatabaseSync(grantsPath);grants.exec('PRAGMA busy_timeout=1000; CREATE TABLE IF NOT EXISTS streaming_grants(email TEXT PRIMARY KEY,granted_at INTEGER NOT NULL)');
+ const grants=new DatabaseSync(grantsPath);grants.exec('PRAGMA busy_timeout=1000');
  const playbackHistory=createPlaybackHistory(grants,{now});
  // A film counts as watched once the viewer reaches its last 10% (or its end)
  // after at least 10 minutes of actual viewing, so skipping ahead does not count.
@@ -53,8 +54,8 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
   if(isLocalAccountRequest(req))return {email:owner,key:'local-owner'};
   throw failure('Please sign in to Kino Lantern.',401);
  }
- function allowed(user){return user.email===owner||!!grants.prepare('SELECT 1 FROM streaming_grants WHERE email=?').get(user.email);}
- function authorize(req){const user=identify(req);if(!allowed(user))throw failure('The library owner has not enabled movie streaming for this account.',403);return user;}
+ const level=user=>membershipLevel(db,user.email,owner),isAdmin=user=>level(user)==='admin';
+ function authorize(req){const user=identify(req);if(level(user)==='general')throw failure('This page is not available for your account.',403);return user;}
  async function jsonRequest(path,{method='GET',body,device}={}){
   const r=await fetcher(new URL(path,base),{method,headers:{...headers(device),'Content-Type':'application/json'},redirect:'error',signal:AbortSignal.timeout(20000),body:body?JSON.stringify(body):undefined});
   if(!r.ok)throw failure('The movie server is unavailable. Please try again shortly.',502);
@@ -107,11 +108,11 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
    if(!['GET','HEAD','POST','PUT','DELETE'].includes(req.method))throw failure('Method not allowed.',405);
    if(['POST','PUT','DELETE'].includes(req.method)&&!isSameOriginWrite(req.headers,config.publicOrigin))throw failure('Only same-origin playback requests are allowed.',403);
    if(url.pathname==='/api/playback/dvds'&&req.method==='GET'){
-    if(identify(req).email!==owner)throw failure('Only the library owner can review DVD preparation.',403);
+    if(!isAdmin(identify(req)))throw failure('Only administrators can open this page.',403);
     return send(res,200,{enabled:!!dvdPreparation,dvds:dvdPreparation?await dvdPreparation.status():[]});
    }
    if(url.pathname==='/api/playback/dvds/retry'&&req.method==='POST'){
-    if(identify(req).email!==owner)throw failure('Only the library owner can review DVD preparation.',403);
+    if(!isAdmin(identify(req)))throw failure('Only administrators can open this page.',403);
     if(!dvdPreparation)throw failure('Automatic DVD preparation is not enabled.',409);
     const b=await body(req);if(!Number.isSafeInteger(b.fileId)||b.fileId<1)throw failure('Choose a registered DVD.');
     const row=file(b.fileId);if(!/[/\\]VIDEO_TS[/\\]VIDEO_TS\.IFO$/i.test(row.relative_path))throw failure('Choose a registered DVD.');
@@ -120,27 +121,16 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
     return send(res,202,{queued:true});
    }
    if(url.pathname==='/api/playback/history'&&req.method==='GET'){
-    if(identify(req).email!==owner)throw failure('Only the library owner can view playback history.',403);
+    if(!isAdmin(identify(req)))throw failure('Only administrators can open this page.',403);
     return send(res,200,playbackHistory.list({email:url.searchParams.get('email')||'',since:url.searchParams.get('since')||'',before:Number(url.searchParams.get('before')||0)}));
    }
    const progress=/^\/api\/playback\/sessions\/([\w-]+)\/progress$/.exec(url.pathname);
    if(progress&&req.method==='POST'){const s=getSession(req,progress[1]);markWatched(s,playbackHistory.update(s.historyId,await body(req)));return send(res,200,{recorded:true});}
-   if(url.pathname==='/api/playback/grants'){
-    const user=identify(req);if(user.email!==owner)throw failure('Only the library owner can manage streaming access.',403);
-    if(['PUT','DELETE'].includes(req.method)){
-     const b=await body(req),email=String(b.email||'').trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)throw failure('Enter a valid account email.');
-     if(req.method==='PUT'){
-      if(!db.prepare('SELECT 1 FROM frame_account_bindings WHERE email=?').get(email))throw failure('Ask this person to sign in and verify their Kino Lantern account first.',409);
-      grants.prepare('INSERT OR REPLACE INTO streaming_grants VALUES(?,?)').run(email,now());
-     }else{grants.prepare('DELETE FROM streaming_grants WHERE email=?').run(email);for(const s of sessions.values())if(s.email===email)void stop(s);}
-    }else if(req.method!=='GET')throw failure('Method not allowed.',405);
-    return send(res,200,{owner,grants:grants.prepare('SELECT email,granted_at FROM streaming_grants ORDER BY email').all()});
-   }
    const watch=/^\/watch\/(\d+)$/.exec(url.pathname);
    if(watch){
     const user=authorize(req),row=file(Number(watch[1]));
     if(req.method!=='GET')throw failure('Method not allowed.',405);
-    let html=await readFile(resolve(root,'playback/player.html'),'utf8');html=html.replaceAll('{{TITLE}}',escape(row.title)).replace('{{FILE_ID}}',String(row.id)).replace('{{OWNER}}',user.email===owner?'true':'false').replace('{{RETURN}}',escape(safeReturn(req.url)));
+    let html=await readFile(resolve(root,'playback/player.html'),'utf8');html=html.replaceAll('{{TITLE}}',escape(row.title)).replace('{{FILE_ID}}',String(row.id)).replace('{{OWNER}}',isAdmin(user)?'true':'false').replace('{{RETURN}}',escape(safeReturn(req.url)));
     res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; worker-src blob:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'");
     return send(res,200,html,'text/html');
    }
@@ -247,8 +237,8 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
    if(res.headersSent){res.destroy();return;}
    if(error.statusCode===401&&req.url.startsWith('/watch/')){res.writeHead(303,{Location:'/login?next='+encodeURIComponent(req.url),'Cache-Control':'no-store'});return res.end();}
    if(req.method==='GET'&&/^\/watch\/\d+(?:\?|$)/.test(req.url)){
-    const denied=error.statusCode===403,title=denied?'Streaming access is not enabled':'Unable to open this movie';
-    const message=denied?'Your Kino Lantern account does not have permission to stream the Synology library. Ask the library owner to enable streaming for your account.':error.statusCode?error.message:'Playback is temporarily unavailable. Please try again.';
+    const denied=error.statusCode===403,title=denied?'Page not available':'Unable to open this movie';
+    const message=denied?'This page is not available for your account.':error.statusCode?error.message:'Playback is temporarily unavailable. Please try again.';
     const returnTo=safeReturn(req.url),nonce=opaque();
     res.setHeader('Content-Security-Policy',`default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'`);
     return send(res,error.statusCode||502,`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · Kino Lantern</title><style>body{margin:0;background:#111210;color:#eee9df;font:18px system-ui,sans-serif}main{max-width:640px;margin:12vh auto;padding:28px}h1{font:36px Georgia,serif}p{line-height:1.6}a{display:inline-block;margin-top:16px;padding:12px 18px;background:#e9b665;color:#141410;border-radius:6px;text-decoration:none}</style></head><body><main><p>Kino Lantern</p><h1>${escape(title)}</h1><p>${escape(message)}</p><a id="return-to-frame" href="${escape(returnTo)}">Back to previous results</a></main><script nonce="${nonce}">document.querySelector('#return-to-frame').addEventListener('click',function(event){event.preventDefault();if(history.length>1){history.back();return;}window.close();setTimeout(function(){location.assign(document.querySelector('#return-to-frame').href);},150);});</script></body></html>`,'text/html');

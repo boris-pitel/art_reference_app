@@ -6,14 +6,15 @@ import {createAccountSessions} from './account-sessions.js';
 import {createAccountProvider} from './account-provider.js';
 import {isSameOriginWrite} from './request-origin.js';
 import {createApprovals} from './account-approvals.js';
+import {createMembership} from './membership.js';
 import {clientAddress} from './client-address.js';
 const fail=(message,statusCode)=>Object.assign(new Error(message),{statusCode});
 export function isLocalAccountRequest(req){return ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)&&/^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(req.headers.host||'')&&!Object.keys(req.headers).some(k=>k.startsWith('cf-')||k.startsWith('x-forwarded-')||k==='forwarded');}
-export function createAccounts(db,{configPath,config:injected,provider:injectedProvider,verifyLegacy,ownerEmail='',now=Date.now}={}){
+export function createAccounts(db,{configPath,config:injected,provider:injectedProvider,verifyLegacy,ownerEmail='',grantsPath,now=Date.now}={}){
  const sessions=createAccountSessions(db,{now});let provider,providerKey;
  db.exec('CREATE TABLE IF NOT EXISTS frame_auth_limits(key TEXT PRIMARY KEY,started INTEGER NOT NULL,attempts INTEGER NOT NULL)');
  db.exec('CREATE TABLE IF NOT EXISTS frame_account_bindings(email TEXT PRIMARY KEY,provider_id TEXT NOT NULL,verified_at INTEGER NOT NULL)');
- const approvals=createApprovals(db,{ownerEmail,now});
+ const approvals=createApprovals(db,{ownerEmail,now}),membership=createMembership(db,{ownerEmail,grantsPath,now});
  function bind(user){db.prepare('INSERT INTO frame_account_bindings VALUES(?,?,?) ON CONFLICT(email) DO UPDATE SET provider_id=excluded.provider_id,verified_at=excluded.verified_at').run(user.email,user.providerId,now());}
  function config(){if(injected)return injected;try{const value=JSON.parse(readFileSync(configPath,'utf8'));if(!['hybrid','frame'].includes(value.mode))return {mode:'cloudflare'};return value;}catch(e){if(e.code==='ENOENT')return {mode:'cloudflare'};throw fail('The account configuration needs attention.',503);}}
  function accountProvider(){if(injectedProvider)return injectedProvider;const c=config(),key=JSON.stringify([c.url,c.key,c.publicOrigin]);if(providerKey!==key){provider=createAccountProvider({url:c.url,key:c.key,publicOrigin:c.publicOrigin});providerKey=key;}return provider;}
@@ -25,7 +26,7 @@ export function createAccounts(db,{configPath,config:injected,provider:injectedP
   if(!approvals.approved(user.email)){approvals.request(user.email);return {approvalRequired:true,message:'Your account is verified. The library owner needs to approve it before you can use Kino Lantern. Please sign in again after that.'};}
   const result=sessions.issue(user.email,{secure:!isLocalAccountRequest(req),details:signInDetails(req,user)});res.setHeader('Set-Cookie',result.cookie);return {signedIn:true,user:{email:user.email},expiresAt:result.expiresAt};}
  return {
-  approvals,
+  approvals,membership,
   get mode(){return config().mode;},
   get publicOrigin(){return config().publicOrigin;},
   async identify(req,legacy){const current=sessions.identify(req);if(current)return current;if(config().mode==='frame'&&!isLocalAccountRequest(req))throw fail('Please sign in to Kino Lantern.',401);return legacy(req);},
