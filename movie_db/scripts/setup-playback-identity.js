@@ -30,6 +30,6 @@ await request(`Users/${user.Id}/Policy`,{body:policy});
 const session=await request('Users/AuthenticateByName',{token:null,body:{Username:'Frame playback',Pw:password}});
 if(!session.AccessToken||session.User?.Policy?.IsAdministrator)throw Error('Playback identity verification failed.');
 writeFileSync(path,JSON.stringify({enabled:true,baseUrl:admin.baseUrl,mediaRoot:admin.mediaRoot||'/media/movies',
- userId:user.Id,token:session.AccessToken,ownerEmail:'borispitel1@gmail.com',publicOrigin:'https://movies.painterreference.com',
+ userId:user.Id,token:session.AccessToken,ownerEmail:'borispitel1@gmail.com',publicOrigin:'https://kinolantern.com',
  maxSessions:3,maxBitrate:8000000},null,2));
 console.log('Restricted internal playback identity created and verified; private configuration saved.');

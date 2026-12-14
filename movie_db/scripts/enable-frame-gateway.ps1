@@ -34,7 +34,7 @@ try {
  if(@($downloads.jobs | Where-Object {$_.stage -in @('moving','registering','indexing','cleanup')}).Count){throw 'Download import active; app was not restarted.'}
  Stop-Process -Id $old.ProcessId
  Wait-Process -Id $old.ProcessId -Timeout 10 -ErrorAction SilentlyContinue
- $env:PUBLIC_ORIGIN='https://movies.painterreference.com'
+ $env:PUBLIC_ORIGIN='https://kinolantern.com'
  $frame=Start-Process -FilePath $node -ArgumentList 'server.js' -WorkingDirectory $appFolder -WindowStyle Hidden -RedirectStandardOutput (Join-Path $appFolder 'output/server-gateway.log') -RedirectStandardError (Join-Path $appFolder 'output/server-gateway-error.log') -PassThru
  Write-Output ('Gateway task installed; Frame PID '+$frame.Id)
 }finally{Stop-Transcript}

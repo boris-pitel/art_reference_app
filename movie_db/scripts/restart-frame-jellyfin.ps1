@@ -9,6 +9,6 @@ if ($downloads.local -ne $true -or $null -eq $downloads.configured) { throw 'Exi
 if (@($downloads.jobs | Where-Object { $_.stage -in @('moving','registering','indexing','cleanup') }).Count) { throw 'A download import is active. Nothing was stopped.' }
 Stop-Process -Id 60488 -ErrorAction Stop
 Wait-Process -Id 60488 -Timeout 10 -ErrorAction SilentlyContinue
-$env:PUBLIC_ORIGIN = 'https://movies.painterreference.com'
+$env:PUBLIC_ORIGIN = 'https://kinolantern.com'
 $frame = Start-Process -FilePath (Get-Command node).Source -ArgumentList 'server.js' -WorkingDirectory $appFolder -WindowStyle Hidden -RedirectStandardOutput (Join-Path $appFolder 'output/server-jellyfin.log') -RedirectStandardError (Join-Path $appFolder 'output/server-jellyfin-error.log') -PassThru
 Write-Output ('Frame with Jellyfin started. PID: ' + $frame.Id)

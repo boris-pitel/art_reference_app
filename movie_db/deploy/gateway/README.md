@@ -111,3 +111,11 @@ Still verify Safari/Mac/iPhone, additional formats/audio controls, and projected
 Automatic review rejected a test that would stop live media/quota services because
 it could interrupt playback; that test was NOT executed. Four non-disruptive quota
 tests passed; do not claim a live cutoff transport test was completed.
+
+## Main address: kinolantern.com (December 14, 2026)
+
+`kinolantern.com` and `www` (DNS at Namecheap, A records to `52.3.81.186`) serve the site, now named Kino Lantern.
+`kinolantern.conf` is the live site file, `public-https.conf` forwards `movies.painterreference.com` to it, and
+`frame-downloads-map.conf` allows Downloads changes from the new address only. Keep the old DNS record and certificate
+so old links work. The configuration from before the switch is on the gateway in `/etc/frame-gateway/pre-main-kinolantern`.
+The public address is also set as `publicOrigin` in the Mac's `data/frame-auth.json` and `data/playback.json`.

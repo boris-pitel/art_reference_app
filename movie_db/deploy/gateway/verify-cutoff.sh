@@ -8,8 +8,8 @@ restore() {
 trap restore EXIT
 systemctl stop frame-quota.timer
 systemctl stop frame-media.service
-login=$(curl --fail --silent --output /dev/null --write-out '%{http_code}' https://movies.painterreference.com/login)
-media=$(curl --silent --output /dev/null --write-out '%{http_code}' https://movies.painterreference.com/api/playback/player.js)
+login=$(curl --fail --silent --output /dev/null --write-out '%{http_code}' https://kinolantern.com/login)
+media=$(curl --silent --output /dev/null --write-out '%{http_code}' https://kinolantern.com/api/playback/player.js)
 test "$login" = 200
 test "$media" = 503
 printf 'Cutoff verified: Frame login %s; stopped media transport %s\n' "$login" "$media"

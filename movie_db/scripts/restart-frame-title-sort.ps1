@@ -11,7 +11,7 @@ if ($listener) {
     Stop-Process -Id 44164 -ErrorAction Stop
     Wait-Process -Id 44164 -Timeout 10 -ErrorAction SilentlyContinue
 }
-$env:PUBLIC_ORIGIN = 'https://movies.painterreference.com'
+$env:PUBLIC_ORIGIN = 'https://kinolantern.com'
 $newServer = Start-Process -FilePath (Get-Command node).Source -ArgumentList 'server.js' -WorkingDirectory $appFolder -WindowStyle Hidden -RedirectStandardOutput (Join-Path $appFolder 'output/server-title-sort.log') -RedirectStandardError (Join-Path $appFolder 'output/server-title-sort-error.log') -PassThru
 Write-Output ('Frame restarted. PID: ' + $newServer.Id)
 Write-Output 'Refresh Frame to load Categories and the updated title sorting.'

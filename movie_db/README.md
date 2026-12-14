@@ -18,7 +18,7 @@ verified aliases share their known language metadata. Choose Not listed for miss
 metadata. The `language` URL parameter supports shared links, I-search, similar-film
 filters, category bulk additions and search history. Provider audio editions can
 differ from the film metadata. No country-based language inference or new AI call
-is used. For example: `https://movies.painterreference.com/?language=Russian`.
+is used. For example: `https://kinolantern.com/?language=Russian`.
 
 From this directory:
 

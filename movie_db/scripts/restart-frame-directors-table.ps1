@@ -8,7 +8,7 @@ if ($downloads.local -ne $true -or $null -eq $downloads.configured) { throw 'Exi
 if (@($downloads.jobs | Where-Object { $_.stage -in @('moving','registering','indexing','cleanup') }).Count) { throw 'An import is active. Let it finish before restarting.' }
 Stop-Process -Id 63120 -ErrorAction Stop
 Wait-Process -Id 63120 -Timeout 10 -ErrorAction SilentlyContinue
-$env:PUBLIC_ORIGIN = 'https://movies.painterreference.com'
+$env:PUBLIC_ORIGIN = 'https://kinolantern.com'
 $frame = Start-Process -FilePath (Get-Command node).Source -ArgumentList 'server.js' -WorkingDirectory $appFolder -WindowStyle Hidden -RedirectStandardOutput (Join-Path $appFolder 'output/server-accounts.log') -RedirectStandardError (Join-Path $appFolder 'output/server-accounts-error.log') -PassThru
 Write-Output ('Frame accounts loaded. PID: ' + $frame.Id)
 

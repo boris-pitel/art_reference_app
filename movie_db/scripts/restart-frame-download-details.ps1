@@ -17,7 +17,7 @@ try {
   Write-RestartStatus 'restarting' 'Loading the tested download-details fix.'
   Stop-Process -Id $expectedPid -ErrorAction Stop
   Wait-Process -Id $expectedPid -Timeout 10 -ErrorAction SilentlyContinue
-  $env:PUBLIC_ORIGIN = 'https://movies.painterreference.com'
+  $env:PUBLIC_ORIGIN = 'https://kinolantern.com'
   $frame = Start-Process -FilePath (Get-Command node).Source -ArgumentList 'server.js' -WorkingDirectory $appFolder -WindowStyle Hidden -RedirectStandardOutput (Join-Path $appFolder 'output/server-download-details.log') -RedirectStandardError (Join-Path $appFolder 'output/server-download-details-error.log') -PassThru
   Write-RestartStatus 'starting' 'Waiting for Frame download film details to respond.' $frame.Id
   for ($attempt=0; $attempt -lt 60; $attempt++) {

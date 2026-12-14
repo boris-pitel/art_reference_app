@@ -2,7 +2,7 @@
 
 Open More filters → Based on works by, enter an author and press Enter or select
 a name suggestion. The URL parameter is `author`; for example,
-`https://movies.painterreference.com/?author=Strugatsky`.
+`https://kinolantern.com/?author=Strugatsky`.
 
 This is an AND filter with the other catalogue criteria and I-search. Author
 filters persist in shared URLs, reset with the other filters, appear in search

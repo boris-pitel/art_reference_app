@@ -1,6 +1,6 @@
 # Frame hosting after the Mac migration
 
-The public site at https://movies.painterreference.com now serves its catalogue,
+The public site at https://kinolantern.com (formerly movies.painterreference.com) now serves its catalogue,
 accounts, search and playback through the Intel Mac at 192.168.1.62. The subtitle
 supervisor also runs on the Mac. Movies remain on the Synology NAS.
 

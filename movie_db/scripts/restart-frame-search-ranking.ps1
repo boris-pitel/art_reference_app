@@ -9,6 +9,6 @@ if ($downloads.local -ne $true -or $null -eq $downloads.configured) { throw 'Exi
 if (@($downloads.jobs | Where-Object { $_.stage -in @('moving','registering','indexing','cleanup') }).Count) { throw 'A movie import is active. Nothing was stopped.' }
 Stop-Process -Id $expectedPid -ErrorAction Stop
 Wait-Process -Id $expectedPid -Timeout 10 -ErrorAction SilentlyContinue
-$env:PUBLIC_ORIGIN = 'https://movies.painterreference.com'
+$env:PUBLIC_ORIGIN = 'https://kinolantern.com'
 $frame = Start-Process -FilePath (Get-Command node).Source -ArgumentList 'server.js' -WorkingDirectory $appFolder -WindowStyle Hidden -RedirectStandardOutput (Join-Path $appFolder 'output/server-search-ranking.log') -RedirectStandardError (Join-Path $appFolder 'output/server-search-ranking-error.log') -PassThru
 Set-Content -LiteralPath (Join-Path $appFolder 'output/server-search-ranking-pid.txt') -Value $frame.Id

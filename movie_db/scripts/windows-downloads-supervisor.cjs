@@ -8,7 +8,7 @@ const {resolve}=require('node:path');
 
 const root=resolve(__dirname,'..'),output=resolve(root,'output');
 try{mkdirSync(output,{recursive:true});}catch{}
-const PORT=4318,CHECK_MS=15000,PUBLIC_ORIGIN='https://movies.painterreference.com';
+const PORT=4318,CHECK_MS=15000,PUBLIC_ORIGIN='https://kinolantern.com';
 const log=message=>{try{appendFileSync(resolve(output,'windows-downloads-supervisor.log'),`${new Date().toISOString()} ${message}\n`);}catch{}};
 let child=null,failures=0,restartDelay=5000,starting=false;
 
