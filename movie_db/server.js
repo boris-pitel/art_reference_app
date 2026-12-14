@@ -1,6 +1,7 @@
 import {createUserRecommendations} from './core/user-recommendations.js';
 import {createUserWatched} from './core/user-watched.js';
 import {createFriends} from './core/friends.js';
+import {allowInlineModule,setSecurityHeaders} from './core/security-headers.js';
 import {createRecommendationEmail} from './core/recommendation-email.js';
 import {ensureCreditScope} from './core/credit-scope.js';
 import {ensureLearning,browseCourses} from './learning/store.js';
@@ -127,6 +128,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       res.end(body);
     };
     try {
+      setSecurityHeaders(req,res,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin);
       const url = new URL(req.url, 'http://localhost');
       if(framePlayback&&(url.pathname.startsWith('/watch/')||url.pathname.startsWith('/api/playback/'))){
         const upstream=httpRequest({hostname:'127.0.0.1',port:4319,path:req.url,method:req.method,headers:req.headers},response=>{res.writeHead(response.statusCode,response.headers);response.pipe(res);});
@@ -484,7 +486,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       const [file, type] = files[url.pathname];
       if(type==='text/html'){
         const viewer=await identify(req).catch(()=>null);
-        return send(200,renderLibraryTabs(await readFile(resolve(root,'public',file),'utf8'),url,viewer?friends.waiting(viewer.email):0),'text/html; charset=utf-8');
+        return send(200,allowInlineModule(res,renderLibraryTabs(await readFile(resolve(root,'public',file),'utf8'),url,viewer?friends.waiting(viewer.email):0)),'text/html; charset=utf-8');
       }
       return send(200, await readFile(resolve(root, 'public', file)), `${type}; charset=utf-8`);
     } catch (error) { if(error.statusCode)return send(error.statusCode,{error:error.message});console.error(error); send(500, { error: 'Unable to load catalogue' }); }

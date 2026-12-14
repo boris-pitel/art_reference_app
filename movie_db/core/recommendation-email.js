@@ -73,12 +73,19 @@ ${note ? `<blockquote style="border-left:3px solid #b08d57;margin:12px 0;padding
 ${plot ? `<p>${escapeHtml(plot)}</p>` : ''}
 <p style="clear:both"><a href="${escapeHtml(link)}" style="background:#222;color:#fff;padding:8px 14px;border-radius:4px;text-decoration:none">Open in Frame</a></p>
 </div>`;
-      await mailer().sendMail({
-        // Gmail only sends as the authenticated account, so the sender appears by name and receives replies.
-        from: {name: `${from} via ${c.fromName}`, address: c.user}, to, replyTo: from,
-        subject: `${from} recommends ${title}${year}`, text, html,
-      }).catch(error => { console.error('Recommendation email failed:', error.message); throw fail('The email could not be sent. Please try again later.', 502); });
-      db.prepare('INSERT INTO frame_recommendation_emails(sender,recipient,movie_id,note,sent_at) VALUES(?,?,?,?,?)').run(from, to, movie.id, note, at);
+      // Counted before sending, so overlapping requests cannot pass the same check; a failed send is given back.
+      const entry = db.prepare('INSERT INTO frame_recommendation_emails(sender,recipient,movie_id,note,sent_at) VALUES(?,?,?,?,?)').run(from, to, movie.id, note, at).lastInsertRowid;
+      try {
+        await mailer().sendMail({
+          // Gmail only sends as the authenticated account, so the sender appears by name and receives replies.
+          from: {name: `${from} via ${c.fromName}`, address: c.user}, to, replyTo: from,
+          subject: `${from} recommends ${title}${year}`, text, html,
+        });
+      } catch (error) {
+        db.prepare('DELETE FROM frame_recommendation_emails WHERE id=?').run(entry);
+        console.error('Recommendation email failed:', error.message);
+        throw fail('The email could not be sent. Please try again later.', 502);
+      }
       return {sent: true, to, movieId: movie.id, remainingToday: dailyLimit - recent - 1};
     },
   };
