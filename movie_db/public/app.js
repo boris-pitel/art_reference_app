@@ -10,11 +10,13 @@ import {catalogueSection,rememberLibraryParams,restoreLibraryParams} from './lib
 import { providerIds, matchesProviders, searchText, compareMovies, countryName, movieGenres, genreName, directorKey, directorNames, directorIndex, displayDirectors, matchesDirector, actorIndex, displayActors, matchesActor } from './catalogue.js';
 import {createRecommendEmail} from './recommend-email.js';
 import {critiqueSection} from './critiques.js';
+import {setupDirectorCard} from './director-card.js';
 // TV browsers (Fire TV Silk, smart TVs) cannot scroll inside a dialog with the remote, so the details card scrolls with the page there.
 const tvMode=/AFT|Silk|SMART-?TV|Tizen|Web0S|BRAVIA|CrKey/i.test(navigator.userAgent)||new URLSearchParams(location.search).has('tv');
 document.documentElement.classList.toggle('tv-mode',tvMode);
 const $ = id => document.getElementById(id);
 const recommendEmail = createRecommendEmail({fetcher:(url,options)=>frameFetch(url,options)});
+setupDirectorCard({fetcher:url=>frameFetch(url,{}, {background:true})});
 const inRecommendationsTab = () => $('list')?.value==='recommendations';
 const recentSearches=setupRecentSearches({titleInput:$('search'),intelligentInput:$('isearch'),onTitle:()=>{render();if(smartResults||smartBusy)scheduleIntelligentSearch();},onIntelligent:()=>submitFilmSearch()});
 fetch('/api/admin/access',{redirect:'manual'}).then(response=>response.ok?response.json():null).then(data=>{if(data?.canAdmin){$('admin-link').hidden=false;if(data.waitingAccounts)$('admin-link').textContent=`Admin · ${data.waitingAccounts} waiting`;}}).catch(()=>{});
@@ -733,7 +735,7 @@ function renderStyleDirectors(){
  const selected=new Set(selectedStyleDirectors(style.id,styleSelection).map(directorKey));
  const counts=new Map(Object.entries(styleTotals));
  const actions=el('div',null,'style-actions');for(const [label,select] of [['Select all',true],['Clear selection',false]]){const button=el('button',label);button.type='button';button.onclick=()=>{styleSelection=select?'':'none';panel.querySelectorAll('input[type=checkbox]').forEach(box=>box.checked=select);updateStyleResults();};actions.append(button);}panel.append(actions);
- for(const [group,names] of style.groups){const field=el('fieldset'),legend=el('legend',group);field.append(legend);for(const name of names){const label=el('label'),box=el('input');box.type='checkbox';box.value=directorKey(name);box.checked=selected.has(box.value);const count=counts.get(box.value)||0;const countLabel=el('small',count+(count===1?' title':' titles'));countLabel.dataset.director=box.value;countLabel.dataset.total=String(count);const director=el('span',null,'style-director');director.append(el('span',name));const note=style.directorNotes?.[name];if(note){director.append(el('span',note[0],'style-director-note'),el('span','Representative film · '+note[1],'style-director-film'));}label.append(box,director,countLabel);box.onchange=()=>{const checked=[...panel.querySelectorAll('input:checked')].map(n=>n.value);styleSelection=checked.join(',')||'none';updateStyleResults();};field.append(label);}panel.append(field);}
+ for(const [group,names] of style.groups){const field=el('fieldset'),legend=el('legend',group);field.append(legend);for(const name of names){const label=el('label'),box=el('input');box.type='checkbox';box.value=directorKey(name);box.checked=selected.has(box.value);const count=counts.get(box.value)||0;const countLabel=el('small',count+(count===1?' title':' titles'));countLabel.dataset.director=box.value;countLabel.dataset.total=String(count);const director=el('span',null,'style-director');const directorName=el('span',name);directorName.dataset.directorBio=name;director.append(directorName);const note=style.directorNotes?.[name];if(note){director.append(el('span',note[0],'style-director-note'),el('span','Representative film · '+note[1],'style-director-film'));}label.append(box,director,countLabel);box.onchange=()=>{const checked=[...panel.querySelectorAll('input:checked')].map(n=>n.value);styleSelection=checked.join(',')||'none';updateStyleResults();};field.append(label);}panel.append(field);}
  const links=el('p',null,'style-sources');links.append('Explore this cinema · ');for(const [name,url] of style.sources){const a=el('a',name+' ↗');a.href=url;a.target='_blank';a.rel='noopener noreferrer';links.append(a,' ');}panel.append(links);
 }
 function updateStyleResults(){render();if(smartResults||smartBusy)scheduleIntelligentSearch();}
@@ -779,7 +781,7 @@ function directorLinks(movie,showAll=false){
  if(movie.director_scope==='series_episodes'&&!showAll)return el('p','Episode directors · whole-series credits','card-director');
  const group=el('p',null,'card-director'),names=displayDirectors(movie,directorLabels);
  if(!names.length){group.textContent='Director not listed';return group;}
- names.forEach((name,index)=>{if(index)group.append(', ');const link=el('a',name,'director-link');link.href='/?'+new URLSearchParams({director:name});link.title='All films by '+name;link.onclick=event=>{if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();browseDirector(name);};group.append(link);});return group;
+ names.forEach((name,index)=>{if(index)group.append(', ');const link=el('a',name,'director-link');link.href='/?'+new URLSearchParams({director:name});link.dataset.directorBio=name;link.dataset.directorMovie=movie.id;link.onclick=event=>{if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();browseDirector(name);};group.append(link);});return group;
 }
 
 function browseActor(name){

@@ -1,6 +1,7 @@
 import {createUserRecommendations} from './core/user-recommendations.js';
 import {createUserWatched} from './core/user-watched.js';
 import {createFriends} from './core/friends.js';
+import {createDirectorBios} from './core/director-bios.js';
 import {allowInlineModule,setSecurityHeaders} from './core/security-headers.js';
 import {createRecommendationEmail} from './core/recommendation-email.js';
 import {ensureCreditScope} from './core/credit-scope.js';
@@ -84,6 +85,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   ensureDirectors(db);
   syncDirectors(db);
   const critiqueCache=openCritiqueCache(db);
+  const directorBios=createDirectorBios(db,{appRoot:root,...options.directorBios});
   // Full details of one user action for Admin → User activity.
   const activityDetails=(req,url,res,started)=>{
    const details={...requestDetails(req,url),status:res.statusCode,durationMs:Math.round(performance.now()-started)};
@@ -174,7 +176,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         if(url.pathname==='/api/admin/accounts/decision')return send(200,accounts.approvals.decide(account.email,body?.email,body?.decision));
         return send(200,admin.revokeSessions(account.email,body?.email));
       }
-      const personal = url.pathname === '/api/friends' || url.pathname.startsWith('/api/friends/') || url.pathname === '/api/watched' || url.pathname.startsWith('/api/watched/') || url.pathname === '/api/recommendations' || url.pathname.startsWith('/api/recommendations/') || url.pathname === '/api/watchlist' || url.pathname.startsWith('/api/watchlist/') || url.pathname === '/api/categories' || url.pathname.startsWith('/api/categories/') || url.pathname === '/api/browse' || url.pathname === '/api/isearch' || url.pathname === '/api/isearch/identify-preview' || /^\/api\/movies\/\d+\/(similar|theme-profile|critiques)$/.test(url.pathname);
+      const personal = url.pathname === '/api/director-bio' || url.pathname === '/api/friends' || url.pathname.startsWith('/api/friends/') || url.pathname === '/api/watched' || url.pathname.startsWith('/api/watched/') || url.pathname === '/api/recommendations' || url.pathname.startsWith('/api/recommendations/') || url.pathname === '/api/watchlist' || url.pathname.startsWith('/api/watchlist/') || url.pathname === '/api/categories' || url.pathname.startsWith('/api/categories/') || url.pathname === '/api/browse' || url.pathname === '/api/isearch' || url.pathname === '/api/isearch/identify-preview' || /^\/api\/movies\/\d+\/(similar|theme-profile|critiques)$/.test(url.pathname);
       const user = personal ? await identify(req) : null;
       if(user&&req.method==='GET'&&url.pathname!=='/api/isearch/identify-preview'){
         searchEvent=describeSearch(url.pathname,url.searchParams);searchUser=user;
@@ -328,6 +330,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       if(/^\/api\/learning\/\d+$/.test(url.pathname)){const row=db.prepare('SELECT id,record_json FROM learning_courses WHERE id=?').get(Number(url.pathname.split('/').pop()));return row?send(200,{...JSON.parse(row.record_json),id:row.id}):send(404,{error:'Course not found'});}
       if(url.pathname==='/api/browse/meta')return send(200,{...browsing.meta(),...(identifyFilm?{canIdentify:true}:{})});
       if(url.pathname==='/api/browse')return send(200,browsing.browse(categoryParams(url.searchParams,user.id),savedListIds(url.searchParams,user.id),{preserveIdsOrder:url.searchParams.has('ids')}));
+      if(url.pathname==='/api/director-bio'){const name=url.searchParams.get('name')||'',movie=url.searchParams.get('movie');if(!name.trim()||name.length>200||(movie!==null&&!/^[1-9]\d{0,14}$/.test(movie)))return send(400,{error:'Invalid director'});return send(200,await directorBios.get(name,movie&&Number(movie)));}
       if(url.pathname==='/api/people'){const kind=url.searchParams.get('kind'),q=url.searchParams.get('q')||'';if(!['actor','director','author'].includes(kind)||q.length>200)return send(400,{error:'Invalid people search'});if(kind==='author'){if(await authors.ensure(q))browsing.invalidateQueries();return send(200,{names:authors.suggestions(q)});}return send(200,{names:browsing.people(kind,q)});}
       if (url.pathname === '/api/isearch') {
         const explaining = req.method === 'POST';
@@ -481,7 +484,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         for (const listing of movie.listings){listing.offers = db.prepare('SELECT country_code,access_type,url FROM availability WHERE provider_movie_id=?').all(listing.id);listing.accessOptions=movie.access_options.filter(o=>o.listingId===listing.id);}
         return send(200, movie);
       }
-      const files = { '/friends':['friends.html','text/html'], '/friends.js':['friends.js','text/javascript'], '/classical':['classical.html','text/html'], '/learning':['learning.html','text/html'],'/learning.js':['learning.js','text/javascript'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/people-hints.js':['people-hints.js','text/javascript'], '/recent-searches.js':['recent-searches.js','text/javascript'], '/recommend-email.js':['recommend-email.js','text/javascript'], '/critic-links.js':['critic-links.js','text/javascript'], '/critiques.js':['critiques.js','text/javascript'], '/view-history.js':['view-history.js','text/javascript'], '/detail-history.js':['detail-history.js','text/javascript'], '/catalogue.js': ['catalogue.js', 'text/javascript'], '/styles.js': ['styles.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
+      const files = { '/friends':['friends.html','text/html'], '/friends.js':['friends.js','text/javascript'], '/director-card.js':['director-card.js','text/javascript'], '/classical':['classical.html','text/html'], '/learning':['learning.html','text/html'],'/learning.js':['learning.js','text/javascript'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/people-hints.js':['people-hints.js','text/javascript'], '/recent-searches.js':['recent-searches.js','text/javascript'], '/recommend-email.js':['recommend-email.js','text/javascript'], '/critic-links.js':['critic-links.js','text/javascript'], '/critiques.js':['critiques.js','text/javascript'], '/view-history.js':['view-history.js','text/javascript'], '/detail-history.js':['detail-history.js','text/javascript'], '/catalogue.js': ['catalogue.js', 'text/javascript'], '/styles.js': ['styles.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
       if (!files[url.pathname]) return send(404, { error: 'Not found' });
       const [file, type] = files[url.pathname];
       if(type==='text/html'){
