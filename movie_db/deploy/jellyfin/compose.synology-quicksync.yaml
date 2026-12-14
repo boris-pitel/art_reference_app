@@ -1,0 +1,16 @@
+# Container Manager project for frame-jellyfin on the DS720+ with Intel Quick Sync (hardware video encoding).
+# Same settings as the original GUI container (see README.md), plus the graphics device /dev/dri.
+# Before use, confirm the /volume1 paths: in File Station, right-click each folder > Properties > Location.
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: frame-jellyfin
+    restart: unless-stopped
+    ports:
+      - "8096:8096"
+    volumes:
+      - "/volume1/docker/frame-jellyfin/config:/config"
+      - "/volume1/docker/frame-jellyfin/cache:/cache"
+      - "/volume1/family share/movies:/media/movies:ro"
+    devices:
+      - "/dev/dri:/dev/dri"
