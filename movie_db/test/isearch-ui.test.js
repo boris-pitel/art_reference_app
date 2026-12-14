@@ -146,7 +146,7 @@ test('identification puts verified links before filtered and unverified suggesti
  assert.deepEqual(rows.map(row=>row.children[0].text),['Verified (1976)','Filtered (2011)','Unverified (2017)']);
  const link=rows[0].children.at(-1);
  assert.equal(link.tag,'a');
- assert.equal(link.text,'View in Frame');
+ assert.equal(link.text,'View in Kino Lantern');
  assert.equal(link.href,'/?movie=1');
  link.onclick({button:0,ctrlKey:true,preventDefault:()=>assert.fail('Modified clicks should follow the link.')});
  assert.equal(opened,undefined);

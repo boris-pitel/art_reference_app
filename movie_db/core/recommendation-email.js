@@ -27,7 +27,7 @@ export function createRecommendationEmail(db, {friendsOf, configPath, config: in
     return {
       user: oneLine(file.user || env.FRAME_SMTP_USER),
       appPassword: String(file.appPassword || env.FRAME_SMTP_APP_PASSWORD || '').replace(/\s+/g, ''),
-      fromName: oneLine(file.fromName || env.FRAME_SMTP_FROM_NAME || 'Frame'),
+      fromName: oneLine(file.fromName || env.FRAME_SMTP_FROM_NAME || 'Kino Lantern'),
     };
   }
   const enabled = () => { const c = config(); return Boolean(c.user && c.appPassword); };
@@ -48,7 +48,7 @@ export function createRecommendationEmail(db, {friendsOf, configPath, config: in
       const from = sender.trim().toLowerCase(), to = String(recipient || '').trim().toLowerCase();
       if (!to) throw fail('Choose who should receive the recommendation.', 400);
       if (to === from) throw fail('You cannot send a recommendation to yourself.', 400);
-      if (!friendsOf(from).includes(to)) throw fail('You can send recommendations only to your friends on Frame.', 400);
+      if (!friendsOf(from).includes(to)) throw fail('You can send recommendations only to your friends on Kino Lantern.', 400);
       if (typeof note !== 'string') throw fail('The note must be text.', 400);
       note = note.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim();
       if (note.length > 500) throw fail('Keep the note under 500 characters.', 400);
@@ -62,16 +62,16 @@ export function createRecommendationEmail(db, {friendsOf, configPath, config: in
       const link = `${origin.replace(/\/+$/, '')}/?movie=${movie.id}`;
       const plot = oneLine(movie.description).slice(0, 700);
       const facts = [movie.director && `Directed by ${oneLine(movie.director)}`, movie.country && oneLine(movie.country), movie.runtime_minutes && `${movie.runtime_minutes} min`].filter(Boolean).join(' · ');
-      const text = [`${from} recommends a film for you on Frame:`, '', `${title}${year}`, facts, '', note && `Their note:\n${note}\n`, plot, '', `Open it in Frame: ${link}`]
+      const text = [`${from} recommends a film for you on Kino Lantern:`, '', `${title}${year}`, facts, '', note && `Their note:\n${note}\n`, plot, '', `Open it in Kino Lantern: ${link}`]
         .filter(line => typeof line === 'string').join('\n').replace(/\n{3,}/g, '\n\n');
       const poster = /^https:\/\//.test(movie.poster_url || '') ? `<img src="${escapeHtml(movie.poster_url)}" alt="" width="160" style="float:right;margin:0 0 12px 16px;border-radius:6px">` : '';
       const html = `<div style="font-family:Georgia,serif;max-width:560px;color:#222">
-<p style="color:#666">${escapeHtml(from)} recommends a film for you on Frame</p>
+<p style="color:#666">${escapeHtml(from)} recommends a film for you on Kino Lantern</p>
 ${poster}<h2 style="margin:0 0 4px">${escapeHtml(title)}${escapeHtml(year)}</h2>
 ${facts ? `<p style="color:#666;margin:0 0 12px">${escapeHtml(facts)}</p>` : ''}
 ${note ? `<blockquote style="border-left:3px solid #b08d57;margin:12px 0;padding:4px 12px;font-style:italic">${escapeHtml(note).replace(/\n/g, '<br>')}</blockquote>` : ''}
 ${plot ? `<p>${escapeHtml(plot)}</p>` : ''}
-<p style="clear:both"><a href="${escapeHtml(link)}" style="background:#222;color:#fff;padding:8px 14px;border-radius:4px;text-decoration:none">Open in Frame</a></p>
+<p style="clear:both"><a href="${escapeHtml(link)}" style="background:#222;color:#fff;padding:8px 14px;border-radius:4px;text-decoration:none">Open in Kino Lantern</a></p>
 </div>`;
       // Counted before sending, so overlapping requests cannot pass the same check; a failed send is given back.
       const entry = db.prepare('INSERT INTO frame_recommendation_emails(sender,recipient,movie_id,note,sent_at) VALUES(?,?,?,?,?)').run(from, to, movie.id, note, at).lastInsertRowid;

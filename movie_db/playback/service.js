@@ -51,7 +51,7 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
    if(row&&row.expires_at>now())return {email:row.email,key};
   }
   if(isLocalAccountRequest(req))return {email:owner,key:'local-owner'};
-  throw failure('Please sign in to Frame.',401);
+  throw failure('Please sign in to Kino Lantern.',401);
  }
  function allowed(user){return user.email===owner||!!grants.prepare('SELECT 1 FROM streaming_grants WHERE email=?').get(user.email);}
  function authorize(req){const user=identify(req);if(!allowed(user))throw failure('The library owner has not enabled movie streaming for this account.',403);return user;}
@@ -130,7 +130,7 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
     if(['PUT','DELETE'].includes(req.method)){
      const b=await body(req),email=String(b.email||'').trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)throw failure('Enter a valid account email.');
      if(req.method==='PUT'){
-      if(!db.prepare('SELECT 1 FROM frame_account_bindings WHERE email=?').get(email))throw failure('Ask this person to sign in and verify their Frame account first.',409);
+      if(!db.prepare('SELECT 1 FROM frame_account_bindings WHERE email=?').get(email))throw failure('Ask this person to sign in and verify their Kino Lantern account first.',409);
       grants.prepare('INSERT OR REPLACE INTO streaming_grants VALUES(?,?)').run(email,now());
      }else{grants.prepare('DELETE FROM streaming_grants WHERE email=?').run(email);for(const s of sessions.values())if(s.email===email)void stop(s);}
     }else if(req.method!=='GET')throw failure('Method not allowed.',405);
@@ -248,10 +248,10 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
    if(error.statusCode===401&&req.url.startsWith('/watch/')){res.writeHead(303,{Location:'/login?next='+encodeURIComponent(req.url),'Cache-Control':'no-store'});return res.end();}
    if(req.method==='GET'&&/^\/watch\/\d+(?:\?|$)/.test(req.url)){
     const denied=error.statusCode===403,title=denied?'Streaming access is not enabled':'Unable to open this movie';
-    const message=denied?'Your Frame account does not have permission to stream the Synology library. Ask the library owner to enable streaming for your account.':error.statusCode?error.message:'Playback is temporarily unavailable. Please try again.';
+    const message=denied?'Your Kino Lantern account does not have permission to stream the Synology library. Ask the library owner to enable streaming for your account.':error.statusCode?error.message:'Playback is temporarily unavailable. Please try again.';
     const returnTo=safeReturn(req.url),nonce=opaque();
     res.setHeader('Content-Security-Policy',`default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'`);
-    return send(res,error.statusCode||502,`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · Frame</title><style>body{margin:0;background:#111210;color:#eee9df;font:18px system-ui,sans-serif}main{max-width:640px;margin:12vh auto;padding:28px}h1{font:36px Georgia,serif}p{line-height:1.6}a{display:inline-block;margin-top:16px;padding:12px 18px;background:#e9b665;color:#141410;border-radius:6px;text-decoration:none}</style></head><body><main><p>Frame</p><h1>${escape(title)}</h1><p>${escape(message)}</p><a id="return-to-frame" href="${escape(returnTo)}">Back to previous results</a></main><script nonce="${nonce}">document.querySelector('#return-to-frame').addEventListener('click',function(event){event.preventDefault();if(history.length>1){history.back();return;}window.close();setTimeout(function(){location.assign(document.querySelector('#return-to-frame').href);},150);});</script></body></html>`,'text/html');
+    return send(res,error.statusCode||502,`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · Kino Lantern</title><style>body{margin:0;background:#111210;color:#eee9df;font:18px system-ui,sans-serif}main{max-width:640px;margin:12vh auto;padding:28px}h1{font:36px Georgia,serif}p{line-height:1.6}a{display:inline-block;margin-top:16px;padding:12px 18px;background:#e9b665;color:#141410;border-radius:6px;text-decoration:none}</style></head><body><main><p>Kino Lantern</p><h1>${escape(title)}</h1><p>${escape(message)}</p><a id="return-to-frame" href="${escape(returnTo)}">Back to previous results</a></main><script nonce="${nonce}">document.querySelector('#return-to-frame').addEventListener('click',function(event){event.preventDefault();if(history.length>1){history.back();return;}window.close();setTimeout(function(){location.assign(document.querySelector('#return-to-frame').href);},150);});</script></body></html>`,'text/html');
    }
    send(res,error.statusCode||502,{error:error.statusCode?error.message:'Playback is temporarily unavailable. Please try again.'});
   }

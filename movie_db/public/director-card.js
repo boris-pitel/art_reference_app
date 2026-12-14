@@ -26,7 +26,7 @@ export function setupDirectorCard({fetcher=(...args)=>fetch(...args),doc=documen
  function show(target,data){
   const parts=[node('strong',data.name||target.dataset.directorBio)];
   if(data.facts)parts.push(node('p',data.facts,'director-card-facts'));
-  parts.push(node('p',data.text||data.message||(data.titles?.length?'No biography found. Films in Frame include '+data.titles.join(', ')+'.':'No biography found for this director.'),'director-card-text'));
+  parts.push(node('p',data.text||data.message||(data.titles?.length?'No biography found. Films in Kino Lantern include '+data.titles.join(', ')+'.':'No biography found for this director.'),'director-card-text'));
   if(data.text&&data.source&&/^https:\/\//.test(data.sourceUrl??'')){const link=node('a','From '+data.source+' ↗','director-card-source');link.href=data.sourceUrl;link.target='_blank';link.rel='noopener noreferrer';parts.push(link);}
   card.replaceChildren(...parts);place();
  }

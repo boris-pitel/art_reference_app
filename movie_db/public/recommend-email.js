@@ -31,7 +31,7 @@ export function createRecommendEmail({fetcher = fetch, doc = document} = {}) {
     try { data = await loadRecipients(); }
     catch (error) { status.textContent = error.message; return; }
     if (!data.enabled) { status.textContent = 'Recommendation emails are not set up yet. Ask the catalogue owner to add the Gmail sender.'; return; }
-    if (!data.recipients.length) { const link = el('a', 'Add a friend'); link.href = '/friends'; status.replaceChildren('You can send recommendations to your friends on Frame. ', link, ' to get started.'); return; }
+    if (!data.recipients.length) { const link = el('a', 'Add a friend'); link.href = '/friends'; status.replaceChildren('You can send recommendations to your friends on Kino Lantern. ', link, ' to get started.'); return; }
 
     const form = el('form', null, 'recommend-email-form');
     const toLabel = el('label', 'Send to');

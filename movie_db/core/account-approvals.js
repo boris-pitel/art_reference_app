@@ -28,7 +28,7 @@ export function createApprovals(db,{ownerEmail='',now=Date.now}={}){
    if(!['approved','declined'].includes(decision))throw Object.assign(Error('Choose approve or decline.'),{statusCode:400});
    email=email.trim().toLowerCase();
    if(email===owner)throw Object.assign(Error('The owner account always has access.'),{statusCode:400});
-   if(!read.get(email))throw Object.assign(Error('That person has not asked to use Frame.'),{statusCode:404});
+   if(!read.get(email))throw Object.assign(Error('That person has not asked to use Kino Lantern.'),{statusCode:404});
    const at=now();db.exec('BEGIN IMMEDIATE');
    try{
     db.prepare('UPDATE frame_account_approvals SET status=?,decided_at=? WHERE email=?').run(decision,at,email);

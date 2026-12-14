@@ -22,19 +22,19 @@ export function createAccounts(db,{configPath,config:injected,provider:injectedP
   const keys=[[`ip:${address}`,60],...(!email?[]:action==='login'?[[`email:login:${email}:${address}`,10],[`email:login:${email}`,50]]:[[`email:${action}:${email}`,10]])];
   for(const [raw,max] of keys){const key=createHash('sha256').update(raw).digest('hex'),row=db.prepare('SELECT * FROM frame_auth_limits WHERE key=?').get(key);if(row&&row.attempts>=max)throw fail('Too many attempts. Please wait ten minutes and try again.',429);db.prepare('INSERT INTO frame_auth_limits VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET attempts=attempts+1').run(key,at);}}
  function issue(res,req,user){
-  if(!approvals.approved(user.email)){approvals.request(user.email);return {approvalRequired:true,message:'Your account is verified. The library owner needs to approve it before you can use Frame. Please sign in again after that.'};}
+  if(!approvals.approved(user.email)){approvals.request(user.email);return {approvalRequired:true,message:'Your account is verified. The library owner needs to approve it before you can use Kino Lantern. Please sign in again after that.'};}
   const result=sessions.issue(user.email,{secure:!isLocalAccountRequest(req),details:signInDetails(req,user)});res.setHeader('Set-Cookie',result.cookie);return {signedIn:true,user:{email:user.email},expiresAt:result.expiresAt};}
  return {
   approvals,
   get mode(){return config().mode;},
   get publicOrigin(){return config().publicOrigin;},
-  async identify(req,legacy){const current=sessions.identify(req);if(current)return current;if(config().mode==='frame'&&!isLocalAccountRequest(req))throw fail('Please sign in to Frame.',401);return legacy(req);},
+  async identify(req,legacy){const current=sessions.identify(req);if(current)return current;if(config().mode==='frame'&&!isLocalAccountRequest(req))throw fail('Please sign in to Kino Lantern.',401);return legacy(req);},
   async handle(req,res,path){const c=config();if(path==='/api/auth/config'&&req.method==='GET')return {enabled:c.mode!=='cloudflare',mode:c.mode,note:c.note||''};
    if(path==='/api/auth/session'&&req.method==='GET'){const user=sessions.identify(req);return {user:user?{email:user.email}:null,mode:c.mode};}
    if(req.method!=='POST')throw fail('Method not allowed',405);
    if(!req.headers.origin||!isSameOriginWrite(req.headers,c.publicOrigin))throw fail('Only same-origin account requests are allowed.',403);
    if(path==='/api/auth/logout'){res.setHeader('Set-Cookie',sessions.revoke(req,{secure:!isLocalAccountRequest(req),details:signInDetails(req)}));return {signedOut:true};}
-   if(c.mode==='cloudflare')throw fail('Frame accounts are not enabled yet.',503);
+   if(c.mode==='cloudflare')throw fail('Kino Lantern accounts are not enabled yet.',503);
    const action=path.split('/').pop();if(!['login','register','recover','confirm','reset','reset-code'].includes(action))throw fail('Account route not found',404);
    const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>8192)throw fail('Account request is too large.',413);chunks.push(chunk);}let body;try{body=JSON.parse(Buffer.concat(chunks));if(!body||typeof body!=='object'||Array.isArray(body))throw Error();}catch{throw fail('Invalid account request.',400);}
    const email=typeof body.email==='string'?body.email.trim().toLowerCase():'';

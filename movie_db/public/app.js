@@ -50,12 +50,12 @@ async function frameFetch(url, options, { background = false, read } = {}) {
     try {
       response = await fetch(url, {...options, redirect:'manual'});
     } catch (error) {
-      if (error.name === 'TypeError') throw new Error('Could not reach Frame. Check your connection and try again.');
+      if (error.name === 'TypeError') throw new Error('Could not reach Kino Lantern. Check your connection and try again.');
       throw error;
     }
     if (response.type === 'opaqueredirect' || response.status === 401) {
       if(response.status===401){try{const config=await (await fetch('/api/auth/config',{redirect:'manual'})).json();if(config.mode==='frame'){location.assign('/login?next='+encodeURIComponent(location.pathname+location.search));}}catch{}}
-      throw new Error('Please reload this page and sign in to Frame again.');
+      throw new Error('Please reload this page and sign in to Kino Lantern again.');
     }
     return read ? read(response) : response;
   };
@@ -68,7 +68,7 @@ async function json(url) { return frameFetch(url,undefined,{read:async response=
 async function refreshAccount(){try{const data=await json('/api/auth/session');recentSearches.setScope(data.user?.email);const email=$('account-email');email.textContent=data.user?.email??'';email.title=email.textContent;email.hidden=!data.user?.email;if(data.mode==='cloudflare')return;$('account-link').hidden=!!data.user;$('account-signout').hidden=!data.user;}catch{}}
 $('account-signout').onclick=async()=>{try{await categoryWrite('/api/auth/logout','POST');location.assign('/login');}catch(error){$('account-signout').textContent=error.message;}};
 refreshAccount();
-async function categoryWrite(url,method,body={}){const response=await frameFetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),data=await response.json();if(response.status===405)throw Error('Frame needs a server restart to enable Categories. Run restart-frame-categories.cmd as administrator, then refresh this page.');if(!response.ok)throw Error(data.error||'Could not update category.');return data;}
+async function categoryWrite(url,method,body={}){const response=await frameFetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),data=await response.json();if(response.status===405)throw Error('Kino Lantern needs a server restart to enable Categories. Run restart-frame-categories.cmd as administrator, then refresh this page.');if(!response.ok)throw Error(data.error||'Could not update category.');return data;}
 async function refreshCategories(){const data=await json('/api/categories'),select=$('category'),selected=select.value;select.replaceChildren();option(select,'','All');for(const c of data.categories)option(select,String(c.id),`${c.name} (${c.count})`);select.value=selected;if(!select.value)select.value='';return data;}
 function categoryButton(movie){const button=el('button','Categories','text-button movie-categories');button.type='button';button.setAttribute('aria-label',`Categories for ${movie.title}`);button.onclick=()=>showCategories({movieId:movie.id,title:movie.title});return button;}
 async function showCategories(target=null){
@@ -85,7 +85,7 @@ async function showCategories(target=null){
     status.textContent=removing?`Removed from ${c.name}.`:`Added ${result.added} ${result.added===1?'film':'films'} to ${c.name}.`;
     await refreshCategories();if($('category').value)render();await draw();
    }catch(error){status.textContent=error.message;button.disabled=false;}};row.append(button);
-   if(!target){const remove=el('button','Delete category','text-button');remove.type='button';remove.onclick=async()=>{if(!confirm(`Delete category “${c.name}”? Its films remain in Frame.`))return;remove.disabled=true;try{await categoryWrite('/api/categories/'+c.id,'DELETE');await refreshCategories();render();status.textContent='Category deleted. Films remain in Frame.';await draw();}catch(error){status.textContent=error.message;remove.disabled=false;}};row.append(remove);}
+   if(!target){const remove=el('button','Delete category','text-button');remove.type='button';remove.onclick=async()=>{if(!confirm(`Delete category “${c.name}”? Its films remain in Kino Lantern.`))return;remove.disabled=true;try{await categoryWrite('/api/categories/'+c.id,'DELETE');await refreshCategories();render();status.textContent='Category deleted. Films remain in Kino Lantern.';await draw();}catch(error){status.textContent=error.message;remove.disabled=false;}};row.append(remove);}
    list.append(row);
   }
  }
@@ -556,7 +556,7 @@ async function runFilmIdentification(){
   if(!isCurrent())return;
   if(!response.ok)throw new Error(data.error||'Could not identify the film.');
   if(data.outOfScope){status.textContent='This search is for films and series. Try a title, a scene, or a film-related clue.';return;}
-  const labels={match:'In Frame',ambiguous:'Multiple catalog entries',unmatched:'No verified catalog match',filtered:'In Frame, outside the selected filters'};
+  const labels={match:'In Kino Lantern',ambiguous:'Multiple catalog entries',unmatched:'No verified catalog match',filtered:'In Kino Lantern, outside the selected filters'};
   const ordered=[
    ...data.guesses.filter(guess=>guess.catalogStatus==='match'),
    ...data.guesses.filter(guess=>guess.catalogStatus==='filtered'),
@@ -571,7 +571,7 @@ async function runFilmIdentification(){
    if(details)row.append(el('p',details));
    if(guess.reason)row.append(el('p',guess.reason));
    if(guess.movieId){
-    const link=el('a','View in Frame','film-suggestion-link');
+    const link=el('a','View in Kino Lantern','film-suggestion-link');
     link.href='/?'+new URLSearchParams({movie:guess.movieId});
     link.onclick=event=>{
      if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
@@ -706,7 +706,7 @@ function updateLibraryTab(){
  const active=searchView==='description'?'description':!searchView&&['to-watch','recommendations','watched'].includes(list)?list:'browse';
  const headings={browse:'Find your next film.',description:'Find a film by description','to-watch':'Favorites',recommendations:'Recommendations',watched:'Watched'};
  $('library-heading').textContent=searchView==='catalog-plot'?'Search catalog by plot or dialogue':headings[active];
- document.title=active==='browse'&&!searchView?'Frame — Your movie library':'Frame — '+$('library-heading').textContent;
+ document.title=active==='browse'&&!searchView?'Kino Lantern — Your movie library':'Kino Lantern — '+$('library-heading').textContent;
  for(const id of Object.keys(headings)){
   if(id===active)$('tab-'+id).setAttribute('aria-current','page');
   else $('tab-'+id).removeAttribute('aria-current');
@@ -801,12 +801,12 @@ function browseActor(name){
 function actorLinks(movie){
  const group=el('p',null,'card-director'),names=displayActors(movie,actorLabels);
  if(!names.length){group.textContent='Cast not listed';return group;}
- names.forEach((name,index)=>{if(index)group.append(', ');const link=el('a',name,'director-link actor-link');link.href='/?'+new URLSearchParams({actor:name});link.title='Films and series in Frame featuring '+name;link.onclick=event=>{if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();browseActor(name);};group.append(link);});return group;
+ names.forEach((name,index)=>{if(index)group.append(', ');const link=el('a',name,'director-link actor-link');link.href='/?'+new URLSearchParams({actor:name});link.title='Films and series in Kino Lantern featuring '+name;link.onclick=event=>{if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();browseActor(name);};group.append(link);});return group;
 }
 
 const providerDescriptions={
  hbo_max:'US HBO Max subscription films and series. Availability supplied by JustWatch via TMDB. Amazon Channel and Cinemax subscriptions are excluded.',
- tubi:'Free films with advertisements. Frame currently includes Tubi’s Russian-language film selection available in the US. Check the playback page for available audio and subtitles.',
+ tubi:'Free films with advertisements. Kino Lantern currently includes Tubi’s Russian-language film selection available in the US. Check the playback page for available audio and subtitles.',
  synology:'Your movie files on the home Synology NAS. Open the file path on a computer, or watch in Infuse on Apple TV while connected to your home network.',
  henri:'Free films from the Cinémathèque française. Rare cinema, restored classics, shorts and documentaries. Subtitle availability varies; regional playback is not individually verified.',
  prime_video:'US Prime Video and Amazon Video catalogue. Included-with-Prime, rent, buy and extra-channel subscriptions are separate access options. Availability supplied by JustWatch via TMDB.',

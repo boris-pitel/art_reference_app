@@ -43,10 +43,10 @@ export function renderIdentificationPreview(payload) {
   const input = JSON.parse(payload.input);
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Frame · AI request preview</title>
+<title>Kino Lantern · AI request preview</title>
 <style>body{margin:24px auto;padding:0 20px;max-width:760px;font:16px/1.6 system-ui;color-scheme:dark;background:#1b201b;color:#f0f4eb}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#252d23;padding:16px;border-radius:6px}summary{cursor:pointer}</style>
 </head><body><main><h1>Identify this film</h1>
-<p>Preview only. Frame sends this to OpenAI when you press Enter in the description field.</p>
+<p>Preview only. Kino Lantern sends this to OpenAI when you press Enter in the description field.</p>
 <h2>Your hint</h2><pre>${escape(input.query)}</pre>
 <h2>Film filters sent to OpenAI</h2><pre>${escape(Object.keys(input.filters).length ? JSON.stringify(input.filters,null,2) : 'None selected')}</pre>
 <p>Maximum suggestions: ${payload.text.format.schema.properties.guesses.maxItems}</p>

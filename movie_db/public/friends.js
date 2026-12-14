@@ -5,7 +5,7 @@ const day=at=>new Date(at).toLocaleDateString(undefined,{dateStyle:'medium'});
 let busy=false;
 async function request(url,options){
  return trackFrameActivity(async()=>{const response=await fetch(url,options),data=await response.json().catch(()=>({}));
-  if(response.status===401){location.assign('/login?next=/friends');throw Error('Please sign in to Frame.');}
+  if(response.status===401){location.assign('/login?next=/friends');throw Error('Please sign in to Kino Lantern.');}
   if(!response.ok)throw Error(data.error||'Something went wrong. Please try again.');return data;});
 }
 function render(data){

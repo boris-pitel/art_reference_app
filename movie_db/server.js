@@ -143,7 +143,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       if(url.pathname==='/activity.js')return send(200,await readFile(resolve(root,'public/activity.js')),'text/javascript; charset=utf-8');
       if(url.pathname==='/activity.css')return send(200,await readFile(resolve(root,'public/activity.css')),'text/css; charset=utf-8');
       if(accounts.mode==='frame'&&url.pathname!=='/style.css'){
-        try{await identify(req);}catch(error){if(error.statusCode!==401)throw error;if(url.pathname.startsWith('/api/'))return send(401,{error:'Please sign in to Frame.'});res.writeHead(303,{'Location':'/login?next='+encodeURIComponent(url.pathname+url.search),'Cache-Control':'no-store'});return res.end();}
+        try{await identify(req);}catch(error){if(error.statusCode!==401)throw error;if(url.pathname.startsWith('/api/'))return send(401,{error:'Please sign in to Kino Lantern.'});res.writeHead(303,{'Location':'/login?next='+encodeURIComponent(url.pathname+url.search),'Cache-Control':'no-store'});return res.end();}
       }
       if(url.pathname==='/admin'||url.pathname.startsWith('/api/admin/')){
         const account=await identify(req),canAdmin=account.email===localEmail;
@@ -208,7 +208,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         if(req.method==='GET'&&url.pathname==='/api/downloads')return send(200,{...downloads.status(),local});
         if(req.method!=='POST')return send(405,{error:'Method not allowed'});
         if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin))return send(403,{error:'Only same-origin JSON requests are allowed'});
-        if(url.pathname==='/api/downloads/config'&&!local)return send(403,{error:'Enter BitTorrent credentials only in Frame on this computer at http://127.0.0.1:4318/downloads.'});
+        if(url.pathname==='/api/downloads/config'&&!local)return send(403,{error:'Enter BitTorrent credentials only in Kino Lantern on this computer at http://127.0.0.1:4318/downloads.'});
         const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>4096)return send(413,{error:'Request is too large'});chunks.push(chunk);}
         let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{return send(400,{error:'Invalid JSON'});}req.activityBody=body;
         if(url.pathname==='/api/downloads/config')return send(200,await downloads.configure(body));

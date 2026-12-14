@@ -46,7 +46,7 @@ export function createFriends(db,{approved=()=>true,now=Date.now,dailyLimit=10}=
     // A withdrawn request keeps its earlier answer, so asking again cannot get around a decline.
     db.prepare("INSERT INTO frame_friends VALUES(?,?,'pending',0,?,NULL) ON CONFLICT DO UPDATE SET withdrawn=0,created_at=excluded.created_at").run(me,other,now());
    }
-   return {message:`Request saved. If ${other} uses Frame, they will see it on their Friends page.`};
+   return {message:`Request saved. If ${other} uses Kino Lantern, they will see it on their Friends page.`};
   },
   accept(me,other){
    if(!incoming(me).some(request=>request.email===other))throw fail('That friend request is no longer available.',404);

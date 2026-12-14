@@ -59,6 +59,7 @@
   gap: clamp(20px, 5vw, 70px);
   padding-block: 12px;
 }
+.brand{white-space:nowrap}
 .frame-browse .brand { font-size: 22px; letter-spacing: -.04em; gap: 9px; }
 .frame-browse .brand-mark {
   width: 32px;

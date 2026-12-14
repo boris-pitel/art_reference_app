@@ -129,7 +129,7 @@ export function createDirectorBios(db,{apiKey,token,appRoot,fetcher=fetch,now=Da
    if(movieId&&!db.prepare('SELECT 1 FROM movie_directors WHERE movie_id=? AND director_id=?').get(movieId,director.id))movieId=null;
    const id=director.id+':'+(movieId||'');
    if(!pending.has(id)){
-    if(active>=maxActive)throw fail('Frame is busy looking up other directors. Try again in a moment.',503);
+    if(active>=maxActive)throw fail('Kino Lantern is busy looking up other directors. Try again in a moment.',503);
     active++;pending.set(id,load(director,movieId).finally(()=>{active--;pending.delete(id);}));
    }
    const {provisional,...bio}=await pending.get(id);
