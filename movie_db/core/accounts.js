@@ -11,7 +11,7 @@ import {createAccountRemoval} from './account-removal.js';
 import {clientAddress} from './client-address.js';
 const fail=(message,statusCode)=>Object.assign(new Error(message),{statusCode});
 export function isLocalAccountRequest(req){return ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)&&/^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(req.headers.host||'')&&!Object.keys(req.headers).some(k=>k.startsWith('cf-')||k.startsWith('x-forwarded-')||k==='forwarded');}
-export function createAccounts(db,{configPath,config:injected,provider:injectedProvider,verifyLegacy,ownerEmail='',grantsPath,now=Date.now}={}){
+export function createAccounts(db,{configPath,config:injected,provider:injectedProvider,verifyLegacy,ownerEmail='',grantsPath,onApprovalRequest=()=>{},now=Date.now}={}){
  const sessions=createAccountSessions(db,{now});let provider,providerKey;
  db.exec('CREATE TABLE IF NOT EXISTS frame_auth_limits(key TEXT PRIMARY KEY,started INTEGER NOT NULL,attempts INTEGER NOT NULL)');
  db.exec('CREATE TABLE IF NOT EXISTS frame_account_bindings(email TEXT PRIMARY KEY,provider_id TEXT NOT NULL,verified_at INTEGER NOT NULL)');
@@ -24,7 +24,7 @@ export function createAccounts(db,{configPath,config:injected,provider:injectedP
   const keys=[[`ip:${address}`,60],...(!email?[]:action==='login'?[[`email:login:${email}:${address}`,10],[`email:login:${email}`,50]]:[[`email:${action}:${email}`,10]])];
   for(const [raw,max] of keys){const key=createHash('sha256').update(raw).digest('hex'),row=db.prepare('SELECT * FROM frame_auth_limits WHERE key=?').get(key);if(row&&row.attempts>=max)throw fail('Too many attempts. Please wait ten minutes and try again.',429);db.prepare('INSERT INTO frame_auth_limits VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET attempts=attempts+1').run(key,at);}}
  function issue(res,req,user){
-  if(!approvals.approved(user.email)){approvals.request(user.email);return {approvalRequired:true,message:'Your account is verified. The library owner needs to approve it before you can use Kino Lantern. Please sign in again after that.'};}
+  if(!approvals.approved(user.email)){approvals.request(user.email);onApprovalRequest();return {approvalRequired:true,message:'Your account is verified. The library owner needs to approve it before you can use Kino Lantern. Please sign in again after that.'};}
   const result=sessions.issue(user.email,{secure:!isLocalAccountRequest(req),details:signInDetails(req,user)});res.setHeader('Set-Cookie',result.cookie);return {signedIn:true,user:{email:user.email},expiresAt:result.expiresAt};}
  return {
   approvals,membership,remove:createAccountRemoval(db,{ownerEmail,membership,grantsPath,now}),

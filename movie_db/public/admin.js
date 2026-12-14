@@ -29,7 +29,7 @@ function levelControl(user,data){
  for(const [value,label] of Object.entries(levelNames)){if(value==='admin'&&!data.canManageAdmins)continue;const option=node('option',label);option.value=value;select.append(option);}
  select.value=user.level;select.onchange=()=>setLevel(select,user.email,user.level);return select;
 }
-async function decideAccount(email,decision,level){try{await api('/api/admin/accounts/decision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,decision,...(level?{level}:{})})});await users();$('accounts-status').textContent=decision==='approved'?email+' can now sign in to Kino Lantern as: '+levelNames[level||'general']+'.':email+' no longer has access to Kino Lantern.';}catch(error){$('accounts-status').textContent=error.message;}}
+async function decideAccount(email,decision,level){try{const result=await api('/api/admin/accounts/decision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,decision,...(level?{level}:{})})});await users();$('accounts-status').textContent=decision==='approved'?email+' can now sign in to Kino Lantern as: '+levelNames[level||'general']+'.'+(result.emailed?' They were told by email.':result.emailed===false?' The email to them could not be sent, so please tell them yourself.':''):email+' no longer has access to Kino Lantern.';}catch(error){$('accounts-status').textContent=error.message;}}
 function deleteButton(email){
  const button=node('button','Delete user','danger');button.type='button';
  button.onclick=async()=>{

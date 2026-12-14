@@ -51,7 +51,7 @@ test('accounts waiting for approval are not offered as, or accepted as, email re
  const sent=[];return fixture(async({call,confirm,cookieOf})=>{
   await confirm('stranger@example.com');const old=cookieOf(await confirm('old@example.com'));
   assert.ok(!JSON.stringify(await(await call('/api/recommendations/email-recipients',{cookie:old})).json()).includes('stranger'));
-  assert.equal((await call('/api/recommendations/1/email',{cookie:old,body:{to:'stranger@example.com'}})).status,400);assert.equal(sent.length,0);
+  assert.equal((await call('/api/recommendations/1/email',{cookie:old,body:{to:'stranger@example.com'}})).status,400);assert.ok(sent.every(message=>message.to==='owner@example.com'));
  },{recommendationEmail:{config:{user:'a@example.com',appPassword:'x',fromName:'Frame'},transport:{async sendMail(m){sent.push(m);}}}},db=>{ensureApprovals(db);db.exec("INSERT INTO frame_account_approvals VALUES('old@example.com','approved',0,0)");ensureMembership(db);db.exec("INSERT INTO frame_membership VALUES('old@example.com','family',0)");});
 });
 

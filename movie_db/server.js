@@ -4,6 +4,7 @@ import {createFriends} from './core/friends.js';
 import {createDirectorBios} from './core/director-bios.js';
 import {allowInlineModule,setSecurityHeaders} from './core/security-headers.js';
 import {createRecommendationEmail} from './core/recommendation-email.js';
+import {createApprovalEmail} from './core/approval-email.js';
 import {ensureCreditScope} from './core/credit-scope.js';
 import {ensureLearning,browseCourses} from './learning/store.js';
 import { createServer, request as httpRequest } from 'node:http';
@@ -102,7 +103,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   db.exec('PRAGMA foreign_keys=ON; CREATE TABLE IF NOT EXISTS watchlist (movie_id INTEGER PRIMARY KEY REFERENCES movies(id) ON DELETE CASCADE, added_at TEXT NOT NULL)');
   const localEmail=(options.identity?.localEmail || process.env.LOCAL_USER_EMAIL || localOwnerEmail).trim().toLowerCase();
   const legacyIdentify=createUserIdentity({...options.identity,localEmail});
-  const accounts=createAccounts(db,{configPath:resolve(dirname(databasePath),'frame-auth.json'),verifyLegacy:legacyIdentify,ownerEmail:localEmail,grantsPath:resolve(dirname(databasePath),'playback-grants.sqlite'),...options.accounts});
+  const accounts=createAccounts(db,{configPath:resolve(dirname(databasePath),'frame-auth.json'),verifyLegacy:legacyIdentify,ownerEmail:localEmail,grantsPath:resolve(dirname(databasePath),'playback-grants.sqlite'),onApprovalRequest:()=>approvalEmail.notify(),...options.accounts});
   const {membership}=accounts;
   const aiUsage=createAiUsage(db,{ownerEmail:localEmail,...options.aiUsage});
   const identify=req=>accounts.identify(req,legacyIdentify);
@@ -110,6 +111,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   const recommendations=createUserRecommendations(db);
   const watched=createUserWatched(db);
   const recommendationEmail=createRecommendationEmail(db,{configPath:resolve(dirname(databasePath),'frame-mail.json'),friendsOf:email=>friends.emails(email),canSee:(email,id)=>membership.homeLibrary(email)||browsing.listed(id),...options.recommendationEmail});
+  const approvalEmail=createApprovalEmail(db,{ownerEmail:localEmail,enabled:recommendationEmail.enabled,deliver:recommendationEmail.deliver,origin:()=>options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin,...options.approvalEmail});
   const friends=createFriends(db,{approved:email=>accounts.approvals.approved(email),...options.friends});
   const savedListIds=(params,userId)=>({recommendations,watched}[params.get('list')]??watchlist).ids(userId);
   const categories=createCategories(db);
@@ -189,9 +191,11 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
           const {email,decision,level}=body??{};
           // Removing somebody also removes their level, so a later approval starts again as a general member.
           if(decision==='declined'&&typeof email==='string'&&membership.level(email.trim().toLowerCase())!=='general')membership.set(account.email,email,'general');
+          const before=typeof email==='string'?accounts.approvals.status(email.trim().toLowerCase()):undefined;
           const decided=accounts.approvals.decide(account.email,email,decision);
           if(decision==='approved'&&level)membership.set(account.email,email,level);
-          return send(200,{...decided,level:membership.level(decided.email)});
+          const welcomed=decided.status==='approved'&&before!=='approved'?{emailed:await approvalEmail.approved(decided.email)}:{};
+          return send(200,{...decided,level:membership.level(decided.email),...welcomed});
         }
         return send(200,admin.revokeSessions(account.email,body?.email));
       }
@@ -481,7 +485,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       return send(200, await readFile(resolve(root, 'public', file)), `${type}; charset=utf-8`);
     } catch (error) { if(error.statusCode)return send(error.statusCode,{error:error.message});console.error(error); send(500, { error: 'Unable to load catalogue' }); }
   });
-  server.on('close', () => { snapshotKeeper?.close();intelligent.close?.();themeProfiles.close();downloads.close(); db.close(); });
+  server.on('close', () => { approvalEmail.close();snapshotKeeper?.close();intelligent.close?.();themeProfiles.close();downloads.close(); db.close(); });
   return server;
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

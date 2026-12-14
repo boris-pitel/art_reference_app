@@ -42,6 +42,8 @@ export function createRecommendationEmail(db, {friendsOf, canSee = () => true, c
   }
   return {
     enabled,
+    // Site notices use the same mailbox.
+    deliver(message) { const c = config(); return mailer().sendMail({from: {name: c.fromName || 'Kino Lantern', address: c.user}, ...message}); },
     recipients: sender => friendsOf(sender.trim().toLowerCase()),
     async send({sender, recipient, movie, note = '', origin}) {
       if (!enabled()) throw fail('Recommendation emails are not set up yet.', 503);

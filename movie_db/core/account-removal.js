@@ -11,7 +11,7 @@ const personal=[
  ['category_movies','category_id IN (SELECT id FROM user_categories WHERE user_id=?)'],
  ...['user_categories','user_watchlist','user_recommendations','user_watched'].map(table=>[table,'user_id=?']),
  ['frame_friends','? IN (requester,recipient)'],['frame_recommendation_emails','? IN (sender,recipient)'],
- ...['frame_user_activity_events','frame_user_activity','frame_search_log','frame_ai_usage','frame_membership','frame_account_bindings','frame_users','frame_account_approvals'].map(table=>[table,'email=?']),
+ ...['frame_user_activity_events','frame_user_activity','frame_search_log','frame_ai_usage','frame_membership','frame_account_bindings','frame_users','frame_approval_notices','frame_account_approvals'].map(table=>[table,'email=?']),
 ];
 export function createAccountRemoval(db,{ownerEmail='',membership,grantsPath,now=Date.now}={}){
  const owner=ownerEmail.trim().toLowerCase();

@@ -18,6 +18,7 @@ export function createApprovals(db,{ownerEmail='',now=Date.now}={}){
  ensureApprovals(db,now);
  const owner=ownerEmail.trim().toLowerCase(),read=db.prepare('SELECT status FROM frame_account_approvals WHERE email=?');
  return {
+  status:email=>read.get(email)?.status,
   approved:email=>email===owner||read.get(email)?.status==='approved',
   // A declined account stays declined; asking again does not reopen it.
   request(email){db.prepare("INSERT OR IGNORE INTO frame_account_approvals VALUES(?,'pending',?,NULL)").run(email,now());},
