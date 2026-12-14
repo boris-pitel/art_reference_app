@@ -105,6 +105,35 @@ test('new accounts are approved at a chosen level, and removing access also remo
  assert.equal((await decide('cousin@example.com','approved')).level,'general');
 });
 
+test('deleting a user erases all their data, leaves others alone and lets them only ask again',async t=>{
+ const {call,cookies,ids,path,signIn}=await site(t),me=cookies[family],remove=(actor,email)=>call('/api/admin/accounts/delete',cookies[actor],{method:'POST',body:{email}});
+ for(const list of ['watchlist','recommendations','watched'])for(const cookie of [me,cookies[general]])assert.equal((await call(`/api/${list}/${ids.both}`,cookie,{method:'PUT'})).status,200);
+ const category=(await json(call('/api/categories',me,{method:'POST',body:{name:'Mine'}}))).category;
+ await call(`/api/categories/${category.id}/items`,me,{method:'PUT',body:{movieIds:[ids.both]}});
+ await call('/api/friends/request',me,{method:'POST',body:{email:general}});await json(call('/api/isearch?q=anything',me));
+ const grants=new DatabaseSync(join(path,'..','playback-grants.sqlite'));
+ grants.exec(`CREATE TABLE playback_history(email TEXT);INSERT INTO playback_history VALUES('${family}'),('${general}')`);
+ assert.equal((await remove(general,family)).status,403);assert.equal((await remove(family,general)).status,403);
+ assert.equal((await remove(admin,owner)).status,400);assert.equal((await remove(owner,owner)).status,400);assert.equal((await remove(admin,admin)).status,400);
+ assert.equal((await remove(owner,'nobody@example.com')).status,404);
+ assert.equal((await remove(owner,family)).status,200);
+ const db=new DatabaseSync(path);
+ try{
+  // Scans every table, so a future table with personal rows cannot be forgotten.
+  for(const {name} of db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all()){
+   const rows=JSON.stringify(db.prepare(`SELECT * FROM "${name}"`).all());
+   if(name!=='frame_admin_audit')assert.ok(!rows.includes(family),name);
+  }
+  assert.equal(db.prepare('SELECT count(*) n FROM category_movies').get().n,0);
+  assert.equal(db.prepare('SELECT count(*) n FROM user_watchlist WHERE user_id=?').get(general).n,1);
+ }finally{db.close();}
+ assert.deepEqual(grants.prepare('SELECT email FROM playback_history').all().map(row=>row.email),[general]);grants.close();
+ assert.equal((await call('/api/browse',me)).status,401);
+ assert.ok(!JSON.stringify(await json(call('/api/admin/users',cookies[owner]))).includes(family));
+ assert.equal((await json(call('/api/auth/confirm',null,{method:'POST',body:{accessToken:family}}))).approvalRequired,true);
+ assert.equal((await remove(owner,admin)).status,200);assert.equal((await call('/api/browse',cookies[admin])).status,401);
+});
+
 test('people who could already stream become family; everybody else starts as general',()=>{
  const folder=mkdtempSync(join(tmpdir(),'membership-seed-')),grantsPath=join(folder,'grants.sqlite'),grants=new DatabaseSync(grantsPath);
  grants.exec("CREATE TABLE streaming_grants(email TEXT,granted_at INTEGER);INSERT INTO streaming_grants VALUES('Streamer@example.com',1)");grants.close();

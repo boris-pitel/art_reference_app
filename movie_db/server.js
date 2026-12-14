@@ -178,11 +178,12 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
           if(url.pathname==='/api/admin/audit')return send(200,{events:admin.audit()});
           return send(404,{error:'Administration page not found'});
         }
-        if(!['/api/admin/sessions/revoke','/api/admin/accounts/decision','/api/admin/accounts/level'].includes(url.pathname)||req.method!=='POST')return send(405,{error:'Method not allowed'});
+        if(!['/api/admin/sessions/revoke','/api/admin/accounts/decision','/api/admin/accounts/level','/api/admin/accounts/delete'].includes(url.pathname)||req.method!=='POST')return send(405,{error:'Method not allowed'});
         if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin))return send(403,{error:'Only same-origin JSON requests are allowed'});
         const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>2048)return send(413,{error:'Request is too large'});chunks.push(chunk);}
         let body;try{body=JSON.parse(Buffer.concat(chunks));}catch{return send(400,{error:'Invalid JSON'});}
         if(url.pathname==='/api/admin/accounts/level')return send(200,membership.set(account.email,body?.email,body?.level));
+        if(url.pathname==='/api/admin/accounts/delete')return send(200,accounts.remove(account.email,body?.email));
         membership.guard(account.email,body?.email);
         if(url.pathname==='/api/admin/accounts/decision'){
           const {email,decision,level}=body??{};

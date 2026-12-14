@@ -7,6 +7,7 @@ import {createAccountProvider} from './account-provider.js';
 import {isSameOriginWrite} from './request-origin.js';
 import {createApprovals} from './account-approvals.js';
 import {createMembership} from './membership.js';
+import {createAccountRemoval} from './account-removal.js';
 import {clientAddress} from './client-address.js';
 const fail=(message,statusCode)=>Object.assign(new Error(message),{statusCode});
 export function isLocalAccountRequest(req){return ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)&&/^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(req.headers.host||'')&&!Object.keys(req.headers).some(k=>k.startsWith('cf-')||k.startsWith('x-forwarded-')||k==='forwarded');}
@@ -26,7 +27,7 @@ export function createAccounts(db,{configPath,config:injected,provider:injectedP
   if(!approvals.approved(user.email)){approvals.request(user.email);return {approvalRequired:true,message:'Your account is verified. The library owner needs to approve it before you can use Kino Lantern. Please sign in again after that.'};}
   const result=sessions.issue(user.email,{secure:!isLocalAccountRequest(req),details:signInDetails(req,user)});res.setHeader('Set-Cookie',result.cookie);return {signedIn:true,user:{email:user.email},expiresAt:result.expiresAt};}
  return {
-  approvals,membership,
+  approvals,membership,remove:createAccountRemoval(db,{ownerEmail,membership,grantsPath,now}),
   get mode(){return config().mode;},
   get publicOrigin(){return config().publicOrigin;},
   async identify(req,legacy){const current=sessions.identify(req);if(current)return current;if(config().mode==='frame'&&!isLocalAccountRequest(req))throw fail('Please sign in to Kino Lantern.',401);return legacy(req);},
