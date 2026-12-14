@@ -2,14 +2,29 @@
 // scripts/start-downloads-server.vbs. It starts Frame when nothing answers on 4318 and restarts it after a crash.
 // A server that is running but slow is never stopped, so a film import in progress is not interrupted.
 const {spawn}=require('node:child_process');
-const {appendFileSync,openSync,mkdirSync}=require('node:fs');
+const {appendFileSync,mkdirSync}=require('node:fs');
 const net=require('node:net');
 const {resolve}=require('node:path');
 
-const root=resolve(__dirname,'..'),output=resolve(root,'output');mkdirSync(output,{recursive:true});
+const root=resolve(__dirname,'..'),output=resolve(root,'output');
+try{mkdirSync(output,{recursive:true});}catch{}
 const PORT=4318,CHECK_MS=15000,PUBLIC_ORIGIN='https://movies.painterreference.com';
 const log=message=>{try{appendFileSync(resolve(output,'windows-downloads-supervisor.log'),`${new Date().toISOString()} ${message}\n`);}catch{}};
 let child=null,failures=0,restartDelay=5000,starting=false;
+
+// Drain child output even if Windows temporarily denies access to a log file.
+// No child inherits a file handle that could outlive the supervisor.
+function captureLog(stream,filename){
+ const path=resolve(output,filename);
+ let unavailable=false;
+ stream.on('data',chunk=>{
+  try{appendFileSync(path,chunk);unavailable=false;}
+  catch(error){
+   if(!unavailable)log(`Could not write ${filename}: ${error.code||error.message}`);
+   unavailable=true;
+  }
+ });
+}
 
 function portOpen(){
  return new Promise(done=>{const socket=net.connect({host:'127.0.0.1',port:PORT});const finish=open=>{socket.destroy();done(open);};
@@ -20,8 +35,9 @@ async function healthy(){
 }
 function start(){
  if(child||starting)return;starting=true;
- const out=openSync(resolve(output,'windows-downloads-server.log'),'a'),err=openSync(resolve(output,'windows-downloads-server-error.log'),'a');
- child=spawn(process.execPath,['server.js'],{cwd:root,windowsHide:true,stdio:['ignore',out,err],env:{...process.env,PUBLIC_ORIGIN}});
+ child=spawn(process.execPath,['server.js'],{cwd:root,windowsHide:true,stdio:['ignore','pipe','pipe'],env:{...process.env,PUBLIC_ORIGIN}});
+ captureLog(child.stdout,'windows-downloads-server.log');
+ captureLog(child.stderr,'windows-downloads-server-error.log');
  log(`Frame server started PID ${child.pid}`);starting=false;
  const started=Date.now();
  child.once('error',error=>{log(`Frame server could not start: ${error.message}`);child=null;});
@@ -43,10 +59,11 @@ async function check(){
 let publisher=null;
 function ensurePublisher(){
  if(publisher)return;
- const out=openSync(resolve(output,'download-publication.log'),'a');
- publisher=spawn(process.execPath,['scripts/publish-windows-downloads.cjs'],{cwd:root,windowsHide:true,stdio:['ignore',out,out]});
+ publisher=spawn(process.execPath,['scripts/publish-windows-downloads.cjs'],{cwd:root,windowsHide:true,stdio:['ignore','pipe','pipe']});
+ captureLog(publisher.stdout,'download-publication.log');
+ captureLog(publisher.stderr,'download-publication.log');
  const pid=publisher.pid;
- publisher.once('error',()=>{publisher=null;});
+ publisher.once('error',error=>{log(`Download publisher could not start: ${error.message}`);publisher=null;});
  publisher.once('exit',code=>{publisher=null;if(code!==73)log(`Download publisher PID ${pid} exited ${code}`);});
 }
 
