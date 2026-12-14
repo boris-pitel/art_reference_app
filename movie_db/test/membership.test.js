@@ -59,7 +59,7 @@ test('a general member finds no trace of the home library anywhere',async t=>{
  const category=(await json(call('/api/categories',me,{method:'POST',body:{name:'Mine'}}))).category;
  assert.equal((await call(`/api/categories/${category.id}/items`,me,{method:'PUT',body:{movieIds:[ids.home]}})).status,404);
  // Every page, script and answer a general member can open.
- for(const route of ['/','/friends','/learning','/classical','/app.js','/friends.js','/catalogue.js','/director-card.js','/style.css','/library-state.js','/api/browse','/api/browse/meta',`/api/movies/${ids.both}`,'/api/friends','/api/categories']){
+ for(const route of ['/','/friends','/app.js','/friends.js','/catalogue.js','/director-card.js','/style.css','/library-state.js','/api/browse','/api/browse/meta',`/api/movies/${ids.both}`,'/api/friends','/api/categories']){
   const response=await call(route,me);assert.equal(response.status,200,route);
   assert.doesNotMatch(await response.text(),/synology|jellyfin|infuse|home network|Home only|href="\/downloads"/i,route);
  }

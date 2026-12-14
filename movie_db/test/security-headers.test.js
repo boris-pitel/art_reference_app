@@ -33,8 +33,6 @@ test('pages refuse framing and foreign scripts, and only the public address asks
  try{
   for(const page of ['/login','/','/friends','/admin','/downloads','/api/friends','/missing']){const {headers}=await fetch(base+page),csp=headers.get('content-security-policy');
    assert.match(csp,/frame-ancestors 'none'/,page);assert.match(csp,/script-src 'self';/);assert.equal(headers.get('x-frame-options'),'DENY');assert.equal(headers.get('strict-transport-security'),null);}
-  const classical=await fetch(base+'/classical'),nonce=/script-src 'self' 'nonce-([^']+)'/.exec(classical.headers.get('content-security-policy'))[1];
-  assert.ok((await classical.text()).includes(`<script type="module" nonce="${nonce}">`));
   const headers=await new Promise((done,fail)=>get(base+'/login',{headers:{Host:'movies.example.com'}},response=>{response.resume();done(response.headers);}).on('error',fail));
   assert.equal(headers['strict-transport-security'],'max-age=31536000');
  }finally{await new Promise(done=>app.close(done));rmSync(folder,{recursive:true,force:true});}

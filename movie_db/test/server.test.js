@@ -1,4 +1,3 @@
-import {importCourses} from '../learning/store.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -27,7 +26,6 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
   const movieId=db.prepare('SELECT id FROM movies').get().id;
   savePlots(db,[{row:{id:movieId},status:'matched',imdbId:'tt1234567',plot:'Extended synopsis with a lighthouse.',checkedAt:'2026-10-28T00:00:00Z',evidence:{method:'fixture'}}]);
   saveTmdb(db,[{movieId,status:'matched',sourceId:'movie:9',sourceUrl:'https://www.themoviedb.org/movie/9',evidence:{method:'fixture'},keywords:[{id:6,name:'painting'}],rating:{score:8.123,votes:2517},checkedAt:'2026-10-30T00:00:00Z'}]);
-  importCourses(db,{id:'proko',name:'Proko',website:'https://www.proko.com/'},[{providerId:'proko',externalId:'fixture',title:'Drawing Basics',instructors:['Instructor'],levels:['beginner'],captions:['English'],access:'paid',freeLessonCount:2,lessonCount:10,url:'https://www.proko.com/course/drawing-basics',description:'Charcoal portraits',checkedAt:'2026-11-01T12:00:00Z'}]);
   db.close();
   let searched=null;
   let modelInput, identifyInput, identifyBody, failModel=false;
@@ -63,8 +61,7 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     const base = `http://127.0.0.1:${app.address().port}`;
     assert.match((await fetch(base+'/activity.js')).headers.get('content-type'),/text\/javascript/);
     assert.match((await fetch(base+'/activity.css')).headers.get('content-type'),/text\/css/);
-    const learning=await(await fetch(base+'/api/learning?q=charcoal')).json();assert.equal(learning.total,1);assert.equal(learning.courses[0].description,undefined);
-    const course=await(await fetch(base+'/api/learning/'+learning.courses[0].id)).json();assert.equal(course.description,'Charcoal portraits');assert.equal((await fetch(base+'/api/learning/999999')).status,404);assert.equal((await fetch(base+'/learning')).status,200);
+    for(const gone of ['/learning','/learning.js','/api/learning','/classical'])assert.equal((await fetch(base+gone)).status,404,gone);
     const meta=await (await fetch(base+'/api/browse/meta')).json();assert.equal(meta.total,1);
     assert.equal(meta.canIdentify,true);
     const previewParams=new URLSearchParams({q:'a story I remember',director:'Director',language:'French',provider:'test',access:'rent'});
@@ -180,7 +177,7 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     assert.match(homeHtml,/Your movie library/);
     assert.match(homeHtml,/id="frame-startup"[^>]+role="status".*Loading your collection/);
     const tabs=[['downloads','/downloads'],['browse','/'],['description','/?view=description'],
-      ['to-watch','/?list=to-watch'],['recommendations','/?list=recommendations'],['watched','/?list=watched'],['friends','/friends'],['learning','/learning'],['classical','/classical']];
+      ['to-watch','/?list=to-watch'],['recommendations','/?list=recommendations'],['watched','/?list=watched'],['friends','/friends']];
     for(const [active,path] of tabs){
       const html=path==='/'?homeHtml:await (await fetch(base+path)).text();
       const nav=html.match(/<nav class="library-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];

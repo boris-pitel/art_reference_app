@@ -63,7 +63,7 @@ test('the Friends page and API need sign-in, and requests show in the menu',asyn
   assert.ok(!JSON.stringify(await(await call('/api/friends',alice)).json()).includes(B),'other accounts are never suggested');
   assert.equal((await call('/api/friends/request',alice,{email:B},'https://evil.example')).status,403);assert.equal((await call('/api/friends/accept',alice)).status,405);
   assert.equal((await(await call('/api/friends/request',alice,{email:B})).json()).outgoing.length,1);
-  for(const page of ['/','/friends','/learning'])assert.match(await(await call(page,bob)).text(),/Friends · 1 request</);
+  for(const page of ['/','/friends'])assert.match(await(await call(page,bob)).text(),/Friends · 1 request</);
   assert.match(await(await call('/friends',alice)).text(),/href="\/friends" aria-current="page">Friends</);
   assert.deepEqual((await(await call('/api/friends/accept',bob,{email:A})).json()).friends.map(f=>f.email),[A]);
  }finally{await new Promise(done=>app.close(done));rmSync(folder,{recursive:true,force:true});}

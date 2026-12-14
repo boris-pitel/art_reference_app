@@ -6,7 +6,7 @@ const ssh=s=>run('ssh',['-i',key,'-o','BatchMode=yes',target,'sh','-s'],s),scp=(
 (async()=>{await fs.mkdir(stage,{recursive:true});
 const playback=JSON.parse(await fs.readFile('data/playback.json','utf8'));playback.dvdPreparation={enabled:false};
 await fs.writeFile(path.join(stage,'playback.json'),JSON.stringify(playback));
-await run('tar',['-cf',path.join(stage,'code.tar'),'server.js','core','public','isearch','enrichment','downloads','learning','playback','providers']);await scp(path.join(stage,'code.tar'),root+'/migration-code.tar');
+await run('tar',['-cf',path.join(stage,'code.tar'),'server.js','core','public','isearch','enrichment','downloads','playback','providers']);await scp(path.join(stage,'code.tar'),root+'/migration-code.tar');
 await ssh(`set -eu\ncd '${root}/app'\ntar -xf ../migration-code.tar\nmkdir -p '../migration-backup'\ncp data/movies.sqlite ../migration-backup/movies-before-migration.sqlite\n`);
 for(const n of ['movies.sqlite','playback-grants.sqlite']){const d=new DatabaseSync('data/'+n,{readOnly:true});try{await backup(d,path.join(stage,n));}finally{d.close();}await scp(path.join(stage,n),root+'/app/data/'+n+'.migration');}
 await scp(path.join(stage,'playback.json'),root+'/app/data/playback.json.migration');

@@ -2,11 +2,10 @@ import {createUserRecommendations} from './core/user-recommendations.js';
 import {createUserWatched} from './core/user-watched.js';
 import {createFriends} from './core/friends.js';
 import {createDirectorBios} from './core/director-bios.js';
-import {allowInlineModule,setSecurityHeaders} from './core/security-headers.js';
+import {setSecurityHeaders} from './core/security-headers.js';
 import {createRecommendationEmail} from './core/recommendation-email.js';
 import {createApprovalEmail} from './core/approval-email.js';
 import {ensureCreditScope} from './core/credit-scope.js';
-import {ensureLearning,browseCourses} from './learning/store.js';
 import { createServer, request as httpRequest } from 'node:http';
 import {existsSync} from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -51,8 +50,6 @@ const libraryTabs = [
   ['recommendations', '/?list=recommendations', 'Recommendations'],
   ['watched', '/?list=watched', 'Watched'],
   ['friends', '/friends', 'Friends'],
-  ['learning', '/learning', 'Learning'],
-  ['classical', '/classical', 'Classical Music'],
 ];
 
 function renderLibraryTabs(html, url, friendRequests = 0, isAdmin = false) {
@@ -117,7 +114,6 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   const categories=createCategories(db);
   const admin=createAdmin(db,{dataPath:dirname(databasePath),...options.admin});
   ensureCreditScope(db);
-  ensureLearning(db);
   const browsing=createBrowserCatalogue(db,{actorCachePath:databasePath===resolve(root,'data/movies.sqlite')?resolve(root,'data/actor-search.json'):undefined});
   const authors=createLiteraryAuthors(db,{dataPath:dirname(databasePath),appRoot:root,...options.literaryAuthors});
   async function prepareAuthor(params){if(params.get('author')&&await authors.ensure(params.get('author')))browsing.invalidateQueries();}
@@ -351,8 +347,6 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         return send(200,renderIdentificationPreview(filmIdentificationPayload(query,url.searchParams)),'text/html; charset=utf-8');
       }
       if (req.method !== 'GET' && !(url.pathname === '/api/isearch' && req.method === 'POST')) return send(405, { error: 'Method not allowed' });
-      if(url.pathname==='/api/learning')return send(200,browseCourses(db,url.searchParams));
-      if(/^\/api\/learning\/\d+$/.test(url.pathname)){const row=db.prepare('SELECT id,record_json FROM learning_courses WHERE id=?').get(Number(url.pathname.split('/').pop()));return row?send(200,{...JSON.parse(row.record_json),id:row.id}):send(404,{error:'Course not found'});}
       if(url.pathname==='/api/browse/meta')return send(200,{...browsing.meta({homeLibrary}),...(identifyFilm?{canIdentify:true}:{})});
       if(url.pathname==='/api/browse')return send(200,browsing.browse(categoryParams(url.searchParams,user.id),savedListIds(url.searchParams,user.id),{preserveIdsOrder:url.searchParams.has('ids'),homeLibrary}));
       if(url.pathname==='/api/director-bio'){const name=url.searchParams.get('name')||'',movie=url.searchParams.get('movie');if(!name.trim()||name.length>200||(movie!==null&&!/^[1-9]\d{0,14}$/.test(movie)))return send(400,{error:'Invalid director'});return send(200,await directorBios.get(name,movie&&Number(movie),homeLibrary?{}:{listed:browsing.listed}));}
@@ -476,11 +470,11 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         for (const listing of movie.listings){listing.offers = db.prepare('SELECT country_code,access_type,url FROM availability WHERE provider_movie_id=?').all(listing.id);listing.accessOptions=movie.access_options.filter(o=>o.listingId===listing.id);}
         return send(200, movie);
       }
-      const files = { '/friends':['friends.html','text/html'], '/friends.js':['friends.js','text/javascript'], '/director-card.js':['director-card.js','text/javascript'], '/classical':['classical.html','text/html'], '/learning':['learning.html','text/html'],'/learning.js':['learning.js','text/javascript'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/people-hints.js':['people-hints.js','text/javascript'], '/recent-searches.js':['recent-searches.js','text/javascript'], '/recommend-email.js':['recommend-email.js','text/javascript'], '/critic-links.js':['critic-links.js','text/javascript'], '/critiques.js':['critiques.js','text/javascript'], '/view-history.js':['view-history.js','text/javascript'], '/detail-history.js':['detail-history.js','text/javascript'], '/catalogue.js': ['catalogue.js', 'text/javascript'], '/styles.js': ['styles.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
+      const files = { '/friends':['friends.html','text/html'], '/friends.js':['friends.js','text/javascript'], '/director-card.js':['director-card.js','text/javascript'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/people-hints.js':['people-hints.js','text/javascript'], '/recent-searches.js':['recent-searches.js','text/javascript'], '/recommend-email.js':['recommend-email.js','text/javascript'], '/critic-links.js':['critic-links.js','text/javascript'], '/critiques.js':['critiques.js','text/javascript'], '/view-history.js':['view-history.js','text/javascript'], '/detail-history.js':['detail-history.js','text/javascript'], '/catalogue.js': ['catalogue.js', 'text/javascript'], '/styles.js': ['styles.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
       if (!files[url.pathname]) return send(404, { error: 'Not found' });
       const [file, type] = files[url.pathname];
       if(type==='text/html'){
-        return send(200,allowInlineModule(res,renderLibraryTabs(await readFile(resolve(root,'public',file),'utf8'),url,viewer?friends.waiting(viewer.email):0,isAdmin)),'text/html; charset=utf-8');
+        return send(200,renderLibraryTabs(await readFile(resolve(root,'public',file),'utf8'),url,viewer?friends.waiting(viewer.email):0,isAdmin),'text/html; charset=utf-8');
       }
       return send(200, await readFile(resolve(root, 'public', file)), `${type}; charset=utf-8`);
     } catch (error) { if(error.statusCode)return send(error.statusCode,{error:error.message});console.error(error); send(500, { error: 'Unable to load catalogue' }); }

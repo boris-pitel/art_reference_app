@@ -12,8 +12,6 @@ test('library tabs restore their own filters and AI clue without overriding dire
     ['browse', '', 'director=Wajda&provider=criterion'],
     ['to-watch', 'list=to-watch', 'list=to-watch&genre=Drama'],
     ['recommendations', 'list=recommendations', 'list=recommendations&year=1976'],
-    ['learning', '', 'q=portraits&level=beginner'],
-    ['classical', '', 'q=Bach&category=violin'],
   ];
   for (const [section, , query] of tabs) rememberLibraryParams(account, section, new URLSearchParams(query), storage);
   for (const [section, entry, query] of tabs) {

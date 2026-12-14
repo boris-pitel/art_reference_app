@@ -370,7 +370,7 @@ async function showDetails(id,{fromSimilar=false,trigger=null,restoring=false}={
     body.append(categoryButton(movie));
     if(inRecommendationsTab()||recommendations.has(movie.workId??movie.id))body.append(recommendEmail.button(movie));
     body.append(similarFilms(movie,request));
-    if(movie.director_scope==='series_episodes')body.append(el('p','Whole-series metadata: these directors, cast credits and season totals cover the full series. They do not identify the episodes offered by a provider.','learning-note'));
+    if(movie.director_scope==='series_episodes')body.append(el('p','Whole-series metadata: these directors, cast credits and season totals cover the full series. They do not identify the episodes offered by a provider.','detail-note'));
     for(const related of movie.relatedTitles||[]){const link=el('button','View separate listing: '+related.title,'text-button');link.type='button';link.onclick=()=>showDetails(related.id);body.append(link);}
     const facts = el('dl');
     const subtitleStatus = movie.iSearchSubtitles === true ? 'English subtitles indexed'

@@ -41,9 +41,8 @@
 .catalogue-options{gap:20px;align-items:center;flex-wrap:wrap}.catalogue-options select{padding:7px 10px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:4px}.watch-box .access-summary{white-space:pre-line;line-height:1.7}
 
 .watchlist-shortcut{align-self:center;background:var(--accent);color:var(--bg);border:1px solid var(--accent);border-radius:5px;padding:10px 15px;font-weight:600;white-space:nowrap}.watchlist-shortcut[aria-pressed=true]{box-shadow:0 0 0 2px var(--panel),0 0 0 3px var(--accent)}
-.library-nav{display:flex;gap:20px;align-items:center}.library-nav a{text-decoration:none;color:var(--muted);font-size:13px}.library-nav a[aria-current=page]{color:var(--accent);border-bottom:1px solid var(--accent);padding-bottom:6px}.learning-note{color:var(--muted);font-size:13px;line-height:1.8;margin-bottom:24px}.learning-dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;width:min(850px,94vw);max-height:90vh;padding:28px;overflow:auto}.learning-dialog::backdrop{background:#000b}.learning-dialog h2{font-family:'Playfair Display',serif;font-size:32px;padding-right:60px}.learning-close{float:right}.learning-description{line-height:1.9;white-space:pre-line;overflow-wrap:anywhere}.learning-dialog .watch-link{display:inline-block;margin-top:12px}@media(max-width:650px){.library-nav{gap:12px}.library-nav a{font-size:11px}.topbar .local-indicator{display:none}.learning-dialog{padding:20px}}
+.library-nav{display:flex;gap:20px;align-items:center}.library-nav a{text-decoration:none;color:var(--muted);font-size:13px}.library-nav a[aria-current=page]{color:var(--accent);border-bottom:1px solid var(--accent);padding-bottom:6px}.detail-note{color:var(--muted);font-size:13px;line-height:1.8;margin-bottom:24px}@media(max-width:650px){.library-nav{gap:12px}.library-nav a{font-size:11px}.topbar .local-indicator{display:none}}
 
-/* Frame's catalogue shares the base controls with Learning. */
 .frame-browse {
   --bg: #141413;
   --panel: #20201e;
@@ -158,50 +157,6 @@
   .frame-browse .card:hover img { transform: none; }
 }
 
-.classical-library { padding-bottom: 48px; }
-.classical-filters { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; }
-.classical-filters label { display: grid; gap: 6px; }
-.classical-filters input, .classical-filters select, .classical-more {
-  background: var(--surface, #181818);
-  color: inherit;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 9px 12px;
-  font: inherit;
-}
-.classical-more { margin-top: 20px; cursor: pointer; }
-.classical-categories { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
-.classical-categories a {
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  text-decoration: none;
-}
-.classical-categories a:hover { color: var(--accent); border-color: var(--accent); }
-.classical-section { padding: 20px 0; border-top: 1px solid var(--line); }
-.classical-section h2 { margin: 0 0 15px; font-size: 21px; }
-.classical-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
-  gap: 12px;
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-.classical-grid li {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 18px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--panel);
-}
-.classical-source { color: var(--accent); font-size: 12px; margin: 0 0 8px; }
-.classical-grid h3 { font-size: 17px; line-height: 1.4; margin: 0; }
-.classical-performer { color: var(--muted); line-height: 1.5; margin: 7px 0 16px; }
-.classical-grid .watch-link { margin-top: auto; }
-
 @media (max-width: 650px) {
   .topbar,
   .frame-browse .topbar {
@@ -259,21 +214,13 @@
   .catalogue-options select,
   .style-picker select,
   .intelligent-input textarea,
-  .tools .director-search input,
-  .classical-filters input,
-  .classical-filters select { font-size: 16px; }
+  .tools .director-search input { font-size: 16px; }
   .results-bar { height: auto; min-height: 64px; gap: 12px; flex-wrap: wrap; }
   .results-bar p { min-width: 0; overflow-wrap: anywhere; }
-  .classical-filters { flex-direction: column; }
-  .classical-filters label,
-  .classical-grid li { min-width: 0; }
-  .classical-grid h3,
-  .classical-performer { overflow-wrap: anywhere; }
   .watch-link { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
   .detail-body h2,
   .detail-body dd { min-width: 0; overflow-wrap: anywhere; }
   .detail-body dl { grid-template-columns: 80px minmax(0, 1fr); }
-  .learning-dialog h2 { font-size: 26px; overflow-wrap: anywhere; }
 }
 /* The active account makes personal saved lists clear on every screen size. */
 .watchlist-owner{font-size:.8rem;color:#6c6964;overflow-wrap:anywhere;margin:.65rem 0 0}
@@ -306,9 +253,9 @@
 .author-filter-note{max-width:300px;font-size:11px;line-height:1.45;letter-spacing:normal;text-transform:none;color:var(--muted);white-space:normal}.author-search{min-width:230px}
 
 /* Keep the filter reset easy to find against the dark catalogue. */
-#reset,#course-reset{background:#ffd166;color:#211800;border:1px solid #ffd166;border-radius:6px;padding:10px 16px;min-height:40px;font-size:13px;font-weight:700;flex-shrink:0;margin-left:12px}
-#reset:hover,#course-reset:hover{background:#ffe29a;border-color:#ffe29a}
-#reset:focus-visible,#course-reset:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#reset{background:#ffd166;color:#211800;border:1px solid #ffd166;border-radius:6px;padding:10px 16px;min-height:40px;font-size:13px;font-weight:700;flex-shrink:0;margin-left:12px}
+#reset:hover{background:#ffe29a;border-color:#ffe29a}
+#reset:focus-visible{outline:3px solid #fff;outline-offset:3px}
 
 .title-search{flex-wrap:wrap}
 .title-search>.recent-searches{flex-basis:100%}

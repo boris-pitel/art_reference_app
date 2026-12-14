@@ -23,7 +23,7 @@ const scp=(local,destination)=>run('scp',['-i',key,'-o','BatchMode=yes',local,ta
  ./node-v22.23.2-darwin-x64/bin/node --version
  `);
  await save('packing-application-and-local-models');
- await run('tar',['-cf',path.join(stage,'application.tar'),'package.json','package-lock.json','server.js','core','public','isearch','enrichment','downloads','learning','playback','providers','data/isearch-model','data/story-ranker']);
+ await run('tar',['-cf',path.join(stage,'application.tar'),'package.json','package-lock.json','server.js','core','public','isearch','enrichment','downloads','playback','providers','data/isearch-model','data/story-ranker']);
  await scp(path.join(stage,'application.tar'),remote+'/application.tar');
  await save('installing-macos-dependencies');
  await ssh(`set -eu
