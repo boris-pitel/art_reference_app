@@ -384,7 +384,10 @@ body[data-search-view="description"] .browse-controls { grid-template-columns: m
 body[data-search-view="description"] :is(.pill-access,.pill-style,.filter-chips){display:none}
 @media(max-width:650px){
  .filter-pill select{font-size:16px;max-width:12ch}
- .filter-pop>:not(summary){position:fixed;left:4vw;right:4vw;top:auto;max-width:none;width:auto}
+/* Anchored to the row, not the screen: a fixed panel opened below the visible part of the page on phones. */
+ .filter-bar,.results-actions{position:relative}
+ .filter-pop{position:static}
+ .filter-pop>:not(summary){left:0;right:0;top:auto;max-width:none;width:auto;margin:6px 0 0}
  #provider-panel>fieldset,.filter-drawer>.tools{width:auto}
  .results-actions{margin-left:0}
 }
@@ -393,7 +396,7 @@ body[data-search-view="description"] :is(.pill-access,.pill-style,.filter-chips)
 .frame-browse #provider-panel.is-active>summary,.frame-browse #provider-panel[open]>summary{color:var(--accent)}
 .frame-browse #provider-panel>fieldset{left:auto;right:0}
 .frame-browse .more-people .director-search input{padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:13px}
-@media(max-width:650px){.frame-browse .title-search{flex-wrap:wrap}.frame-browse .title-search .search{flex-basis:100%}}
+@media(max-width:650px){.frame-browse #provider-panel>fieldset{left:0;margin-top:6px}.frame-browse .more-people .director-search input{font-size:16px}.frame-browse .title-search{flex-wrap:wrap}.frame-browse .title-search .search{flex-basis:100%}}
 .critiques{margin:28px 0 8px;padding-top:18px;border-top:1px solid var(--line)}
 .critiques h3{margin:0 0 12px;font-size:16px}
 .critic-links{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin:0 0 10px;font-size:13px;line-height:1.6}
