@@ -100,7 +100,12 @@ const slavicFirstNames=new Map(Object.entries({
  yakov:['iakov','jakov'],kirill:['kiril'],maxim:['maksim'],leonid:[],eldar:[],marlen:[],kira:[],larisa:['larissa']}).flatMap(([canonical,variants])=>[[canonical,canonical],...variants.map(variant=>[variant,canonical])]));
 const slavicSurname=/(?:ov|ev|yov|in|yn|sky|skiy|skii|skyi|ski|tsky|tskiy|enko|chuk|yuk|uk|vich|ovich|evich|ina|ova|eva|aya)$/;
 const romanizedWord=word=>slavicFirstNames.get(word)??(slavicSurname.test(word)&&word.length>4?word.replace(/ks/g,'x').replace(/(?:skiy|skii|skyi|sky)$/,'ski').replace(/([bcdfghjklmnpqrstvwxz])y(?=[aeiou])/g,'$1i'):word);
-export const directorKey=value=>directorWords(value).map(romanizedWord).join('');
+// Georgian names have no shared spelling rule, so known variants of one person are listed whole.
+const georgianDirectors=new Map(Object.entries({
+ eldarshengelaia:['eldarshengalaia'],alexandrekoberidze:['aleksandrekoberidze'],georgeovashvili:['giorgiovashvili'],rezochkheidze:['revazchkheidze'],
+ nikolozshengelaia:['nikolaishengelaia'],mikheilkobakhidze:['mikhailkobakhidze'],sergeiparajanov:['sergeiparadjanov'],georgidaneliya:['georgidanelia'],
+ aleksandrerekhviashvili:['alexandrerekhviashvili','alexanderrekhviashvili','aleksanderrekhviashvili','alexandrrekhviashvili']}).flatMap(([canonical,variants])=>variants.map(variant=>[variant,canonical])));
+export const directorKey=value=>{const key=directorWords(value).map(romanizedWord).join('');return georgianDirectors.get(key)??key;};
 export const directorTermWords=value=>directorWords(value).map(romanizedWord);
 const jointDirectors={
  'Joel & Ethan Coen':['Joel Coen','Ethan Coen'],

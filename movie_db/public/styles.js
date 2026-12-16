@@ -37,6 +37,35 @@ export const styles = [
   'Paweł Pawlikowski':['Distinctive visual storytelling','Ida'],
   'Małgorzata Szumowska':['Identity, faith and the body','Body'],
   'Wojciech Smarzowski':['Polish society and history','Rose']
+ }},
+ {id:'georgian-cinema',name:'Georgian cinema',description:'Essential Georgian directors, from silent satire and Soviet-era poetry to today’s festival favorites. Explore their careers, including films made abroad.',sources:[['BFI guide','https://www.bfi.org.uk/lists/10-great-georgian-films'],['Smithsonian: Discovering Georgian Cinema','https://asia-archive.si.edu/discovering-georgian-cinema/']],groups:[
+ ['Masters of Georgian cinema',['Kote Mikaberidze','Nikoloz Shengelaia','Tengiz Abuladze','Rezo Chkheidze','Otar Iosseliani','Eldar Shengelaia','Giorgi Shengelaia','Lana Gogoberidze','Mikheil Kobakhidze','Merab Kokochashvili','Aleksandre Rekhviashvili','Irakli Kvirikadze']],
+ ['Contemporary voices',['George Ovashvili','Zaza Urushadze','Nana Ekvtimishvili','Levan Koguashvili','Salomé Jashi','Dea Kulumbegashvili','Alexandre Koberidze','Elene Naveriani']],
+ ['Georgian roots, wider careers',['Mikhail Kalatozov','Sergei Parajanov','Georgiy Daneliya']]],
+ directorNotes:{
+  'Kote Mikaberidze':['Bold silent satire','My Grandmother'],
+  'Nikoloz Shengelaia':['Founder of a film family','Eliso'],
+  'Tengiz Abuladze':['Parables of conscience and power','Repentance'],
+  'Rezo Chkheidze':['Humane stories of ordinary people','Father of a Soldier'],
+  'Otar Iosseliani':['Wry, musical comedies of everyday life','Falling Leaves'],
+  'Eldar Shengelaia':['Comedy and absurd bureaucracy','Blue Mountains'],
+  'Giorgi Shengelaia':['Painterly portraits of Georgian culture','Pirosmani'],
+  'Lana Gogoberidze':['Women’s lives and memory','Some Interviews on Personal Matters'],
+  'Mikheil Kobakhidze':['Playful, nearly wordless short films','The Wedding'],
+  'Merab Kokochashvili':['Tradition against progress','Great Green Valley'],
+  'Aleksandre Rekhviashvili':['Austere historical allegory','The 19th Century Georgian Chronicle'],
+  'Irakli Kvirikadze':['Folklore, humor and Stalin’s shadow','The Swimmer'],
+  'George Ovashvili':['People, borders and nature','Corn Island'],
+  'Zaza Urushadze':['Humanity in wartime','Tangerines'],
+  'Nana Ekvtimishvili':['Women and family pressure, with co-director Simon Groß','In Bloom'],
+  'Levan Koguashvili':['Warm, bittersweet realism','Brighton 4th'],
+  'Salomé Jashi':['Observant, poetic documentaries','Taming the Garden'],
+  'Dea Kulumbegashvili':['Severe, striking images','Beginning'],
+  'Alexandre Koberidze':['Modern fairy tales','What Do We See When We Look at the Sky?'],
+  'Elene Naveriani':['Desire and independence','Blackbird Blackbird Blackberry'],
+  'Mikhail Kalatozov':['Daring camerawork','Salt for Svanetia'],
+  'Sergei Parajanov':['Living paintings from the Caucasus','The Legend of Suram Fortress'],
+  'Georgiy Daneliya':['Sad comedies with a Georgian heart','Don’t Grieve']
  }}
 ];
 export const styleDirectors=style=>style.groups.flatMap(([,names])=>names);

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {styles,styleDirectors,matchesStyle,selectedStyleDirectors} from '../public/styles.js';
+import {directorKey} from '../public/catalogue.js';
 import {filterMovies} from '../isearch/core.js';
 test('style directors support accents, co-directors, subsets and empty selection',()=>{
  const movie={id:1,director:'Eric Rohmer, Jean-Luc Godard',providers:[{id:'criterion'}]};
@@ -14,4 +15,12 @@ test('style directors support accents, co-directors, subsets and empty selection
  assert.equal(new Set(styleDirectors(styles[0])).size,25);
  assert.deepEqual(filterMovies([movie],{style:'french-new-wave',styleDirectors:'ericrohmer',provider:'criterion'}),[movie]);
  assert.deepEqual(filterMovies([movie],{style:'french-new-wave',styleDirectors:'none'}),[]);
+});
+test('Georgian cinema lists each director once, with notes, under every catalogue spelling',()=>{
+ const style=styles.find(s=>s.id==='georgian-cinema'),names=styleDirectors(style);
+ assert.equal(names.length,23);
+ assert.equal(new Set(names.map(directorKey)).size,23);
+ assert.deepEqual(Object.keys(style.directorNotes),names);
+ for(const director of ['Eldar Shengalaia','Aleksandre Koberidze','Salome Jashi','Georgi Daneliya','Sergei Paradjanov','Nikolai Shengelaia','Eldar Shengelaia and Tamaz Meliava','Nana Ekvtimishvili & Simon Groß'])assert.equal(matchesStyle({id:1,director},'georgian-cinema',''),true,director);
+ assert.equal(matchesStyle({id:1,director:'Levan Akin'},'georgian-cinema',''),false);
 });
