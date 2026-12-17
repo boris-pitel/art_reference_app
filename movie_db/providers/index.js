@@ -19,4 +19,5 @@ import * as filmin_pt from './filmin_pt/index.js';
 import * as arrow from './arrow/index.js';
 import * as mhz_choice from './mhz_choice/index.js';
 import * as tubi from './tubi/index.js';
-export const providers = { hbo_max, henri, prime_video, britbox, ovid, mosfilm, klassiki, criterion, kino, mubi, bfi_classics, dafilms, '35mm': mm35, izzy, filmin_pt, arrow, mhz_choice, netflix, hulu, azbyka, tubi };
+import * as kanopy from './kanopy/index.js';
+export const providers = { hbo_max, henri, prime_video, britbox, ovid, mosfilm, klassiki, criterion, kino, mubi, bfi_classics, dafilms, '35mm': mm35, izzy, filmin_pt, arrow, mhz_choice, netflix, hulu, azbyka, tubi, kanopy };

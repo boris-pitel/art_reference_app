@@ -34,7 +34,7 @@ let lastResultQuery='',lastResultTotal=0;
 let libraryAccount='',libraryReady=false;
 function el(tag, text, className) { const node = document.createElement(tag); if (text != null) node.textContent = text; if (className) node.className = className; return node; }
 function safeUrl(value) { try { const url = new URL(value); return ['https:','http:'].includes(url.protocol) ? url.href : null; } catch { return null; } }
-function accessLabel(option){const labels={subscription:'Subscription',rent:'Rent',buy:'Buy',channel_subscription:'Extra subscription',free:'Free',ads:'Free with ads'};const name=option.providerName||'';return `${option.countryCode} · ${option.accessType==='subscription'&&/^Amazon Prime Video/.test(name)?'Included with Prime':labels[option.accessType]||option.accessType} — ${name}`;}
+function accessLabel(option){const labels={subscription:'Subscription',rent:'Rent',buy:'Buy',channel_subscription:'Extra subscription',free:'Free',ads:'Free with ads'};const name=option.providerName||'';return `${option.countryCode} · ${option.accessType==='subscription'&&/^Amazon Prime Video/.test(name)?'Included with Prime':name==='Kanopy'?'Free with a participating library card':labels[option.accessType]||option.accessType} — ${name}`;}
 function image(url, title) {
   const wrap = el('div',null,'art');
   const fallback = el('span',title,'placeholder'); fallback.setAttribute('aria-hidden','true'); wrap.append(fallback);
@@ -825,6 +825,7 @@ const providerDescriptions={
  filmin_pt:'Portuguese streaming service with films, series and short films.',
  izzy:'Israeli films, television series and documentaries.',
  kino:'Kino Lorber arthouse films, international and independent features, restored classics and documentaries.',
+ kanopy:'Free streaming with a card from a participating US library or university. Kino Lantern lists a small hand-picked selection, not the full Kanopy catalogue.',
  klassiki:'Cinema from Eastern Europe, the Caucasus and Central Asia.',
  mhz_choice:'International television, especially crime, mystery and drama series, alongside films.',
  mubi:'Hand-picked international cinema, from established filmmakers to emerging voices.'

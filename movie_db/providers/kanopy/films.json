@@ -1,0 +1,40 @@
+[
+ {
+  "kanopyId": "justwatch-328998",
+  "tmdbId": 176403,
+  "title": "In Bloom",
+  "year": 2013,
+  "cast": "Lika Babluani; Mariam Bokeria; Zurab Gogaladze",
+  "runtimeMinutes": 102,
+  "posterUrl": "https://image.tmdb.org/t/p/w500/6Ucyadob71SE8SOykIuFDunPWrc.jpg",
+  "description": "Tbilisi, 1992. Eka and Natia, best friends of fourteen, come of age in a newly independent Georgia shaken by war and lawlessness, where girls are still expected to marry early and keep quiet.",
+  "director": "Nana Ekvtimishvili; Simon Groß",
+  "country": "Georgia / Germany / France",
+  "genres": [
+   "Drama"
+  ],
+  "spokenLanguages": [
+   "Georgian"
+  ],
+  "checkedAt": "2026-12-16T12:00:00.000Z"
+ },
+ {
+  "kanopyId": "justwatch-14277420",
+  "tmdbId": 432226,
+  "title": "My Happy Family",
+  "year": 2017,
+  "cast": "Ia Shugliashvili; Merab Ninidze; Berta Khapava; Tsisia Qumsashvili",
+  "runtimeMinutes": 119,
+  "posterUrl": "https://image.tmdb.org/t/p/w500/9WZunVcyXKINaRNHVY3JyB4ZJB9.jpg",
+  "description": "On her 52nd birthday, a Tbilisi schoolteacher who shares a crowded flat with three generations of her family announces that she is moving out to live alone, to the bewilderment of everyone around her.",
+  "director": "Nana Ekvtimishvili; Simon Groß",
+  "country": "Georgia / Germany / France",
+  "genres": [
+   "Drama"
+  ],
+  "spokenLanguages": [
+   "Georgian"
+  ],
+  "checkedAt": "2026-12-16T12:00:00.000Z"
+ }
+]
