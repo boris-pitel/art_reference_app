@@ -9,6 +9,8 @@ import {readAnthologies,withAnthologyGenre} from './anthologies.js';
 import {searchText,movieGenres,movieSpokenLanguages,directorIndex,actorIndex,directorNames,directorKey,compareMovies,countryName,productionCountries,displayDirectors,providerIds} from '../public/catalogue.js';
 import {styles,styleDirectors,styleWorkEligible} from '../public/styles.js';
 const styleKeys=new Set(styles.flatMap(styleDirectors).map(directorKey));
+// The panel shows only its own directors. Sending everyone's count made each page over 1 MB.
+const keysByStyle=new Map(styles.map(style=>[style.id,new Set(styleDirectors(style).map(directorKey))]));
 // General members never see the home library, so it does not exist as a provider for them either.
 const publicProviders=providers=>providers.filter(provider=>provider.id!==synologyProvider.id);
 const withoutHomeLibrary=params=>{
@@ -85,7 +87,7 @@ export function createBrowserCatalogue(db,{actorCachePath}={}){
    const plotFirst=params.has('ids')?params.get('plotFirst'):null;
    const key=JSON.stringify([filters,sort,params.get('ids'),plotFirst,preserveIdsOrder,homeLibrary,filters.list?[...saved].sort((a,b)=>a-b):null]);let result=queries.get(key);
    if(!result){const baseParams=new URLSearchParams(params);baseParams.delete('style');baseParams.delete('styleDirectors');const base=eligible(baseParams,saved,{homeLibrary}).filter(m=>styleWorkEligible(m,filters.style));
-    const counts=filters.style?directorCounts(base,state.groups.workId):{};
+    const counts=filters.style?directorCounts(base,state.groups.workId,keysByStyle.get(filters.style)??styleKeys):{};
     let rows=filters.style?filterMovies(base,{style:filters.style,styleDirectors:filters.styleDirectors},saved,state.indexes):base;
     if(preserveIdsOrder&&params.has('ids')&&sort==='title'){const positions=new Map(params.get('ids').split(',').map((id,index)=>[Number(id),index]));rows.sort((a,b)=>positions.get(a.id)-positions.get(b.id));}else rows.sort((a,b)=>compareMovies(a,b,sort)||a.id-b.id);
     if(plotFirst){

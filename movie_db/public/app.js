@@ -56,7 +56,13 @@ async function frameFetch(url, options, { background = false, read } = {}) {
       if(response.status===401){try{const config=await (await fetch('/api/auth/config',{redirect:'manual'})).json();if(config.mode==='frame'){location.assign('/login?next='+encodeURIComponent(location.pathname+location.search));}}catch{}}
       throw new Error('Please reload this page and sign in to Kino Lantern again.');
     }
-    return read ? read(response) : response;
+    if (!read) return response;
+    try { return await read(response); }
+    catch (error) {
+      // The answer started but was cut off on the way; browsers word this as "Failed to fetch" or "network error".
+      if (error.name === 'TypeError') throw new Error('The answer from Kino Lantern was interrupted. Please try again.');
+      throw error;
+    }
   };
   return background ? request() : trackFrameActivity(request);
 }

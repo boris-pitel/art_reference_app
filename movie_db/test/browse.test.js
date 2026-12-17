@@ -29,7 +29,7 @@ test('browse pages preserve filters, semantic order, empty matches and watchlist
  assert.equal(browser.browse(new URLSearchParams({ids:''})).total,0);
  assert.equal(browser.browse(new URLSearchParams({list:'to-watch'}),new Set(ids)).total,2);
  assert.equal(browser.browse(new URLSearchParams({list:'to-watch'}),new Set(ids.slice(0,1))).total,1);
- const style=browser.browse(new URLSearchParams({style:'french-new-wave',styleDirectors:'none'}));assert.equal(style.total,0);assert.equal(style.styleCounts.rogervadim,30);
+ const style=browser.browse(new URLSearchParams({style:'french-new-wave',styleDirectors:'none'}));assert.equal(style.total,0);assert.equal(style.styleCounts.rogervadim,30);assert.deepEqual(Object.keys(style.styleCounts),['rogervadim']);
  assert.deepEqual(browser.people('director','vadim'),['Roger Vadim']);assert.equal(browser.meta().total,60);
  }finally{db.close();}
 });
