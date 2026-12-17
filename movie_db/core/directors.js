@@ -53,7 +53,51 @@ export function syncDirectors(db,{transaction=true}={}){
  }catch(error){if(transaction)db.exec('ROLLBACK');throw error;}
 }
 
+// Counts single-letter slips (missing, extra, wrong or swapped neighbours); stops once the limit is passed.
+function spellingDistance(a,b,limit){
+ if(Math.abs(a.length-b.length)>limit)return limit+1;
+ let before=[],previous=Array.from({length:b.length+1},(_,i)=>i);
+ for(let i=1;i<=a.length;i++){
+  const row=[i];let best=i;
+  for(let j=1;j<=b.length;j++){
+   let value=Math.min(previous[j]+1,row[j-1]+1,previous[j-1]+(a[i-1]===b[j-1]?0:1));
+   if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])value=Math.min(value,before[j-2]+1);
+   row.push(value);if(value<best)best=value;
+  }
+  if(best>limit)return limit+1;
+  before=previous;previous=row;
+ }
+ return previous[b.length];
+}
+
+// Directors whose name or surname is a slip away from the query, such as Chkeidze for Chkheidze.
+// Short names are left alone: one letter there is usually a different person.
+function closestDirectors(db,key){
+ if(key.length<6)return [];
+ const limit=key.length<9?1:2,found=new Map();let best=limit;
+ const terms=db.prepare(`SELECT t.term,d.id,d.name,d.movie_count FROM director_search_terms t JOIN directors d ON d.id=t.director_id
+  WHERE t.term>=? AND t.term<? AND length(t.term) BETWEEN ? AND ? AND d.movie_count>0`).all(key[0],key[0]+'\u{10ffff}',key.length-limit,key.length+limit);
+ for(const row of terms){
+  const distance=spellingDistance(key,row.term,best);if(distance>best)continue;
+  if(distance<best){best=distance;found.clear();}
+  found.set(row.id,row);
+ }
+ return [...found.values()].sort((a,b)=>b.movie_count-a.movie_count||a.name.localeCompare(b.name)).slice(0,8);
+}
+
+// Only for a name that matches nobody as typed.
+export function correctedDirectorMovieIds(db,query){
+ if(matchingDirectors(db,query).length)return null;
+ const people=closestDirectors(db,directorKey(query));if(!people.length)return null;
+ return new Set(db.prepare('SELECT movie_id FROM movie_directors WHERE director_id IN (SELECT value FROM json_each(?))').all(JSON.stringify(people.map(p=>p.id))).map(r=>r.movie_id));
+}
+
 export function directorSuggestions(db,query){
+ const names=matchingDirectors(db,query);
+ return names.length?names:closestDirectors(db,directorKey(query)).map(row=>row.name);
+}
+
+function matchingDirectors(db,query){
  const key=directorKey(query),rawKey=directorWords(query).join('');if(!key)return [];
  syncDirectors(db);
  const rows=db.prepare(`SELECT d.id,d.name,d.name_key,d.movie_count FROM directors d JOIN

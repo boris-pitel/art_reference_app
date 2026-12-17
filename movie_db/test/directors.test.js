@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {DatabaseSync} from 'node:sqlite';import {mkdtempSync,rmSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';
-import {ensureDirectors,syncDirectors,directorSuggestions} from '../core/directors.js';
+import {ensureDirectors,syncDirectors,directorSuggestions,correctedDirectorMovieIds} from '../core/directors.js';
 
 test('director migration preserves credits, normalizes variants, handles joint credits and is repeatable',()=>{
  const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON;CREATE TABLE movies(id INTEGER PRIMARY KEY,title TEXT,director TEXT)');
@@ -21,4 +21,16 @@ test('external edits, rollback and deletion keep director links and counts corre
  external.exec("UPDATE movies SET director='Ingmar Bergman; Agnès Varda' WHERE id=1");assert.deepEqual(directorSuggestions(db,'wajda'),[]);assert.deepEqual(directorSuggestions(db,'berg'),['Ingmar Bergman']);assert.equal(db.prepare('SELECT COUNT(*) AS n FROM movie_directors').get().n,2);
  external.exec('DELETE FROM movies WHERE id=1');assert.equal(db.prepare('SELECT COUNT(*) AS n FROM movie_directors').get().n,0);assert.deepEqual(directorSuggestions(db,'berg'),[]);assert.ok(db.prepare('SELECT movie_count FROM directors').all().every(r=>r.movie_count===0));
  }finally{external.close();db.close();rmSync(folder,{recursive:true,force:true});}
+});
+
+test('a misspelled director name finds the closest director, but short and unrelated names do not',()=>{
+ const db=new DatabaseSync(':memory:');db.exec('CREATE TABLE movies(id INTEGER PRIMARY KEY,title TEXT,director TEXT)');
+ const add=db.prepare('INSERT INTO movies VALUES(?,?,?)');['Rezo Chkheidze','Tengiz Abuladze; Rezo Chkheidze','Nana Chkheidze','Ang Lee','Martin Scorsese'].forEach((credit,i)=>add.run(i+1,'Film '+i,credit));
+ try{ensureDirectors(db);
+  assert.deepEqual(directorSuggestions(db,'Rezo Chkeidze'),['Rezo Chkheidze']);assert.deepEqual(directorSuggestions(db,'Scorcese'),['Martin Scorsese']);
+  assert.deepEqual(directorSuggestions(db,'Chkeidze'),['Rezo Chkheidze','Nana Chkheidze']);
+  assert.deepEqual([...correctedDirectorMovieIds(db,'Rezo Chkeidze')].sort(),[1,2]);
+  assert.equal(correctedDirectorMovieIds(db,'Rezo Chkheidze'),null);assert.equal(correctedDirectorMovieIds(db,'Chkh'),null);
+  assert.deepEqual(directorSuggestions(db,'Leo'),[]);assert.deepEqual(directorSuggestions(db,'Completely Different'),[]);
+ }finally{db.close();}
 });

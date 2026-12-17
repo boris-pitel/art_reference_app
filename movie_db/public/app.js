@@ -189,6 +189,7 @@ async function fetchPage(more,sequence){
   else if(smartPhase==='error'){$('empty').querySelector('h3').textContent='Search could not finish';$('empty').querySelector('p').textContent='Try Search my catalog again, or clear your description to browse the collection.';}
   else if(smartPhase==='complete'&&!rows.length){$('empty').querySelector('h3').textContent='No matches found';$('empty').querySelector('p').textContent='Try another description or change your filters.';}
   $('empty').hidden = smartBusy || data.total !== 0; if(!more)$('grid').replaceChildren();
+  suggestDirectors($('empty').hidden||$('list').value?'':query,sequence);
   for (const movie of rows) {
     const card = el('button',null,'card'); card.type = 'button'; card.setAttribute('aria-label',`View ${movie.title}`);
     const art = image(movie.poster_url,movie.title); art.append(el('span',movie.providers.map(p => p.name).join(' · '),'badge'));if(watched.has(movie.workId??movie.id))art.append(el('span','✓ Watched','watched-badge'));
@@ -771,6 +772,16 @@ async function changeCatalogueList(){
 }
 $('list').addEventListener('change',changeCatalogueList);
 
+// The title box looks only at titles, so a director's name typed there would otherwise lead nowhere.
+async function suggestDirectors(query,sequence){
+ const box=$('empty-directors');box.hidden=true;box.replaceChildren();if(query.length<3)return;
+ let names;try{const response=await frameFetch('/api/people?'+new URLSearchParams({kind:'director',q:query}));if(!response.ok)return;names=(await response.json()).names.slice(0,4);}catch{return;}
+ if(sequence!==browseSequence||!names.length)return;
+ box.append(el('p','Looking for a director?'));
+ for(const name of names){const button=el('button','Films by '+name);button.type='button';button.onclick=()=>browseDirector(name);box.append(button,' ');}
+ box.hidden=false;
+}
+
 function browseDirector(name){
  navigation?.push();
  $('exclude-documentaries').checked=false;
@@ -884,6 +895,7 @@ function restoreView(view){
  detailHistory.restore(view.detailTrail);$('grid').replaceChildren(...view.grid);$('style-directors').replaceChildren(...view.styleNodes);$('style-directors').hidden=view.styleHidden;$('detail-content').replaceChildren(...view.details);
  updatePlotSections();
  for(const [id,props]of Object.entries(view.properties)){const node=$(id);node.hidden=props.hidden;if(props.disabled!==undefined)node.disabled=props.disabled;if(props.text!==undefined)node.textContent=props.text;}
+ $('empty-directors').hidden=true;$('empty-directors').replaceChildren();
  $('empty').querySelector('h3').textContent=view.emptyTitle;$('empty').querySelector('p').textContent=view.emptyText;
  if(view.detailsOpen){if(!$('details').open)$('details').showModal();}else if($('details').open)$('details').close();
  $('categories-content').replaceChildren(...view.categoriesNodes);if(view.categoriesOpen){if(!$('categories-dialog').open)$('categories-dialog').showModal();}else if($('categories-dialog').open)$('categories-dialog').close();

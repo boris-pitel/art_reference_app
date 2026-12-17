@@ -1,4 +1,4 @@
-import {directorSuggestions,directorMovieIds} from './directors.js';
+import {directorSuggestions,directorMovieIds,correctedDirectorMovieIds} from './directors.js';
 import {createActorSearch} from './actor-search.js';
 import {literaryMovieIds} from './literary-authors.js';
 import {ratingsForWork} from './ratings.js';
@@ -73,7 +73,7 @@ export function createBrowserCatalogue(db,{actorCachePath}={}){
   let candidates=homeLibrary?state.movies:state.publicMovies;
   if(params.has('ids')){const ids=new Set(params.get('ids').split(',').filter(Boolean).map(Number));candidates=candidates.filter(m=>ids.has(m.id));}
   if(filters.author){const ids=literaryMovieIds(db,filters.author),works=new Set([...ids].map(state.groups.workId));candidates=candidates.filter(m=>works.has(state.groups.workId(m.id)));}
-  if(filters.director){const ids=directorMovieIds(db,filters.director);if(ids){candidates=params.has('ids')?candidates.filter(m=>ids.has(m.id)):[...ids].map(id=>state.byId.get(id)).filter(movie=>movie&&(homeLibrary||state.listed(movie.id)));filters.director='';}}
+  if(filters.director){const ids=directorMovieIds(db,filters.director)??correctedDirectorMovieIds(db,filters.director);if(ids){candidates=params.has('ids')?candidates.filter(m=>ids.has(m.id)):[...ids].map(id=>state.byId.get(id)).filter(movie=>movie&&(homeLibrary||state.listed(movie.id)));filters.director='';}}
   if(filters.actor){const ids=state.actorSearch.movieIds(filters.actor);candidates=candidates.filter(m=>ids.has(m.id));filters.actor='';}
   if(filters.list)saved=new Set([...saved].flatMap(state.groups.members));
   return filterMovies(candidates,filters,saved,state.indexes);
