@@ -34,6 +34,7 @@ install -m 644 /tmp/frame-gateway.conf /etc/nginx/sites-available/frame-gateway
 install -m 644 /tmp/frame-headers.conf /etc/nginx/frame-headers.conf
 ln -sfn /etc/nginx/sites-available/frame-gateway /etc/nginx/sites-enabled/frame-gateway
 rm -f /etc/nginx/sites-enabled/default
+install -d -m 755 /var/lib/frame-media
 install -m 644 /tmp/frame-media.conf /etc/frame-gateway/media.conf
 install -m 644 /tmp/frame-media.service /etc/systemd/system/frame-media.service
 install -m 755 /tmp/frame-quota.py /usr/local/sbin/frame-quota
