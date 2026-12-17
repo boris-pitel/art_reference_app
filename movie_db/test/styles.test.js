@@ -21,6 +21,6 @@ test('Georgian cinema lists each director once, with notes, under every catalogu
  assert.equal(names.length,23);
  assert.equal(new Set(names.map(directorKey)).size,23);
  assert.deepEqual(Object.keys(style.directorNotes),names);
- for(const director of ['Eldar Shengalaia','Aleksandre Koberidze','Salome Jashi','Georgi Daneliya','Sergei Paradjanov','Nikolai Shengelaia','Eldar Shengelaia and Tamaz Meliava','Nana Ekvtimishvili & Simon Groß'])assert.equal(matchesStyle({id:1,director},'georgian-cinema',''),true,director);
+ for(const director of ['Eldar Shengalaia','Aleksandre Koberidze','Salome Jashi','Georgi Daneliya','Sergei Paradjanov','Nikolai Shengelaia','Eldar Shengelaia and Tamaz Meliava','Nana Ekvtimishvili & Simon Groß','Данелия Георгий, Таланкин Игорь','Калатозов Михаил','Сахаров Алексей, Шенгелая Эльдар'])assert.equal(matchesStyle({id:1,director},'georgian-cinema',''),true,director);
  assert.equal(matchesStyle({id:1,director:'Levan Akin'},'georgian-cinema',''),false);
 });

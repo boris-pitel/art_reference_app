@@ -1,6 +1,6 @@
 import {directorNames,directorKey,directorIndex,searchText,directorWords,directorTermWords} from '../public/catalogue.js';
 // Version 2 keys merge romanization variants (Andrey/Andrei); a lower stored version rebuilds the index once.
-const DIRECTOR_KEY_VERSION=3;
+const DIRECTOR_KEY_VERSION=4;
 
 // Raw provider credits remain in movies.director. SQL-only triggers also catch
 // edits made by enrichment scripts using their own SQLite connections.
