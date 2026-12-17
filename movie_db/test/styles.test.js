@@ -18,9 +18,9 @@ test('style directors support accents, co-directors, subsets and empty selection
 });
 test('Georgian cinema lists each director once, with notes, under every catalogue spelling',()=>{
  const style=styles.find(s=>s.id==='georgian-cinema'),names=styleDirectors(style);
- assert.equal(names.length,23);
- assert.equal(new Set(names.map(directorKey)).size,23);
+ assert.equal(names.length,22);
+ assert.equal(new Set(names.map(directorKey)).size,22);
  assert.deepEqual(Object.keys(style.directorNotes),names);
- for(const director of ['Eldar Shengalaia','Aleksandre Koberidze','Salome Jashi','Georgi Daneliya','Sergei Paradjanov','Nikolai Shengelaia','Eldar Shengelaia and Tamaz Meliava','Nana Ekvtimishvili & Simon Groß','Данелия Георгий, Таланкин Игорь','Калатозов Михаил','Сахаров Алексей, Шенгелая Эльдар'])assert.equal(matchesStyle({id:1,director},'georgian-cinema',''),true,director);
+ for(const director of ['Eldar Shengalaia','Aleksandre Koberidze','Salome Jashi','Georgi Daneliya','Sergei Paradjanov','Eldar Shengelaia and Tamaz Meliava','Nana Ekvtimishvili & Simon Groß','Данелия Георгий, Таланкин Игорь','Калатозов Михаил','Сахаров Алексей, Шенгелая Эльдар'])assert.equal(matchesStyle({id:1,director},'georgian-cinema',''),true,director);
  assert.equal(matchesStyle({id:1,director:'Levan Akin'},'georgian-cinema',''),false);
 });

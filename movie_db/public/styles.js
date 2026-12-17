@@ -39,12 +39,11 @@ export const styles = [
   'Wojciech Smarzowski':['Polish society and history','Rose']
  }},
  {id:'georgian-cinema',name:'Georgian cinema',description:'Essential Georgian directors, from silent satire and Soviet-era poetry to today’s festival favorites. Explore their careers, including films made abroad.',sources:[['BFI guide','https://www.bfi.org.uk/lists/10-great-georgian-films'],['Smithsonian: Discovering Georgian Cinema','https://asia-archive.si.edu/discovering-georgian-cinema/']],groups:[
- ['Masters of Georgian cinema',['Kote Mikaberidze','Nikoloz Shengelaia','Tengiz Abuladze','Rezo Chkheidze','Otar Iosseliani','Eldar Shengelaia','Giorgi Shengelaia','Lana Gogoberidze','Mikheil Kobakhidze','Merab Kokochashvili','Aleksandre Rekhviashvili','Irakli Kvirikadze']],
+ ['Masters of Georgian cinema',['Kote Mikaberidze','Tengiz Abuladze','Rezo Chkheidze','Otar Iosseliani','Eldar Shengelaia','Giorgi Shengelaia','Lana Gogoberidze','Mikheil Kobakhidze','Merab Kokochashvili','Aleksandre Rekhviashvili','Irakli Kvirikadze']],
  ['Contemporary voices',['George Ovashvili','Zaza Urushadze','Nana Ekvtimishvili','Levan Koguashvili','Salomé Jashi','Dea Kulumbegashvili','Alexandre Koberidze','Elene Naveriani']],
  ['Georgian roots, wider careers',['Mikhail Kalatozov','Sergei Parajanov','Georgiy Daneliya']]],
  directorNotes:{
   'Kote Mikaberidze':['Bold silent satire','My Grandmother'],
-  'Nikoloz Shengelaia':['Founder of a film family','Eliso'],
   'Tengiz Abuladze':['Parables of conscience and power','Repentance'],
   'Rezo Chkheidze':['Humane stories of ordinary people','Father of a Soldier'],
   'Otar Iosseliani':['Wry, musical comedies of everyday life','Falling Leaves'],
