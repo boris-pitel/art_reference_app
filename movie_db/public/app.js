@@ -135,9 +135,11 @@ async function load() {
     if (!$('sort').value) $('sort').value = 'title';
     styleSelection=params.get('styleDirectors')||'';
     renderStyleDirectors();
-    setIntelligentSearchOpen(['description','catalog-plot'].includes(section)?section:false);
+    const openView=section==='catalog-plot'&&canIdentify&&!hasQuotedDialogue($('isearch').value)?'description':section;
+    setIntelligentSearchOpen(['description','catalog-plot'].includes(openView)?openView:false);
     libraryReady=true;
     if (searchView==='catalog-plot'&&$('isearch').value.trim()) runIntelligentSearch();
+    else if (searchView==='description'&&section==='catalog-plot'&&$('isearch').value.trim()) runFilmIdentification();
     else render();
     if (/^\d+$/.test(params.get('movie') || '')) showDetails(Number(params.get('movie')),{restoring:true});
   } catch (error) { $('frame-startup')?.remove(); $('error').hidden = false; $('error-message').textContent = error.message; $('results').textContent = 'Collection unavailable'; }
@@ -512,7 +514,9 @@ async function toggleWatch(id,title,kind='watchlist') {
 function personalList(kind){return kind==='recommendations'?{set:recommendations,busy:recommendationBusy,label:'My recommendations'}:kind==='watched'?{set:watched,busy:watchedBusy,label:'Watched'}:{set:watchlist,busy:watchBusy,label:'Favorites'};}
 function selectedListKind(){return {'to-watch':'watchlist',recommendations:'recommendations',watched:'watched'}[$('list').value];}
 let smartTimer;
-let searchView=false,canIdentify=false;
+let searchView=false,canIdentify=false,fallbackNote='';
+// A line in double quotes is searched in subtitles; anything else is a description for the AI.
+const hasQuotedDialogue=value=>/"[^"\n]*[\p{L}\p{N}][^"\n]*"|“[^”\n]*[\p{L}\p{N}][^”\n]*”/u.test(String(value));
 let identifySignature='',identifyBusy=false,identifyQueued='',identifyRevision=0;
 function intelligentParams(){
  const params=new URLSearchParams({q:$('isearch').value.trim()});
@@ -563,9 +567,9 @@ async function runFilmIdentification(){
  try{
   const {response,data}=await frameSearchResponse('/api/isearch?'+params,{method:'POST',headers:{'Content-Type':'application/json'}});
   if(!isCurrent())return;
-  if(!response.ok)throw new Error(data.error||'Could not identify the film.');
+  if(!response.ok)throw Object.assign(new Error(data.error||'Could not identify the film.'),{status:response.status});
   if(data.outOfScope){status.textContent='This search is for films and series. Try a title, a scene, or a film-related clue.';return;}
-  const labels={match:'In Kino Lantern',ambiguous:'Multiple catalog entries',unmatched:'No verified catalog match',filtered:'In Kino Lantern, outside the selected filters'};
+  const labels={match:'In Kino Lantern',ambiguous:'Multiple catalog entries',unmatched:'Not in Kino Lantern',filtered:'In Kino Lantern, outside the selected filters'};
   const ordered=[
    ...data.guesses.filter(guess=>guess.catalogStatus==='match'),
    ...data.guesses.filter(guess=>guess.catalogStatus==='filtered'),
@@ -591,8 +595,9 @@ async function runFilmIdentification(){
    }
    return row;
   }));
-  status.textContent=data.guesses.length?'AI title suggestions':'No likely title found.';
- }catch(error){if(isCurrent()){identifySignature='';status.textContent=error.message;}}
+  const found=data.guesses.some(guess=>guess.movieId);
+  status.textContent=!data.guesses.length?'No likely title found.':found?'AI title suggestions':(data.guesses.length===1?'The AI recognized this film, but it is not in Kino Lantern.':'The AI suggests these films, but none of them is in Kino Lantern.');
+ }catch(error){if(isCurrent()){identifySignature='';status.textContent=error.message;if([429,502,503].includes(error.status))searchByPlotInstead(error.message);}}
  finally{
   identifyBusy=false;
   const queued=identifyQueued;
@@ -678,7 +683,7 @@ async function runIntelligentSearch(){
   smartResults=data.results;smartPhase='complete';
   resetPickExplanations(data.canExplain?params.toString():null);
   resetPlotMatches(data.canCheckPlots?params.toString():null);
-  $('intelligent-status').textContent=(data.translatedQuery?'Searched in English: “'+(data.interpretation?.corrections?.length?data.interpretation.searchQuery:data.translatedQuery)+'”. ':data.translationFailed?'Plot search understands English best, and translation is unavailable right now, so these results may not fit. ':data.interpretation?.corrections?.length?'Searching as: “'+data.interpretation.searchQuery+'”. ':'')+(data.interpretation?.person?(data.results.length?'Name matches in indexed titles, descriptions or credits. ':'No indexed title, description or credit matches this name with these filters. '):data.interpretation?.dialogue?(data.results.length?'Matches to quoted dialogue in indexed subtitles. ':'No matching dialogue in indexed subtitles with these filters. Try a longer quote or remove quotes to search the story. '):(data.results.length ? 'Closest matches by meaning. ' : 'No close matches in the current selection. '))+(data.interpretation?.countries?.length?'Country preference: '+data.interpretation.countries.join(', ')+'. ':'')+'Your filters apply; clear them to search more titles.'+(data.interpretation?.person?'':' Matches are suggestions, not confirmed scenes.');
+  $('intelligent-status').textContent=(fallbackNote?fallbackNote+' ':'')+(data.translatedQuery?'Searched in English: “'+(data.interpretation?.corrections?.length?data.interpretation.searchQuery:data.translatedQuery)+'”. ':data.translationFailed?'Plot search understands English best, and translation is unavailable right now, so these results may not fit. ':data.interpretation?.corrections?.length?'Searching as: “'+data.interpretation.searchQuery+'”. ':'')+(data.interpretation?.person?(data.results.length?'Name matches in indexed titles, descriptions or credits. ':'No indexed title, description or credit matches this name with these filters. '):data.interpretation?.dialogue?(data.results.length?'Matches to quoted dialogue in indexed subtitles. ':'No matching dialogue in indexed subtitles with these filters. Try a longer quote or remove quotes to search the story. '):(data.results.length ? 'Closest matches by meaning. ' : 'No close matches in the current selection. '))+(data.interpretation?.countries?.length?'Country preference: '+data.interpretation.countries.join(', ')+'. ':'')+'Your filters apply; clear them to search more titles.'+(data.interpretation?.person?'':' Matches are suggestions, not confirmed scenes.');
   return sequence;
  }catch(error){if(sequence!==smartSequence||error.name==='AbortError')return;smartResults=[];smartPhase='error';$('intelligent-status').textContent=error.message;}
  finally{if(sequence===smartSequence){smartBusy=false;$('intelligent-submit').disabled=false;render();}}
@@ -691,11 +696,26 @@ async function searchCatalogByPlot(){
   if(sequence===smartSequence&&plotParams===intelligentParams().toString())await $('check-plots').onclick();
  });
 }
-function submitFilmSearch(){
- if(searchView==='description')return runFilmIdentification();
- if(searchView==='catalog-plot')return searchCatalogByPlot();
+function switchFilmSearch(view){
+ if(searchView===view)return;
+ if(view==='description'){clearTimeout(smartTimer);smartSequence++;smartController?.abort();smartResults=null;smartPhase='idle';smartBusy=false;resetPickExplanations();resetPlotMatches();$('intelligent-status').hidden=true;}
+ else resetIdentification();
+ setIntelligentSearchOpen(view);render();
 }
-$('intelligent-submit').onclick=searchCatalogByPlot;
+// When the AI cannot answer (daily limit, service down), the catalogue is searched by plot so the box never just fails.
+function searchByPlotInstead(reason){
+ fallbackNote=reason+' Showing the closest plot matches from the catalogue instead.';
+ switchFilmSearch('catalog-plot');return searchCatalogByPlot();
+}
+function submitFilmSearch(){
+ if(!searchView)return;
+ fallbackNote='';
+ const quoted=hasQuotedDialogue($('isearch').value),view=quoted||!canIdentify?'catalog-plot':'description';
+ if(!quoted&&!canIdentify)fallbackNote='AI film search is unavailable right now. Showing the closest plot matches from the catalogue instead.';
+ switchFilmSearch(view);
+ return view==='description'?runFilmIdentification():searchCatalogByPlot();
+}
+$('intelligent-submit').onclick=submitFilmSearch;
 $('intelligent-form').onsubmit=event=>{event.preventDefault();submitFilmSearch();};
 $('intelligent-clear').onclick=()=>clearIntelligentSearch();
 $('exclude-documentaries').addEventListener('change',()=>{render();if(smartResults||smartBusy)scheduleIntelligentSearch();});
@@ -712,9 +732,9 @@ $('isearch').addEventListener('input',()=>{
 
 function updateLibraryTab(){
  const list=$('list').value;
- const active=searchView==='description'?'description':!searchView&&['to-watch','recommendations','watched'].includes(list)?list:'browse';
+ const active=searchView==='description'||searchView==='catalog-plot'?'description':!searchView&&['to-watch','recommendations','watched'].includes(list)?list:'browse';
  const headings={browse:'Find your next film.',description:'Find a film by description','to-watch':'Favorites',recommendations:'Recommendations',watched:'Watched'};
- $('library-heading').textContent=searchView==='catalog-plot'?'Search catalog by plot or dialogue':headings[active];
+ $('library-heading').textContent=headings[active];
  document.title=active==='browse'&&!searchView?'Kino Lantern — Your movie library':'Kino Lantern — '+$('library-heading').textContent;
  for(const id of Object.keys(headings)){
   if(id===active)$('tab-'+id).setAttribute('aria-current','page');
@@ -728,9 +748,9 @@ function setIntelligentSearchOpen(view) {
  $('intelligent-form').hidden=!view;
  $('identify-film-controls').hidden=$('identify-film-output').hidden=!ai||!canIdentify;
  $('identify-unavailable').hidden=!ai||canIdentify;
- $('intelligent-help').hidden=$('catalog-search-controls').hidden=!catalog;
- for(const [id,mode] of [['mode-title',false],['mode-plot','catalog-plot'],['mode-ai','description']]){
-  if((view||false)===mode)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');
+ $('intelligent-help').hidden=!view;$('catalog-search-controls').hidden=true;
+ for(const [id,mode] of [['mode-title',false],['mode-ai','description']]){
+  if((view==='catalog-plot'?'description':view||false)===mode)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');
  }
  // The story search replaces the title box; keep the box if a title filter is still applied so it stays visible.
  $('title-search-row').hidden=catalog&&!$('search').value.trim();

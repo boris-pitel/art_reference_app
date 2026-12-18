@@ -20,14 +20,14 @@
   <div class="browse-heading">
     <div><p class="eyebrow">THE FILM LIBRARY</p><h1 id="library-heading">Find your next film.</h1></div>
   </div>
-  <nav class="search-modes" aria-label="Search by"><a id="mode-title" href="/">Titles</a><a id="mode-plot" href="/?view=catalog-plot">Plot &amp; dialogue</a><a id="mode-ai" href="/?view=description">Ask AI</a></nav>
+  <nav class="search-modes" aria-label="Search by"><a id="mode-title" href="/">Titles</a><a id="mode-ai" href="/?view=description">Ask AI</a></nav>
 <form id="intelligent-form" class="intelligent-form" hidden>
   <label for="isearch">What do you remember?</label>
   <div class="intelligent-input">
     <textarea id="isearch" name="movie-description" rows="2" maxlength="600" autocomplete="off" enterkeyhint="search" placeholder="Two musicians witness a mob killing and disguise themselves to join a band" aria-describedby="intelligent-help"></textarea>
     <button type="button" id="intelligent-clear" class="text-button" hidden>Clear</button>
   </div>
-  <p id="intelligent-help" hidden>Use double quotes to search for exact dialogue in indexed subtitles.</p>
+  <p id="intelligent-help" hidden>Describe the story, or put a line you remember in double quotes to search the subtitles for it.</p>
   <p id="identify-unavailable" role="status" hidden>AI film search is unavailable.</p>
   <div id="identify-film-controls" hidden>
     <p><strong>Press Enter to ask AI for titles.</strong> Kino Lantern sends your clue and film filters to OpenAI.

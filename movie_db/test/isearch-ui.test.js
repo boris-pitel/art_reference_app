@@ -12,13 +12,14 @@ function setup(fetcher){
  const source=app.split('let smartTimer;')[1].split('styles.forEach(style=>')[0];
  vm.runInNewContext(request+'let smartTimer;'+source+'\ncanIdentify=true;setIntelligentSearchOpen("description");',context);return {context,nodes,events,history};
 }
-test('the AI tab and catalog plot view expose their own search controls',()=>{
+test('one search box: the AI controls show for descriptions and hide for quoted dialogue',()=>{
  const {context,nodes}=setup(()=>assert.fail('Changing tabs should not send a search request.'));
  assert.equal(nodes['catalog-search-controls'].hidden,true);
  assert.equal(nodes['identify-film-controls'].hidden,false);
  assert.equal(nodes['identify-film-output'].hidden,false);
+ assert.equal(nodes['intelligent-help'].hidden,false);
  context.setIntelligentSearchOpen('catalog-plot');
- assert.equal(nodes['catalog-search-controls'].hidden,false);
+ assert.equal(nodes['catalog-search-controls'].hidden,true);
  assert.equal(nodes['identify-film-controls'].hidden,true);
  assert.equal(nodes['identify-film-output'].hidden,true);
 });
@@ -87,19 +88,20 @@ test('an unrelated question shows film-search guidance instead of suggestions',a
  assert.match(nodes['identify-film-status'].textContent,/This search is for films and series/);
 });
 
-test('plot fallback retrieves candidates and checks their plot evidence in one action',async()=>{
+test('a quoted line searches the catalogue and checks plot evidence in one action',async()=>{
  const requests=[];
  const {context,nodes}=setup(async(url,options)=>{
   const params=new URL(url,'http://frame.local').searchParams;
-  assert.equal(params.get('q'),'about painters');
+  assert.equal(params.get('q'),'"about painters"');
   assert.equal(params.has('maxResults'),false);
   requests.push(options.method==='POST'?'plot check':'catalog search');
   return {ok:true,json:async()=>options.method==='POST'
    ?{ids:[1],checked:1}:{results:[{id:1}],canCheckPlots:true}};
  });
  context.$('max-ai-results').value='7';
- context.setIntelligentSearchOpen('catalog-plot');
+ nodes.isearch.value='"about painters"';
  await nodes['intelligent-submit'].onclick();
+ assert.equal(nodes['identify-film-controls'].hidden,true);
  assert.deepEqual(requests,['catalog search','plot check']);
  assert.match(nodes['plot-check-status'].textContent,/Found plot evidence for 1 of 1/);
  assert.equal(context.smartPhase,'complete');
@@ -168,4 +170,25 @@ test('the preview opens a real Frame page in a separate tab with the hint',()=>{
  assert.equal(preview.searchParams.get('q'),'about painters');
  assert.equal(preview.searchParams.get('maxResults'),'4');
  assert.equal(target,'_blank');assert.equal(features,'noopener');
+});
+
+test('films the AI names that the catalogue lacks are marked Not in Kino Lantern',async()=>{
+ const {context,nodes}=setup(async()=>({ok:true,json:async()=>({guesses:[{title:'Cannibal Holocaust',year:1980,director:'Ruggero Deodato',catalogStatus:'unmatched'}]})}));
+ context.el=(tag,text)=>({tag,text,classList:{add(){}},children:[],append(...items){this.children.push(...items);}});
+ let rows;context.$('identify-film-results').replaceChildren=(...items)=>{rows=items;};
+ await context.runFilmIdentification();
+ assert.equal(rows[0].children[1].text,'Not in Kino Lantern');
+ assert.equal(nodes['identify-film-status'].textContent,'The AI recognized this film, but it is not in Kino Lantern.');
+});
+test('when the AI cannot answer, the same description is searched by plot instead',async()=>{
+ const requests=[];
+ const {context,nodes}=setup(async(url,options)=>{
+  requests.push(options?.method==='POST'?'identify':'plot');
+  return options?.method==='POST'?{ok:false,status:429,json:async()=>({error:'You have used today’s 512 AI requests. Please try again tomorrow.'})}:{ok:true,json:async()=>({results:[{id:1}]})};
+ });
+ await context.submitFilmSearch();
+ await new Promise(setImmediate);await new Promise(setImmediate);
+ assert.deepEqual(requests,['identify','plot']);
+ assert.equal(nodes['identify-film-controls'].hidden,true);
+ assert.match(nodes['intelligent-status'].textContent,/^You have used today’s 512 AI requests\. Please try again tomorrow\. Showing the closest plot matches/);
 });
