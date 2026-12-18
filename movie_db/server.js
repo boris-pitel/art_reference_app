@@ -23,6 +23,7 @@ import {checkPlotCandidates,plotCheckCandidates,prioritizeSupported} from './ise
 import {createCritiqueFinder,openCritiqueCache} from './core/critiques.js';
 import {readAnthologies,withAnthologyGenre} from './core/anthologies.js';
 import {requestDetails,movieFromPath,summarizeBody,moviesById} from './core/activity-details.js';
+import {createQueryTranslator,needsTranslation} from './isearch/translate-query.js';
 import {createFilmIdentifier,filmIdentificationPayload,matchIdentifiedFilms,renderIdentificationPreview} from './isearch/identify.js';
 import {readSubjects} from './enrichment/tmdb-store.js';
 import {readAccessOptions} from './core/access.js';
@@ -82,6 +83,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   const snapshotKeeper=options.snapshotKeeper?createSnapshotKeeper(searchIndexPath).start():null;
   const explainPicks = createPickExplainer(options.pickExplanations);
   const identifyFilm = createFilmIdentifier(options.filmIdentification);
+  const queryTranslator = createQueryTranslator(options.queryTranslation);
   const findCritiques = options.critiqueFinder !== undefined ? options.critiqueFinder : createCritiqueFinder(options.critiques);
   const plotApiKey=(options.plotMatches?.apiKey??process.env.OPENAI_API_KEY)?.trim();
   let checkingPlots=false;
@@ -396,7 +398,13 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
             return send(200,{guesses:matchIdentifiedFilms(guesses,browsing.eligible(new URLSearchParams(),undefined,{homeLibrary}),workId,
               new Set(eligible.map(movie=>movie.id)),excludedFilters)});
           }
-          const result=await intelligent.search(query,eligible,{plotClues:checking});
+          // A description in another language is searched in English; without a translation the original is searched.
+          let searchQuery=query,translatedQuery=null,translationFailed=false;
+          if(queryTranslator&&needsTranslation(query)){
+            try{translatedQuery=queryTranslator.cached(query)??await aiUsage.spend(user.email,()=>queryTranslator.translate(query));searchQuery=translatedQuery;}
+            catch(error){translationFailed=true;console.error('Query translation failed:',error.message);}
+          }
+          const result=await intelligent.search(searchQuery,eligible,{plotClues:checking});
           const results=uniqueWorks(result.results,workId);
           const storySearch=!result.interpretation?.dialogue&&!result.interpretation?.person;
           if (checking) {
@@ -420,7 +428,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
               .map(movie=>({...movie,description:movie.description?.slice(0,1000)??''}));
             return send(200,{picks:movies.length?await aiUsage.spend(user.email,()=>explainPicks(query,movies)):[]});
           }
-          return send(200,{...result,results,query,eligible:new Set(eligible.map(movie=>workId(movie.id))).size,
+          return send(200,{...result,results,query,...(translatedQuery?{translatedQuery}:{}),...(translationFailed?{translationFailed:true}:{}),eligible:new Set(eligible.map(movie=>workId(movie.id))).size,
             ...(explainPicks&&storySearch&&results.length?{canExplain:true}:{}),
             ...(plotApiKey&&storySearch&&eligible.length?{canCheckPlots:true}:{})});
         }
