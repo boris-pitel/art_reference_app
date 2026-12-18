@@ -596,7 +596,7 @@ async function runFilmIdentification(){
    return row;
   }));
   const found=data.guesses.some(guess=>guess.movieId);
-  status.textContent=!data.guesses.length?'No likely title found.':found?'AI title suggestions':(data.guesses.length===1?'The AI recognized this film, but it is not in Kino Lantern.':'The AI suggests these films, but none of them is in Kino Lantern.');
+  status.textContent=!data.guesses.length?'No likely title found.':found?'Suggested titles':(data.guesses.length===1?'This sounds like a film that is not in Kino Lantern.':'These films may fit, but none of them is in Kino Lantern.');
  }catch(error){if(isCurrent()){identifySignature='';status.textContent=error.message;if([429,502,503].includes(error.status))searchByPlotInstead(error.message);}}
  finally{
   identifyBusy=false;
@@ -711,7 +711,7 @@ function submitFilmSearch(){
  if(!searchView)return;
  fallbackNote='';
  const quoted=hasQuotedDialogue($('isearch').value),view=quoted||!canIdentify?'catalog-plot':'description';
- if(!quoted&&!canIdentify)fallbackNote='AI film search is unavailable right now. Showing the closest plot matches from the catalogue instead.';
+ if(!quoted&&!canIdentify)fallbackNote='Title suggestions are unavailable right now. Showing the closest plot matches from the catalogue instead.';
  switchFilmSearch(view);
  return view==='description'?runFilmIdentification():searchCatalogByPlot();
 }

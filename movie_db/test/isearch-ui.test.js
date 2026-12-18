@@ -178,7 +178,7 @@ test('films the AI names that the catalogue lacks are marked Not in Kino Lantern
  let rows;context.$('identify-film-results').replaceChildren=(...items)=>{rows=items;};
  await context.runFilmIdentification();
  assert.equal(rows[0].children[1].text,'Not in Kino Lantern');
- assert.equal(nodes['identify-film-status'].textContent,'The AI recognized this film, but it is not in Kino Lantern.');
+ assert.equal(nodes['identify-film-status'].textContent,'This sounds like a film that is not in Kino Lantern.');
 });
 test('when the AI cannot answer, the same description is searched by plot instead',async()=>{
  const requests=[];

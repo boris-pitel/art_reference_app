@@ -20,7 +20,7 @@
   <div class="browse-heading">
     <div><p class="eyebrow">THE FILM LIBRARY</p><h1 id="library-heading">Find your next film.</h1></div>
   </div>
-  <nav class="search-modes" aria-label="Search by"><a id="mode-title" href="/">Titles</a><a id="mode-ai" href="/?view=description">Ask AI</a></nav>
+  <nav class="search-modes" aria-label="Search by"><a id="mode-title" href="/">Titles</a><a id="mode-ai" href="/?view=description">Describe a film</a></nav>
 <form id="intelligent-form" class="intelligent-form" hidden>
   <label for="isearch">What do you remember?</label>
   <div class="intelligent-input">
@@ -28,12 +28,12 @@
     <button type="button" id="intelligent-clear" class="text-button" hidden>Clear</button>
   </div>
   <p id="intelligent-help" hidden>Describe the story, or put a line you remember in double quotes to search the subtitles for it.</p>
-  <p id="identify-unavailable" role="status" hidden>AI film search is unavailable.</p>
+  <p id="identify-unavailable" role="status" hidden>Search by description is unavailable.</p>
   <div id="identify-film-controls" hidden>
-    <p><strong>Press Enter to ask AI for titles.</strong> Kino Lantern sends your clue and film filters to OpenAI.
-      <button type="button" id="preview-identify" class="text-button" aria-label="Preview AI request in a separate window">Preview AI request</button>
+    <p><strong>Press Enter to get title suggestions.</strong> To find them, Kino Lantern sends your description and filters to OpenAI.
+      <button type="button" id="preview-identify" class="text-button" aria-label="Preview the request in a separate window">Preview request</button>
     </p>
-    <label class="ai-result-limit" for="max-ai-results">Max AI results
+    <label class="ai-result-limit" for="max-ai-results">Max results
       <input id="max-ai-results" type="number" inputmode="numeric" min="1" max="99" step="1" value="20">
     </label>
   </div>
@@ -73,7 +73,7 @@
 <template id="author-filter"><label class="director-search author-search">Based on works by<input id="author" type="search" placeholder="For example, Strugatsky or Dostoevsky…" aria-label="Based on works by" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="author-hints" autocomplete="off"><span id="author-hints" role="listbox" aria-label="Source author suggestions" hidden></span><small class="author-filter-note">Type a name and press Enter, or choose a suggestion. Literary-source credits may be incomplete.</small></label></template>
 <div id="identify-film-output" hidden>
   <p id="identify-film-status" role="status" aria-live="polite"></p>
-  <ol id="identify-film-results" aria-label="AI title suggestions"></ol>
+  <ol id="identify-film-results" aria-label="Suggested titles"></ol>
 </div>
 <p id="watch-status" role="status" aria-live="polite" hidden></p><div id="film-catalog-results"><div class="results-bar"><p id="results" role="status" aria-live="polite">Loading your collection…</p>
 <div class="results-actions"><label class="filter-pill">Category<select id="category" aria-label="Category"><option value="">All</option></select></label><label class="filter-pill">Sort<select id="sort" aria-label="Sort by"><option value="title">Title A–Z</option><option value="newest">Release year: newest first</option><option value="oldest">Release year: oldest first</option><option value="checked-newest">Catalogue check: newest first</option><option value="checked-oldest">Catalogue check: oldest first</option></select></label><details class="results-menu filter-pop"><summary aria-label="More actions" title="More actions">⋯</summary><div class="menu-panel"><button id="manage-categories" type="button">Manage categories</button><button id="categorize-results" type="button" disabled>Add results to category</button></div></details></div></div>
