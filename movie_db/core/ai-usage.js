@@ -1,5 +1,5 @@
 // Caps paid OpenAI requests per person and UTC day.
-export function createAiUsage(db,{ownerEmail='',now=Date.now,dailyLimit=30,ownerDailyLimit=200}={}){
+export function createAiUsage(db,{ownerEmail='',now=Date.now,dailyLimit=512,ownerDailyLimit=512}={}){
  db.exec('CREATE TABLE IF NOT EXISTS frame_ai_usage(email TEXT NOT NULL,day TEXT NOT NULL,count INTEGER NOT NULL,PRIMARY KEY(email,day))');
  const take=db.prepare('INSERT INTO frame_ai_usage VALUES(?,?,1) ON CONFLICT(email,day) DO UPDATE SET count=count+1 WHERE count<?');
  return {
