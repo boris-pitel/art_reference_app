@@ -152,4 +152,14 @@ $('search-newest').onclick=()=>{searchCursor=0;refresh();};
 $('playback-filter').onsubmit=event=>{event.preventDefault();playbackCursor=0;refresh();};
 $('playback-newest').onclick=()=>{playbackCursor=0;refresh();};
 $('playback-older').onclick=()=>{if(playbackNext){playbackCursor=playbackNext;refresh();}};
+// Suggests the emails of members and people waiting for approval in every email box while typing.
+const emailHints=document.createElement('datalist');emailHints.id='member-emails';document.body.append(emailHints);
+for(const id of ['user-query','activity-email','search-email','playback-email'])$(id).setAttribute('list','member-emails');
+async function loadEmailHints(){
+ try{const response=await fetch('/api/admin/users?q=',{redirect:'manual'});if(!response.ok)return;const data=await response.json();
+  const emails=[...new Set([...(data.users||[]),...(data.requests||[])].map(row=>row.email).filter(Boolean))].sort();
+  emailHints.replaceChildren(...emails.map(email=>{const option=document.createElement('option');option.value=email;return option;}));}
+ catch{}
+}
+loadEmailHints();
 window.addEventListener('hashchange',view);view();
