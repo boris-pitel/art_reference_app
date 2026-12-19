@@ -2,7 +2,7 @@ import {directorSuggestions,directorMovieIds,correctedDirectorMovieIds} from './
 import {createActorSearch} from './actor-search.js';
 import {literaryMovieIds} from './literary-authors.js';
 import {ratingsForWork} from './ratings.js';
-import {readSynologyFiles,synologyProvider} from './synology.js';
+import {readSynologyFiles,synologyProvider,publicDomainProvider} from './synology.js';
 import {createTitleGroupCache,uniqueWorks,canonicalPresentation} from './title-groups.js';
 import {filterMovies} from '../isearch/core.js';
 import {readAnthologies,withAnthologyGenre} from './anthologies.js';
@@ -51,12 +51,15 @@ export function createBrowserCatalogue(db,{actorCachePath}={}){
   const localFiles=readSynologyFiles(db),homeProvider={id:synologyProvider.id,name:synologyProvider.name};
   if(localFiles.length)providers.push(synologyProvider);
   for(const file of localFiles){const movie=byId.get(file.movieId);if(movie)(movie.providers??=[]).push(homeProvider);}
+  const publicFiles=localFiles.filter(file=>file.publicDomain&&byId.has(file.movieId)),publicProvider={id:publicDomainProvider.id,name:publicDomainProvider.name};
+  if(publicFiles.length)providers.push(publicDomainProvider);
+  for(const id of new Set(publicFiles.map(file=>file.movieId))){const movie=byId.get(id);movie.providers.push(publicProvider);(movie.access_options??=[]).push({accessType:'free'});}
   for(const row of db.prepare('SELECT p.movie_id,p.checked_at,s.id,s.name FROM provider_movies p JOIN providers s ON s.id=p.provider_id').all()){const movie=byId.get(row.movie_id);if(!movie)continue;(movie.providers??=[]).push({id:row.id,name:row.name});if(!movie.checked_at||row.checked_at>movie.checked_at)movie.checked_at=row.checked_at;}
   let accessSql='SELECT DISTINCT p.movie_id,a.access_type FROM availability a JOIN provider_movies p ON p.id=a.provider_movie_id';
   if(db.prepare("SELECT name FROM sqlite_master WHERE name='provider_access_options'").get())accessSql+=' UNION SELECT DISTINCT p.movie_id,a.access_type FROM provider_access_options a JOIN provider_movies p ON p.id=a.listing_id';
   for(const row of db.prepare(accessSql).all()){const movie=byId.get(row.movie_id);if(movie)(movie.access_options??=[]).push({accessType:row.access_type});}
   const styleTotals=directorCounts(movies,groups.workId,styleKeys);
-  const listedWorks=new Set(db.prepare('SELECT DISTINCT movie_id FROM provider_movies').all().map(row=>groups.workId(row.movie_id)));
+  const listedWorks=new Set([...db.prepare('SELECT DISTINCT movie_id FROM provider_movies').all().map(row=>row.movie_id),...publicFiles.map(file=>file.movieId)].map(groups.workId));
   const publicMovies=movies.filter(movie=>listedWorks.has(groups.workId(movie.id)));
   let directors,actors;
   const indexes={get directors(){return directors??=directorIndex(movies);},get actors(){return actors??=actorIndex(movies);}};
@@ -80,7 +83,7 @@ export function createBrowserCatalogue(db,{actorCachePath}={}){
  }
  return {invalidate(){snapshot=null;queries.clear();},invalidateQueries(){queries.clear();},meta({homeLibrary=true}={}){return homeLibrary?load().meta:load().publicMeta();},eligible,groups:workGroups,
   // Cheap check for one film; it does not need the full catalogue.
-  listed(id){return !!db.prepare('SELECT 1 FROM provider_movies WHERE movie_id IN (SELECT value FROM json_each(?)) LIMIT 1').get(JSON.stringify(workGroups().members(id)));},
+  listed(id){const members=workGroups().members(id);return !!db.prepare('SELECT 1 FROM provider_movies WHERE movie_id IN (SELECT value FROM json_each(?)) LIMIT 1').get(JSON.stringify(members))||readSynologyFiles(db,members).some(file=>file.publicDomain);},
   browse(params,saved=new Set(),{preserveIdsOrder=true,homeLibrary=true}={}){
    if(!homeLibrary)params=withoutHomeLibrary(params);
    const state=load(),filters=Object.fromEntries(filterKeys.map(k=>[k,params.get(k)||''])),sort=params.get('sort')||'title';

@@ -12,7 +12,7 @@ import {createApp} from '../server.js';
 import {approveAs} from './support/approve.js';
 
 const owner='owner@example.com',general='general@example.com',family='family@example.com',admin='admin@example.com';
-async function site(t){
+async function site(t,{playbackEnabled=false}={}){
  const folder=mkdtempSync(join(tmpdir(),'membership-')),path=join(folder,'movies.sqlite'),db=openDatabase(path);
  const film=(id,title,director)=>({providerId:'test',providerMovieId:id,title,year:1990,director,description:'Plot',genres:['Drama'],spokenLanguages:['French'],castText:'',watchUrl:'https://example.com/'+id,sourceUrl:'https://example.com',checkedAt:'2026-10-27T00:00:00Z',offers:[]});
  importMovies(db,{id:'test',name:'Streaming service',website:'https://example.com'},[film('1','Streamed film','Ann Shared'),film('2','Both places','Ann Shared')]);
@@ -23,7 +23,7 @@ async function site(t){
  db.close();
  approveAs(path,'general',general);approveAs(path,'family',family);approveAs(path,'admin',admin);
  const searched=[];
- const app=createApp(path,{identity:{localEmail:owner},playbackEnabled:false,downloadWorker:false,directorBios:{apiKey:''},
+ const app=createApp(path,{identity:{localEmail:owner},playbackEnabled,downloadWorker:false,directorBios:{apiKey:''},
   accounts:{config:{mode:'frame',publicOrigin:'https://movies.example.com'},provider:{async confirm(email){return {email,providerId:email};}}},
   recommendationEmail:{config:{user:'x@example.com',appPassword:'x'},transport:{async sendMail(){}}},
   intelligentSearch:{async search(query,eligible){searched.push(eligible.map(movie=>movie.title).sort());return {results:eligible.map(movie=>({id:movie.id,title:movie.title}))};},close(){}}});
@@ -63,6 +63,25 @@ test('a general member finds no trace of the home library anywhere',async t=>{
   const response=await call(route,me);assert.equal(response.status,200,route);
   assert.doesNotMatch(await response.text(),/synology|jellyfin|infuse|home network|Home only|href="\/downloads"/i,route);
  }
+});
+
+test('a film marked as public domain opens to every member, without any sign of the home library',async t=>{
+ const {call,cookies,ids}=await site(t,{playbackEnabled:true}),me=cookies[general];
+ const fileOf=async id=>(await json(call('/api/movies/'+id,cookies[owner]))).synologyFiles[0];
+ const file=await fileOf(ids.home),mark=(email,publicDomain,fileId=file.id)=>call(`/api/movies/${ids.home}/synology/${fileId}`,cookies[email],{method:'PUT',body:{publicDomain}});
+ assert.equal(file.publicDomain,false);
+ assert.equal((await mark(general,true)).status,404);assert.equal((await mark(family,true)).status,403);
+ assert.equal((await mark(owner,'yes')).status,400);assert.equal((await mark(owner,true,(await fileOf(ids.both)).id)).status,404);
+ assert.equal((await call('/api/movies/'+ids.home,me)).status,404);
+ assert.equal((await mark(admin,true)).status,200);assert.equal((await fileOf(ids.home)).publicDomain,true);
+ const film=await call('/api/movies/'+ids.home,me),text=await film.text();assert.equal(film.status,200);
+ assert.deepEqual(JSON.parse(text).publicFilms,[{url:'/watch/'+file.id}]);assert.doesNotMatch(text,/synology|jellyfin|film\d+\.mkv/i);
+ assert.deepEqual((await json(call('/api/movies/'+ids.both,me))).publicFilms,[]);
+ const listing=await call('/api/browse?provider=public_domain',me),listed=await listing.text();assert.deepEqual(JSON.parse(listed).movies.map(movie=>movie.title),['Home only']);assert.doesNotMatch(listed,/synology/i);
+ assert.equal((await json(call('/api/browse?access=free',me))).total,1);
+ const meta=await json(call('/api/browse/meta',me));assert.equal(meta.total,3);assert.deepEqual(meta.providers.map(provider=>provider.id).sort(),['public_domain','test']);assert.doesNotMatch(JSON.stringify(meta),/synology|home/i);
+ for(const route of ['/synology.js',`/api/movies/${ids.home}/jellyfin`])assert.equal((await call(route,me)).status,404,route);
+ assert.equal((await mark(admin,false)).status,200);assert.equal((await call('/api/movies/'+ids.home,me)).status,404);
 });
 
 test('family members use the home library; administrators also manage the site',async t=>{

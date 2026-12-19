@@ -11,6 +11,7 @@ export default function synologySection(movie,{fetcher=fetch,onChanged=()=>{}}={
    const box=element('div',null,'watch-box home-copy-watch'),info=element('div'),actions=element('div',null,'home-copy-actions');
    info.append(element('strong','Synology'),element('p','On your home network · Watch in Infuse on Apple TV: family share → movies.'));
    if(file.format==='dvd')info.append(element('p','DVD edition'));
+   if(file.publicDomain)info.append(element('p','Public domain · Every member can watch this film.'));
    if(file.note)info.append(element('p',file.note));
    const path=element('input');path.readOnly=true;path.value=file.path;path.setAttribute('aria-label','Synology file path');path.className='home-copy-path';path.onclick=()=>path.select();
    info.append(path,element('p',`On a computer, paste this path into File Explorer and open the video in VLC or your media player. Verified ${new Date(file.checkedAt).toLocaleDateString()}; Synology must be connected.`));
@@ -31,6 +32,9 @@ export default function synologySection(movie,{fetcher=fetch,onChanged=()=>{}}={
     play.title='Open this Synology copy in VLC on this Windows computer';actions.prepend(play);
     info.append(element('p','Play in VLC opens on this computer. Requires the VLC helper and access to your home Synology. Allow the browser’s Open prompt if asked.'));
    }
+   if(canEdit){const share=element('button',file.publicDomain?'Stop sharing with everyone':'Public domain: let everyone watch','text-button');share.type='button';share.onclick=async()=>{
+    share.disabled=true;try{const data=await request(`/api/movies/${movie.id}/synology/${file.id}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({publicDomain:!file.publicDomain})});items=data.files;showFiles();onChanged();}catch(error){share.disabled=false;share.textContent=error.message;}
+   };actions.append(share);}
    if(canEdit){const remove=element('button','Remove from Kino Lantern','text-button');remove.type='button';remove.onclick=async()=>{
     remove.disabled=true;try{const data=await request(`/api/movies/${movie.id}/synology/${file.id}`,{method:'DELETE',headers:{'Content-Type':'application/json'}});items=data.files;showFiles();onChanged();}catch(error){remove.disabled=false;remove.textContent=error.message;}
    };actions.append(remove);}

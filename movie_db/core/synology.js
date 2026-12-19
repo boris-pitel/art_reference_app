@@ -6,13 +6,16 @@ export const synologyPaths=root=>root.startsWith('/')?posix:win32;
 export const nativeSynologyPath=(root,relative)=>synologyPaths(root).join(root,...relative.replaceAll('/','\\').split('\\'));
 export const synologyProvider={id:'synology',name:'Synology',
  description:'Your movie files on the home Synology NAS. Open the file path on a computer, or watch in Infuse on Apple TV while connected to your home network.'};
+// Home copies marked as public domain may be watched by every member, under a name that does not mention the home library.
+export const publicDomainProvider={id:'public_domain',name:'Public domain',description:'Classic films in the US public domain, free to watch here in Kino Lantern.'};
 const videoExtensions=new Set(['.mkv','.mp4','.avi','.mov','.m4v','.webm','.mpg','.mpeg','.ts','.m2ts']);
 const bad=message=>Object.assign(new Error(message),{statusCode:400});
 export function ensureSynologySchema(db){db.exec(`CREATE TABLE IF NOT EXISTS synology_files (
  id INTEGER PRIMARY KEY,movie_id INTEGER NOT NULL REFERENCES movies(id),
  relative_path TEXT NOT NULL COLLATE NOCASE UNIQUE,bytes INTEGER NOT NULL,checked_at TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS synology_files_movie ON synology_files(movie_id);`);
- if(!db.prepare('PRAGMA table_info(synology_files)').all().some(c=>c.name==='note'))db.exec('ALTER TABLE synology_files ADD COLUMN note TEXT');}
+ if(!db.prepare('PRAGMA table_info(synology_files)').all().some(c=>c.name==='note'))db.exec('ALTER TABLE synology_files ADD COLUMN note TEXT');
+ if(!db.prepare('PRAGMA table_info(synology_files)').all().some(c=>c.name==='public_domain'))db.exec('ALTER TABLE synology_files ADD COLUMN public_domain INTEGER NOT NULL DEFAULT 0');}
 export function synologyPath(value,root=synologyRoot){
  if(typeof value!=='string'||!value.trim()||value.length>1500||/[\x00-\x1f<>:"|?*]/.test(value))throw bad('Enter a movie filename or a relative path inside the Synology movies folder.');
  const relative=value.trim().replaceAll('/','\\');
@@ -25,7 +28,11 @@ export function readSynologyFiles(db,ids=null,root=synologyRoot){
  if(!db.prepare("SELECT 1 FROM sqlite_master WHERE name='synology_files'").get())return [];
  const rows=ids?db.prepare('SELECT * FROM synology_files WHERE movie_id IN (SELECT value FROM json_each(?)) ORDER BY relative_path').all(JSON.stringify(ids)):
  db.prepare('SELECT * FROM synology_files ORDER BY relative_path').all();
- return rows.map(row=>{const dvd=win32.basename(row.relative_path).toUpperCase()==='VIDEO_TS.IFO';const path=nativeSynologyPath(root,row.relative_path),paths=synologyPaths(root);return {id:row.id,movieId:row.movie_id,relativePath:row.relative_path,path:dvd?paths.dirname(paths.dirname(path)):path,format:dvd?'dvd':'video',note:row.note||null,bytes:row.bytes,checkedAt:row.checked_at};});
+ return rows.map(row=>{const dvd=win32.basename(row.relative_path).toUpperCase()==='VIDEO_TS.IFO';const path=nativeSynologyPath(root,row.relative_path),paths=synologyPaths(root);return {id:row.id,movieId:row.movie_id,relativePath:row.relative_path,path:dvd?paths.dirname(paths.dirname(path)):path,format:dvd?'dvd':'video',note:row.note||null,publicDomain:!!row.public_domain,bytes:row.bytes,checkedAt:row.checked_at};});
+}
+export function setPublicDomain(db,fileId,movieIds,value){
+ if(typeof value!=='boolean')throw bad('Choose whether everyone can watch this film.');
+ return db.prepare('UPDATE synology_files SET public_domain=? WHERE id=? AND movie_id IN (SELECT value FROM json_each(?))').run(value?1:0,fileId,JSON.stringify(movieIds)).changes>0;
 }
 export async function attachSynologyFile(db,movieId,value,{root=synologyRoot,inspect=stat,canonical=realpath,note=null}={}){
  if(note!==null&&(typeof note!=='string'||note.length>1000))throw bad('Invalid edition note');

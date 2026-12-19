@@ -32,7 +32,7 @@ import {createUserIdentity,localOwnerEmail} from './core/user-identity.js';
 import {createUserWatchlist} from './core/user-watchlist.js';
 import {openThemeProfiles,profileKey} from './isearch/theme-profiles.js';
 import {ensureRatingsSchema,ratingsForWork} from './core/ratings.js';
-import {ensureSynologySchema,readSynologyFiles,attachSynologyFile,synologyRoot} from './core/synology.js';
+import {ensureSynologySchema,readSynologyFiles,attachSynologyFile,setPublicDomain,synologyRoot} from './core/synology.js';
 import {createDownloadService} from './downloads/service.js';
 import {createCategories} from './core/categories.js';
 import {createAccounts} from './core/accounts.js';
@@ -262,7 +262,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         const account=await identify(req),canEdit=membership.isAdmin(account.email);
         if(!homeLibrary)return send(404,{error:'Not found'});
         if(url.pathname==='/api/synology')return req.method==='GET'?send(200,{canEdit,root:synologyRoot}):send(405,{error:'Method not allowed'});
-        if(!['POST','DELETE'].includes(req.method))return send(405,{error:'Method not allowed'});
+        if(!['POST','PUT','DELETE'].includes(req.method))return send(405,{error:'Method not allowed'});
         if(!canEdit)return send(403,{error:'Only administrators can manage Synology files.'});
         if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin))return send(403,{error:'Only same-origin JSON requests are allowed'});
         const id=Number(url.pathname.split('/')[3]),groups=browsing.groups();
@@ -272,10 +272,11 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
           const result=db.prepare('DELETE FROM synology_files WHERE id=? AND movie_id IN (SELECT value FROM json_each(?))').run(fileId,JSON.stringify(groups.members(id)));
           if(!result.changes)return send(404,{error:'File registration not found'});
         }else{
-          if(url.pathname.split('/').length!==5)return send(405,{error:'Method not allowed'});
+          if((url.pathname.split('/').length===6)!==(req.method==='PUT'))return send(405,{error:'Method not allowed'});
           const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>4096)return send(413,{error:'Filename is too long'});chunks.push(chunk);}
           let value;try{value=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{return send(400,{error:'Invalid JSON'});}
-          await attachSynologyFile(db,groups.workId(id),value.relativePath,options.synology);
+          if(req.method==='PUT'){if(!setPublicDomain(db,Number(url.pathname.split('/')[5]),groups.members(id),value?.publicDomain))return send(404,{error:'File registration not found'});}
+          else await attachSynologyFile(db,groups.workId(id),value.relativePath,options.synology);
         }
         browsing.invalidate();
         return send(200,{files:readSynologyFiles(db,groups.members(id),options.synology?.root)});
@@ -468,6 +469,8 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         const groups=browsing.groups(),members=groups.members(id);
         movie.workId=groups.workId(id);
         if(homeLibrary)Object.assign(movie,{synologyFiles:readSynologyFiles(db,members,options.synology?.root),homeLibraryModule:'/synology.js'});
+        // Everybody else is offered only the films marked as public domain, without any detail of where they are kept.
+        else if(framePlayback)movie.publicFilms=readSynologyFiles(db,members,options.synology?.root).filter(file=>file.publicDomain).map(file=>({url:'/watch/'+file.id}));
         movie.ratings=ratingsForWork(db,members);
         if(movie.workId!==id)Object.assign(movie,canonicalPresentation(movie,
           db.prepare('SELECT id,title,year,poster_url FROM movies WHERE id=?').get(movie.workId)));

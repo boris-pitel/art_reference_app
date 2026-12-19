@@ -55,7 +55,10 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
   throw failure('Please sign in to Kino Lantern.',401);
  }
  const level=user=>membershipLevel(db,user.email,owner),isAdmin=user=>level(user)==='admin';
- function authorize(req){const user=identify(req);if(level(user)==='general')throw failure('This page is not available for your account.',403);return user;}
+ const denied=()=>failure('This page is not available for your account.',403);
+ // General members may watch only the films marked as public domain; the home library stays closed to them.
+ const isPublic=fileId=>Number.isSafeInteger(fileId)&&!!db.prepare('SELECT * FROM synology_files WHERE id=?').get(fileId)?.public_domain;
+ const permit=(user,fileId)=>{if(level(user)==='general'&&!isPublic(fileId))throw denied();};
  async function jsonRequest(path,{method='GET',body,device}={}){
   const r=await fetcher(new URL(path,base),{method,headers:{...headers(device),'Content-Type':'application/json'},redirect:'error',signal:AbortSignal.timeout(20000),body:body?JSON.stringify(body):undefined});
   if(!r.ok)throw failure('The movie server is unavailable. Please try again shortly.',502);
@@ -76,7 +79,7 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
   const id=new URLSearchParams(new URL(links[0].url).hash.split('?')[1]).get('id');
   return id;
  }
- function getSession(req,id){const user=authorize(req),s=sessions.get(id);if(!s||s.key!==user.key||s.expires<=now())throw failure('Playback expired. Open the movie again.',403);s.seen=now();return s;}
+ function getSession(req,id){const user=identify(req),s=sessions.get(id);if(!s||s.key!==user.key||s.expires<=now())throw failure('Playback expired. Open the movie again.',403);permit(user,s.fileId);s.seen=now();return s;}
  function resource(s,value,parent=base){
   const url=new URL(value,parent);
   const parts=url.pathname.split('/');
@@ -128,19 +131,22 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
    if(progress&&req.method==='POST'){const s=getSession(req,progress[1]);markWatched(s,playbackHistory.update(s.historyId,await body(req)));return send(res,200,{recorded:true});}
    const watch=/^\/watch\/(\d+)$/.exec(url.pathname);
    if(watch){
-    const user=authorize(req),row=file(Number(watch[1]));
+    const user=identify(req);permit(user,Number(watch[1]));const row=file(Number(watch[1]));
     if(req.method!=='GET')throw failure('Method not allowed.',405);
     let html=await readFile(resolve(root,'playback/player.html'),'utf8');html=html.replaceAll('{{TITLE}}',escape(row.title)).replace('{{FILE_ID}}',String(row.id)).replace('{{OWNER}}',isAdmin(user)?'true':'false').replace('{{RETURN}}',escape(safeReturn(req.url)));
     res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; worker-src blob:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'");
     return send(res,200,html,'text/html');
    }
    if(url.pathname==='/api/playback/player.js'||url.pathname==='/api/playback/hls.js'){
-    authorize(req);if(req.method!=='GET')throw failure('Method not allowed.',405);
+    identify(req);if(req.method!=='GET')throw failure('Method not allowed.',405);
     return send(res,200,await readFile(url.pathname.endsWith('/hls.js')?resolve(root,'node_modules/hls.js/dist/hls.min.js'):resolve(root,'playback/player.js')),'text/javascript');
    }
    if(url.pathname==='/api/playback/sessions'&&req.method==='POST'){
-    const user=authorize(req),b=await body(req);
+    const user=identify(req),b=await body(req);permit(user,b.fileId);
+    const limit=config.maxSessions||3,visitor=level(user)==='general';
     if(starting.has(user.key)||sessions.size+starting.size>=(config.maxSessions||3))throw failure('Playback is busy. Please wait a moment and try again.',429);
+    // One place is always kept for the family, however many members are watching public-domain films.
+    if(visitor&&[...sessions.values()].filter(s=>s.visitor&&s.key!==user.key).length>=Math.max(1,limit-1))throw failure('All viewing places are taken right now. Please try again a little later.',429);
     starting.add(user.key);
     try{
     if(!Number.isSafeInteger(b.fileId)||b.fileId<1)throw failure('Choose a registered Synology copy.');
@@ -181,7 +187,7 @@ export function createPlayback({databasePath=resolve(root,'data/movies.sqlite'),
     const audioChoices=audioStreams.map((x,i)=>({index:x.Index,label:[x.Title&&!String(x.DisplayTitle||'').includes(x.Title)?x.Title:'',x.DisplayTitle||((!x.Language||x.Language==='und')?`Audio ${i+1}`:x.Language)].filter(Boolean).join(' · '),language:x.Language||''}));
     if(audioIndex>=0&&!audioChoices.some(x=>x.index===audioIndex))throw failure('This audio track is no longer available.',422);
     const selectedAudio=audioIndex>=0?audioIndex:(source.DefaultAudioStreamIndex??audioStreams.find(x=>x.IsDefault)?.Index??audioStreams[0]?.Index??-1);
-    const s={id:opaque(),email:user.email,key:user.key,movieId:row.movie_id,durationSeconds:(source.RunTimeTicks||0)/1e7,itemId,sourceId:source.Id,playSessionId:info.PlaySessionId,device,
+    const s={id:opaque(),email:user.email,key:user.key,movieId:row.movie_id,durationSeconds:(source.RunTimeTicks||0)/1e7,itemId,fileId:row.id,visitor,sourceId:source.Id,playSessionId:info.PlaySessionId,device,
      expires:now()+6*3600000,seen:now(),resources:new Map(),urls:new Map(),controllers:new Set()};
     const direct=subtitleIndex<0&&audioIndex<0&&source.SupportsDirectPlay&&['mp4','m4v','webm'].includes(source.Container);
     let stream=direct?`Videos/${itemId}/stream?static=true&mediaSourceId=${encodeURIComponent(source.Id)}`:source.TranscodingUrl;

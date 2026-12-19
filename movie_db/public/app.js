@@ -409,6 +409,12 @@ async function showDetails(id,{fromSimilar=false,trigger=null,restoring=false}={
     body.append(el('h3','Ways to watch'));
     // Sent only to members who can use the home library.
     if(movie.homeLibraryModule){const home=el('div');body.append(home);import(movie.homeLibraryModule).then(library=>home.replaceWith(library.default(movie,{fetcher:frameFetch,onChanged:async()=>{render();try{const meta=await json('/api/browse/meta');renderProviderOptions(meta.providers);}catch{}}}))).catch(()=>{});}
+    for(const film of movie.publicFilms||[]){
+      const box=el('div',null,'watch-box'),info=el('div'),play=el('a','Watch now','watch-link');
+      info.append(el('strong','Public domain'),el('p','Free to watch here in Kino Lantern.'));
+      play.href=film.url+'?returnTo='+encodeURIComponent(location.pathname+location.search+location.hash);play.target='_blank';play.rel='noopener noreferrer';
+      box.append(info,play);body.append(box);
+    }
     for (const listing of movie.listings) {
       const box = el('div',null,'watch-box'); const info = el('div');
       const catalogueOnly = listing.details_status?.startsWith('catalogue_only');

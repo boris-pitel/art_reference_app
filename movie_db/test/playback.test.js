@@ -98,3 +98,37 @@ assert.ok(!JSON.stringify(s).includes('private-jellyfin-key'));assert.ok(!JSON.s
  at+=7*3600000;assert.equal((await request(expiring.src)).status,401);
  assert.ok(requests.every(x=>!x.url.searchParams.has('ApiKey')&&!x.url.searchParams.has('api_key')));
 });
+
+test('general members can play only public-domain films, lose access when the mark is removed, and leave one place free',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'frame-public-')),path=join(dir,'movies.sqlite'),db=new DatabaseSync(path);
+ db.exec(`CREATE TABLE movies(id INTEGER PRIMARY KEY,title TEXT); INSERT INTO movies VALUES(1,'Open film'),(2,'Private film');
+ CREATE TABLE synology_files(id INTEGER PRIMARY KEY,movie_id INTEGER,relative_path TEXT,public_domain INTEGER NOT NULL DEFAULT 0); INSERT INTO synology_files VALUES(7,1,'A/Open.mkv',1),(8,2,'A/Private.mkv',0);
+ CREATE TABLE frame_account_sessions(token_hash TEXT,email TEXT,expires_at INTEGER);CREATE TABLE frame_membership(email TEXT PRIMARY KEY,level TEXT,changed_at INTEGER)`);
+ const token=email=>email[0].repeat(43),people=['a@example.com','b@example.com','c@example.com','f@example.com'];
+ for(const email of people)db.prepare('INSERT INTO frame_account_sessions VALUES(?,?,?)').run(createHash('sha256').update(token(email)).digest('hex'),email,1e15);
+ db.prepare("INSERT INTO frame_membership VALUES('f@example.com','family',0)").run();
+ const service=createPlayback({databasePath:path,grantsPath:join(dir,'grants.sqlite'),config:{baseUrl:'http://nas:8096',token:'key',userId:'u',ownerEmail:'owner@example.com',publicOrigin:'https://frame.example',mediaRoot:'/media/movies'},
+  fetcher:async input=>{const url=new URL(input);
+   if(url.pathname==='/Items')return Response.json({Items:[{Id:'open1',Path:'/media/movies/A/Open.mkv'},{Id:'private1',Path:'/media/movies/A/Private.mkv'}],TotalRecordCount:2});
+   if(url.pathname.endsWith('/PlaybackInfo')){const id=url.pathname.split('/')[2];return Response.json({PlaySessionId:'ps',MediaSources:[{Id:'s',Container:'mkv',TranscodingUrl:'/videos/'+id+'/master.m3u8',MediaStreams:[]}]});}
+   if(url.pathname.endsWith('.m3u8'))return new Response('#EXTM3U\n');
+   return new Response(null,{status:204});}});
+ await new Promise(r=>service.listen(0,'127.0.0.1',r));
+ t.after(async()=>{await new Promise(r=>service.close(r));db.close();rmSync(dir,{recursive:true,force:true});});
+ const base='http://127.0.0.1:'+service.address().port;
+ const request=(route,email,body)=>fetch(base+route,{method:body?'POST':'GET',redirect:'manual',headers:{'X-Forwarded-Proto':'https',Cookie:'frame_session='+token(email),...(body?{Origin:base,'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+ const play=(email,fileId)=>request('/api/playback/sessions',email,{fileId}),[a,b,c,f]=people;
+ assert.equal((await request('/watch/7',a)).status,200);assert.equal((await request('/api/playback/player.js',a)).status,200);
+ assert.equal((await request('/watch/8',a)).status,403);assert.equal((await request('/watch/99',a)).status,403);
+ for(const fileId of [8,99,'7',{},null])assert.equal((await play(a,fileId)).status,403);
+ const first=await play(a,7);assert.equal(first.status,201);const started=await first.json();
+ assert.equal((await request(started.src,a)).status,200);assert.equal((await request(started.src,b)).status,403);
+ assert.equal((await play(b,7)).status,201);
+ const full=await play(c,7);assert.equal(full.status,429);assert.doesNotMatch((await full.json()).error,/synology/i);
+ assert.equal((await play(a,7)).status,201);
+ assert.equal((await play(f,8)).status,201);
+ const again=await (await play(a,7)).json().catch(()=>({}));
+ db.exec('UPDATE synology_files SET public_domain=0 WHERE id=7');
+ if(again.src)assert.equal((await request(again.src,a)).status,403);
+ assert.equal((await request('/watch/7',a)).status,403);assert.equal((await request('/watch/7',f)).status,200);
+});
