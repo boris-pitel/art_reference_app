@@ -133,7 +133,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   const server = createServer(async (req, res) => {
     const requestStarted=performance.now();let searchEvent,searchUser;
     const send = (status, data, type = 'application/json; charset=utf-8') => {
-      if(searchEvent){searchEvent.status=status;searchEvent.resultCount=status<400?(Array.isArray(data.results)?data.results.length:Number.isSafeInteger(data.total)?data.total:null):null;searchEvent.error=status>=400?data.error:null;}
+      if(searchEvent){searchEvent.status=status;searchEvent.resultCount=status<400?(Array.isArray(data.results)?data.results.length:Array.isArray(data.guesses)?data.guesses.length:Number.isSafeInteger(data.total)?data.total:null):null;searchEvent.error=status>=400?data.error:null;}
       const body = type.startsWith('application/json') ? JSON.stringify(data) : data;
       res.writeHead(status, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' });
       res.end(body);
@@ -206,14 +206,15 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       }
       const personal = url.pathname === '/api/director-bio' || url.pathname === '/api/friends' || url.pathname.startsWith('/api/friends/') || url.pathname === '/api/watched' || url.pathname.startsWith('/api/watched/') || url.pathname === '/api/recommendations' || url.pathname.startsWith('/api/recommendations/') || url.pathname === '/api/watchlist' || url.pathname.startsWith('/api/watchlist/') || url.pathname === '/api/categories' || url.pathname.startsWith('/api/categories/') || url.pathname === '/api/browse' || url.pathname === '/api/isearch' || url.pathname === '/api/isearch/identify-preview' || /^\/api\/movies\/\d+\/(similar|theme-profile|critiques)$/.test(url.pathname);
       const user = personal ? await identify(req) : null;
-      if(user&&req.method==='GET'&&url.pathname!=='/api/isearch/identify-preview'){
-        searchEvent=describeSearch(url.pathname,url.searchParams);searchUser=user;
+      const describing=url.pathname==='/api/isearch'&&req.method==='POST'&&url.searchParams.get('identify')==='1';
+      if(user&&(req.method==='GET'||describing)&&url.pathname!=='/api/isearch/identify-preview'){
+        searchEvent=describeSearch(url.pathname,url.searchParams,req.method);searchUser=user;
         if(searchEvent)res.once('finish',()=>{try{admin.recordSearch(searchUser.email,{...searchEvent,durationMs:performance.now()-requestStarted});}catch(error){console.error('Could not record search history:',error.message);}});
-        await prepareAuthor(url.searchParams);
+        if(!describing)await prepareAuthor(url.searchParams);
       }
       if(user){
-        const activity=url.pathname==='/api/browse'?'browse':req.method==='POST'&&url.pathname.startsWith('/api/friends/')?'friend-change':url.pathname==='/api/isearch'?'story-search':/^\/api\/movies\/\d+\/similar$/.test(url.pathname)?'similar-films':req.method!=='GET'&&url.pathname.startsWith('/api/watchlist/')?'watchlist-change':req.method!=='GET'&&url.pathname.startsWith('/api/watched/')?'watched-change':req.method==='POST'&&/^\/api\/recommendations\/\d+\/email$/.test(url.pathname)?'recommendation-email':req.method!=='GET'&&url.pathname.startsWith('/api/recommendations/')?'recommendation-change':req.method!=='GET'&&url.pathname.startsWith('/api/categories')?'category-change':req.method==='POST'&&/^\/api\/movies\/\d+\/critiques$/.test(url.pathname)?'critic-search':null;
-        if(activity&&!(url.pathname==='/api/isearch'&&req.method==='POST'))res.once('finish',()=>{if(res.statusCode>=200&&res.statusCode<300)try{admin.record(user.email,activity,activityDetails(req,url,res,requestStarted));}catch(error){console.error('Could not record account activity:',error.message);}});
+        const activity=url.pathname==='/api/browse'?'browse':req.method==='POST'&&url.pathname.startsWith('/api/friends/')?'friend-change':describing?'describe-film':url.pathname==='/api/isearch'?'story-search':/^\/api\/movies\/\d+\/similar$/.test(url.pathname)?'similar-films':req.method!=='GET'&&url.pathname.startsWith('/api/watchlist/')?'watchlist-change':req.method!=='GET'&&url.pathname.startsWith('/api/watched/')?'watched-change':req.method==='POST'&&/^\/api\/recommendations\/\d+\/email$/.test(url.pathname)?'recommendation-email':req.method!=='GET'&&url.pathname.startsWith('/api/recommendations/')?'recommendation-change':req.method!=='GET'&&url.pathname.startsWith('/api/categories')?'category-change':req.method==='POST'&&/^\/api\/movies\/\d+\/critiques$/.test(url.pathname)?'critic-search':null;
+        if(activity&&(describing||!(url.pathname==='/api/isearch'&&req.method==='POST')))res.once('finish',()=>{if(res.statusCode>=200&&res.statusCode<300)try{admin.record(user.email,activity,activityDetails(req,url,res,requestStarted));}catch(error){console.error('Could not record account activity:',error.message);}});
       }
       if(url.pathname==='/api/categories'||url.pathname.startsWith('/api/categories/')){
         const groups=browsing.groups();

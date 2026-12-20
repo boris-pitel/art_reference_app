@@ -1,12 +1,12 @@
 const $=id=>document.getElementById(id),node=(tag,text,className)=>{const item=document.createElement(tag);if(text!=null)item.textContent=text;if(className)item.className=className;return item;};
 const titles={overview:'Overview',users:'Users & membership',activity:'User activity',searches:'Search history',imports:'Subtitle imports',playback:'Playback history',dvds:'DVD preparation',audit:'Admin audit log'};
-const kinds={'sign-in':'Signed in','sign-out':'Signed out',browse:'Browsed the catalogue','story-search':'I-search','similar-films':'Found similar films','watchlist-change':'Updated Favorites','watched-change':'Updated Watched','friend-change':'Updated Friends','category-change':'Updated categories','download-management':'Managed downloads','recommendation-change':'Updated recommendations','recommendation-email':'Emailed a recommendation','critic-search':'Searched for reviews'};
+const kinds={'sign-in':'Signed in','sign-out':'Signed out',browse:'Browsed the catalogue','describe-film':'Described a film','story-search':'I-search','similar-films':'Found similar films','watchlist-change':'Updated Favorites','watched-change':'Updated Watched','friend-change':'Updated Friends','category-change':'Updated categories','download-management':'Managed downloads','recommendation-change':'Updated recommendations','recommendation-email':'Emailed a recommendation','critic-search':'Searched for reviews'};
 const states={'quota-reached':'Waiting for daily quota',importing:'Importing subtitles',indexing:'Building search index',complete:'Import complete',starting:'Starting',publishing:'Publishing search index',running:'Importing subtitles',stopped:'Stopped'};
 const date=value=>value?new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'Not recorded';
 const number=value=>Number(value||0).toLocaleString();
 let current='overview',busy=false,queued=false,pendingEmail=null,userSequence=0;
 let searchCursor=0,nextSearchCursor=null;
-const searchKinds={catalogue:'Catalogue',isearch:'I-search',dialogue:'Quoted dialogue',similar:'Find similar'};
+const searchKinds={catalogue:'Catalogue',describe:'Describe a film',isearch:'I-search',dialogue:'Quoted dialogue',similar:'Find similar'};
 const filterNames={exactTitle:'Exact title',director:'Director',actor:'Actor',author:'Based on works by',provider:'Provider',type:'Type',genre:'Genre',country:'Country',language:'Spoken language',year:'Year',excludeDocumentaries:'Exclude documentaries',length:'Length',access:'Access',style:'Style',category:'Category',list:'Saved list',mode:'Similarity mode'};
 import {trackFrameActivity} from './activity.js';
 
@@ -47,7 +47,7 @@ async function activity(){const data=await api('/api/admin/activity?'+new URLSea
 const actionVerb={PUT:'Added',POST:'Created',DELETE:'Removed',PATCH:'Changed'};
 function filmLabel(movie){return movie?.title?`${movie.title}${movie.year?` (${movie.year})`:''}`:movie?.id?`Film #${movie.id}`:'';}
 function activitySummary(kind,details){
- const film=filmLabel(details.movie),query=details.query||{},filters=Object.entries(query).filter(([key])=>!['offset','limit','ids','plotFirst'].includes(key));
+ const film=filmLabel(details.movie),query=details.query||{},filters=Object.entries(query).filter(([key])=>!['offset','limit','ids','plotFirst','identify','maxResults'].includes(key));
  if(kind==='watchlist-change')return `${details.method==='DELETE'?'Removed from':'Added to'} Favorites: ${film}`;
  if(kind==='friend-change')return `${({request:'Friend request to',accept:'Accepted',decline:'Declined',withdraw:'Withdrew request to',remove:'Removed friend'})[String(details.path||'').split('/').pop()]||'Friends'}: ${details.request?.email||'unknown'}`;
  if(kind==='watched-change')return `${details.method==='DELETE'?'Unmarked as watched':'Marked as watched'}: ${film}`;
@@ -57,7 +57,7 @@ function activitySummary(kind,details){
  if(kind==='similar-films')return `Similar films to ${film}`;
  if(kind==='category-change'){const name=details.category?.name||details.request?.name||'';const films=(details.movies||[]).map(filmLabel).join(', ');return `${actionVerb[details.method]||details.method} ${details.category?'in':''} category ${name}${films?': '+films:details.request?.filterQuery?': all results of a search':''}`.replace(/\s+/g,' ');}
  if(kind==='sign-in'||kind==='sign-out')return `${kinds[kind]} on ${details.device?.browser||'a browser'} · ${details.device?.os||'unknown device'}`;
- if(kind==='browse'||kind==='story-search'){const text=query.search||query.q||'';const parts=filters.filter(([key])=>!['search','q','sort'].includes(key)).map(([key,value])=>`${filterNames[key]||key}: ${value}`);
+ if(kind==='browse'||kind==='story-search'||kind==='describe-film'){const text=query.search||query.q||'';const parts=filters.filter(([key])=>!['search','q','sort'].includes(key)).map(([key,value])=>`${filterNames[key]||key}: ${value}`);
   return [text?`“${text}”`:(kind==='browse'?'Browsed':'Search'),...parts].join(' · ')+(query.offset&&query.offset!=='0'?` · more results from ${Number(query.offset)+1}`:'');}
  return details.method&&details.path?`${details.method} ${details.path}`:kinds[kind]||kind;
 }

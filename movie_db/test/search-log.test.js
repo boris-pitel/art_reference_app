@@ -24,8 +24,32 @@ test('search history preserves text and zero matches, bounds retained data and p
 test('search descriptions distinguish dialogue and exclude hints, paging, and result rendering',()=>{
  assert.equal(describeSearch('/api/isearch',new URLSearchParams({q:'"Some words"'})).kind,'dialogue');
  assert.equal(describeSearch('/api/isearch',new URLSearchParams({q:'Warsaw sewers'})).kind,'isearch');
+ assert.equal(describeSearch('/api/isearch',new URLSearchParams({q:'A film about clowns',identify:'1'}),'POST').kind,'describe');
+ assert.equal(describeSearch('/api/isearch',new URLSearchParams({q:'A film about clowns',plotMatches:'1'}),'POST'),null);
  for(const [route,params] of [['/api/people',{q:'Waj'}],['/api/browse',{}],['/api/browse',{excludeDocumentaries:'1'}],['/api/browse',{search:'film',offset:'48'}],['/api/browse',{ids:'1,2',search:'film'}]])assert.equal(describeSearch(route,new URLSearchParams(params)),null);
  assert.equal(describeSearch('/api/browse',new URLSearchParams({director:'Wajda'})).filters.director,'Wajda');
+});
+
+test('Describe a film searches appear in the search history and user activity, including failed ones',async()=>{
+ const folder=mkdtempSync(join(tmpdir(),'frame-describe-log-')),path=join(folder,'movies.sqlite'),db=openDatabase(path);
+ db.exec("INSERT INTO movies(id,title,content_type,director,country,year) VALUES(1,'First film','film','Director One','Poland',1957)");db.close();
+ approveAccounts(path,'person@example.com');const guess={title:'First film',year:1957,director:'Director One',type:'film',reason:'It fits.'};
+ const app=createApp(path,{identity:{localEmail:'owner@example.com'},accounts:{config:{mode:'frame',publicOrigin:'https://movies.example.com'},provider:{async confirm(email){return {email,providerId:email};}}},downloadWorker:false,
+  filmIdentification:{apiKey:'fixture',async request(url,options){if(options.body.includes('broken clue'))throw Error('offline');return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({intent:'title_search',guesses:[guess]})}]}]});}},
+  intelligentSearch:{async search(){return {results:[]};},close(){}}});
+ app.listen(0,'127.0.0.1');await once(app,'listening');const base='http://127.0.0.1:'+app.address().port;
+ const call=(route,cookie,body)=>fetch(base+route,{method:body?'POST':'GET',headers:{'x-forwarded-for':'203.0.113.5',...(cookie?{Cookie:cookie}:{}),...(body?{'Content-Type':'application/json',Origin:base}:{})},...(body?{body:JSON.stringify(body)}:{})});
+ const signIn=async email=>(await call('/api/auth/confirm',null,{accessToken:email})).headers.get('set-cookie').split(';')[0];
+ try{
+  const owner=await signIn('owner@example.com'),person=await signIn('person@example.com');
+  const found=await call('/api/isearch?identify=1&q=Warsaw%20sewers&country=Poland',person,{});assert.equal(found.status,200);assert.equal((await found.json()).guesses.length,1);
+  assert.ok((await call('/api/isearch?identify=1&q=broken%20clue',person,{})).status>=400);
+  const {searches}=await(await call('/api/admin/searches?kind=describe',owner)).json();assert.equal(searches.length,2);
+  const good=searches.find(x=>x.query==='Warsaw sewers');assert.equal(good.email,'person@example.com');assert.equal(good.resultCount,1);assert.equal(good.filters.country,'Poland');
+  assert.ok(searches.find(x=>x.query==='broken clue').error);
+  const {activity}=await(await call('/api/admin/activity?email=person%40example.com',owner)).json();assert.equal(activity.find(x=>x.kind==='describe-film').count,1);
+  assert.equal(activity.some(x=>x.kind==='story-search'),false);
+ }finally{await new Promise(resolve=>app.close(resolve));rmSync(folder,{recursive:true,force:true});}
 });
 
 test('HTTP search history includes I-search success and errors, stays owner-only, and logs actual result counts',async()=>{

@@ -1,12 +1,14 @@
 import {quotedDialogue} from '../isearch/dialogue.js';
 
-const kinds=new Set(['catalogue','isearch','dialogue','similar']);
+const kinds=new Set(['catalogue','describe','isearch','dialogue','similar']);
 const filterKeys=['exactTitle','director','actor','author','provider','type','genre','country','language','year','excludeDocumentaries','access','length','style','category','list','mode'];
 const meaningfulFilters=filterKeys.filter(key=>!['exactTitle','excludeDocumentaries','mode'].includes(key));
 const invalid=message=>Object.assign(new Error(message),{statusCode:400});
-export function describeSearch(pathname,params){
+export function describeSearch(pathname,params,method='GET'){
  let kind,query='';
- if(pathname==='/api/isearch'){query=(params.get('q')||'').trim();kind=quotedDialogue(query).length?'dialogue':'isearch';}
+ // "Describe a film" is a POST; the other POSTs on this address only explain or check results already searched for.
+ if(method!=='GET'){if(pathname!=='/api/isearch'||params.get('identify')!=='1')return null;query=(params.get('q')||'').trim();kind='describe';}
+ else if(pathname==='/api/isearch'){query=(params.get('q')||'').trim();kind=quotedDialogue(query).length?'dialogue':'isearch';}
  else if(pathname==='/api/browse'){
   if(params.has('ids')||Number(params.get('offset'))>0)return null;
   query=(params.get('search')||'').trim();
