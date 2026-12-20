@@ -43,6 +43,15 @@ test('review details distinguish same-title films and tolerate incomplete metada
  const incomplete=createMovieMatcher('unused',{client:{async request(){return {data:{id:7,title:'Faust'}};}}});
  const partial=await incomplete.preview(7);assert.equal(partial.year,null);assert.equal(partial.director,'');assert.deepEqual(partial.cast,[]);
  await assert.rejects(incomplete.details(7),/director\/year/);
+ const noDirector={id:7,title:'Yoga',original_title:'Yoga',release_date:'2006-01-01',credits:{cast:[{name:'Barbara Benagh'}]}};
+ const reviewed=createMovieMatcher('unused',{client:{async request(){return {data:noDirector};}}});
+ await assert.rejects(reviewed.details(7),/director\/year/);
+ const filled=await reviewed.details(7,{director:'Michael Wohl'});
+ assert.equal(filled.expected.director,'Michael Wohl');
+ assert.deepEqual(filled.item.credits.crew,[{job:'Director',name:'Michael Wohl'}]);
+ assert.deepEqual(filled.item.credits.cast,noDirector.credits.cast);
+ assert.equal(noDirector.credits.crew,undefined);
+ assert.equal((await matcher.details(42,{director:'Other Name'})).director,'Aleksandr Sokurov');
  const mismatch=createMovieMatcher('unused',{client:{async request(){return {data:{id:8}};}}});await assert.rejects(mismatch.preview(7),/differs/);
 });
 test('file validation rejects traversal and partial file counters, and keeps non-video sidecars',async()=>{

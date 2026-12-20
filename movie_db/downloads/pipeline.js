@@ -28,7 +28,7 @@ export function createPipeline({store,api,matcher,db,databasePath,indexPath,root
   if(!job.metadata){
    const videos=job.files.filter(f=>videoFile(f.name));
    if(!videos.length){job.stage='review';job.message='No supported movie file was found.';save(job);return;}
-   if(job.choice){job.metadata=await matcher.details(job.choice.tmdbId);job.mainFile=job.choice.mainFile;}
+   if(job.choice){job.metadata=await matcher.details(job.choice.tmdbId,{director:job.choice.director});job.mainFile=job.choice.mainFile;}
    else if(videos.length===1){job.metadata=await matcher.automatic(job.name);job.mainFile=videos[0].index;}
    if(!job.metadata){job.stage='review';job.message='Confirm the movie title and year before importing.';save(job);return;}
    if(!videos.some(f=>f.index===job.mainFile))throw new Error('Choose one of the downloaded movie files.');save(job);

@@ -27,7 +27,13 @@ export function createDownloadService({dataPath,databasePath,indexPath,appRoot,a
   resume(){const current=config();if(!current)throw bad('Connect BitTorrent first.');saveConfig({...current,enabled:true});start();return {enabled:true};},
   async search(query,year){if(typeof query!=='string'||!query.trim()||query.length>200)throw bad('Enter a movie title.');if(year!=null&&(!Number.isInteger(year)||year<1880||year>2100))throw bad('Invalid year.');return {movies:await movieMatcher().search(query,year)};},
   async preview(id){if(!Number.isSafeInteger(id)||id<1)throw bad('Select a valid movie.');return {movie:await movieMatcher().preview(id)};},
-  review(hash,choice){const job=store.get(hash);if(!job||job.stage!=='review'||job.destination)throw bad('This download is not waiting for identification.');if(!Number.isSafeInteger(choice.tmdbId)||choice.tmdbId<1||!job.files?.some(f=>f.index===choice.mainFile&&videoFile(f.name)))throw bad('Select the movie and its main video file.');job.choice=choice;job.stage='identifying';job.error=null;job.retryAt=0;store.put(job);return {queued:true};},
+  review(hash,choice){
+   const job=store.get(hash);if(!job||job.stage!=='review'||job.destination)throw bad('This download is not waiting for identification.');
+   const {tmdbId,mainFile,director}=choice??{};
+   if(!Number.isSafeInteger(tmdbId)||tmdbId<1||!job.files?.some(f=>f.index===mainFile&&videoFile(f.name)))throw bad('Select the movie and its main video file.');
+   if(director!==undefined&&(typeof director!=='string'||director.length>200||/[\x00-\x1f\x7f]/.test(director)))throw bad('Enter a director name of up to 200 characters.');
+   job.choice={tmdbId,mainFile,director:director?.trim()||undefined};job.stage='identifying';job.error=null;job.retryAt=0;store.put(job);return {queued:true};
+  },
   retry(hash){const job=store.get(hash);if(!job||job.stage==='ready')throw bad('No failed import to retry.');job.retryAt=0;job.error=null;store.put(job);return {queued:true};},
   async close(){clearInterval(restart);if(worker)await worker.terminate();store.close();}
  };

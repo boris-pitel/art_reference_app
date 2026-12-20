@@ -16,10 +16,13 @@ export function createMovieMatcher(root,{token,apiKey,client}={}){
  async function preview(id){const {data:item}=await load(id);return {id:item.id,title:item.title,originalTitle:item.original_title,year:Number(item.release_date?.slice(0,4))||null,
   director:(item.credits?.crew||[]).filter(c=>c.job==='Director').map(c=>c.name).join('; '),cast:(item.credits?.cast||[]).slice(0,6).map(c=>c.name),
   runtime:item.runtime||null,countries:(item.production_countries||[]).map(c=>c.name),description:item.overview||''};}
- async function details(id){const value=await load(id),item=value.data;
+ async function details(id,{director:manualDirector}={}){const value=await load(id);let item=value.data;
   if(item.id!==id)throw new Error('Movie identity differs from the selected result.');
-  const director=(item.credits?.crew||[]).filter(c=>c.job==='Director').map(c=>c.name).join('; '),year=Number(item.release_date?.slice(0,4));
+  const crew=item.credits?.crew||[];
+  const directors=crew.filter(c=>c.job==='Director').map(c=>c.name).filter(Boolean);
+  const director=directors.join('; ')||manualDirector,year=Number(item.release_date?.slice(0,4));
   if(!director||!Number.isInteger(year))throw new Error('This metadata has no verified director/year. Choose a different result.');
+  if(!directors.length)item={...item,credits:{...item.credits,crew:[...crew,{job:'Director',name:director}]}};
   return {expected:{title:item.original_title||item.title,alternateTitles:[item.title],displayTitle:item.title,director,year,content_type:'film'},item,checkedAt:value.checkedAt,title:item.title,director,year};
  }
  return {search,details,preview,async automatic(name){const parsed=filenameIdentity(name);if(!parsed.year||!parsed.title)return null;
