@@ -449,3 +449,5 @@ body[data-search-view="description"] :is(.pill-access,.pill-style,.filter-chips)
 .help-page details { border-top: 1px solid var(--line); padding: 14px 0; }
 .help-page summary { cursor: pointer; font-weight: 600; }
 .help-page details p { margin: 10px 0 0; }
+/* Ways to watch in the member's own country come first; the other catalogues follow with a note. */
+.regional-box{border-color:var(--accent)}.regional-note{color:var(--muted);font-size:.9em;margin:14px 0 6px}

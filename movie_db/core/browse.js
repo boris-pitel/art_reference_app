@@ -6,7 +6,8 @@ import {readSynologyFiles,synologyProvider,publicDomainProvider} from './synolog
 import {createTitleGroupCache,uniqueWorks,canonicalPresentation} from './title-groups.js';
 import {filterMovies} from '../isearch/core.js';
 import {readAnthologies,withAnthologyGenre} from './anthologies.js';
-import {searchText,movieGenres,movieSpokenLanguages,directorIndex,actorIndex,directorNames,directorKey,compareMovies,countryName,productionCountries,displayDirectors,providerIds} from '../public/catalogue.js';
+import {readRegionalAccessTypes,normalizeRegion} from './regional-access.js';
+import {usTmdbProviders,searchText,movieGenres,movieSpokenLanguages,directorIndex,actorIndex,directorNames,directorKey,compareMovies,countryName,productionCountries,displayDirectors,providerIds} from '../public/catalogue.js';
 import {styles,styleDirectors,styleWorkEligible} from '../public/styles.js';
 const styleKeys=new Set(styles.flatMap(styleDirectors).map(directorKey));
 // The panel shows only its own directors. Sending everyone's count made each page over 1 MB.
@@ -18,7 +19,16 @@ const withoutHomeLibrary=params=>{
  const next=new URLSearchParams(params),ids=providerIds(params.get('provider')).filter(id=>id!==synologyProvider.id);
  next.set('provider',ids.join(',')||'none');return next;
 };
-const filterKeys=['style','styleDirectors','search','exactTitle','director','actor','author','list','provider','type','genre','country','language','year','excludeDocumentaries','access','length'];
+const filterKeys=['style','styleDirectors','search','exactTitle','director','actor','author','list','provider','type','genre','country','language','year','excludeDocumentaries','access','length','region'];
+const readFilters=params=>{const filters=Object.fromEntries(filterKeys.map(k=>[k,params.get(k)||'']));filters.region=normalizeRegion(filters.region);return filters;};
+// Abroad, a card names the services included or free in that country instead of the US catalogues.
+function regionalProviders(providers,movies,region){
+ // JustWatch's own channels are left off the card; the details list every option.
+ const kept=providers.filter(p=>!usTmdbProviders[p.id]),found=movies.map(m=>m.regional?.[region]).filter(Boolean);
+ const services=[...new Set(found.flatMap(r=>r.services))].filter(name=>!/^JustWatch\b/i.test(name)).slice(0,3);
+ if(!services.length&&found.some(r=>r.types.has('rent')||r.types.has('buy')))services.push('Rent or buy');
+ return [...kept,...services.map(name=>({id:'regional',name}))];
+}
 function directorCounts(movies,workId,allowed){
  const works=new Map();
  for(const movie of movies)for(const key of directorNames(movie.director).map(directorKey)){
@@ -53,11 +63,12 @@ export function createBrowserCatalogue(db,{actorCachePath}={}){
   for(const file of localFiles){const movie=byId.get(file.movieId);if(movie)(movie.providers??=[]).push(homeProvider);}
   const publicFiles=localFiles.filter(file=>file.publicDomain&&byId.has(file.movieId)),publicProvider={id:publicDomainProvider.id,name:publicDomainProvider.name};
   if(publicFiles.length)providers.push(publicDomainProvider);
-  for(const id of new Set(publicFiles.map(file=>file.movieId))){const movie=byId.get(id);movie.providers.push(publicProvider);(movie.access_options??=[]).push({accessType:'free'});}
+  for(const id of new Set(publicFiles.map(file=>file.movieId))){const movie=byId.get(id);movie.public_domain=true;movie.providers.push(publicProvider);(movie.access_options??=[]).push({accessType:'free'});}
   for(const row of db.prepare('SELECT p.movie_id,p.checked_at,s.id,s.name FROM provider_movies p JOIN providers s ON s.id=p.provider_id').all()){const movie=byId.get(row.movie_id);if(!movie)continue;(movie.providers??=[]).push({id:row.id,name:row.name});if(!movie.checked_at||row.checked_at>movie.checked_at)movie.checked_at=row.checked_at;}
   let accessSql='SELECT DISTINCT p.movie_id,a.access_type FROM availability a JOIN provider_movies p ON p.id=a.provider_movie_id';
   if(db.prepare("SELECT name FROM sqlite_master WHERE name='provider_access_options'").get())accessSql+=' UNION SELECT DISTINCT p.movie_id,a.access_type FROM provider_access_options a JOIN provider_movies p ON p.id=a.listing_id';
   for(const row of db.prepare(accessSql).all()){const movie=byId.get(row.movie_id);if(movie)(movie.access_options??=[]).push({accessType:row.access_type});}
+  for(const [id,regional] of readRegionalAccessTypes(db)){const movie=byId.get(id);if(movie)movie.regional=regional;}
   const styleTotals=directorCounts(movies,groups.workId,styleKeys);
   const listedWorks=new Set([...db.prepare('SELECT DISTINCT movie_id FROM provider_movies').all().map(row=>row.movie_id),...publicFiles.map(file=>file.movieId)].map(groups.workId));
   const publicMovies=movies.filter(movie=>listedWorks.has(groups.workId(movie.id)));
@@ -72,7 +83,7 @@ export function createBrowserCatalogue(db,{actorCachePath}={}){
  // homeLibrary is false for general members: films found only in the home library are left out.
  function eligible(params,saved=new Set(),{homeLibrary=true}={}){
   if(!homeLibrary)params=withoutHomeLibrary(params);
-  const state=load(),filters=Object.fromEntries(filterKeys.map(k=>[k,params.get(k)||'']));
+  const state=load(),filters=readFilters(params);
   let candidates=homeLibrary?state.movies:state.publicMovies;
   if(params.has('ids')){const ids=new Set(params.get('ids').split(',').filter(Boolean).map(Number));candidates=candidates.filter(m=>ids.has(m.id));}
   if(filters.author){const ids=literaryMovieIds(db,filters.author),works=new Set([...ids].map(state.groups.workId));candidates=candidates.filter(m=>works.has(state.groups.workId(m.id)));}
@@ -86,7 +97,7 @@ export function createBrowserCatalogue(db,{actorCachePath}={}){
   listed(id){const members=workGroups().members(id);return !!db.prepare('SELECT 1 FROM provider_movies WHERE movie_id IN (SELECT value FROM json_each(?)) LIMIT 1').get(JSON.stringify(members))||readSynologyFiles(db,members).some(file=>file.publicDomain);},
   browse(params,saved=new Set(),{preserveIdsOrder=true,homeLibrary=true}={}){
    if(!homeLibrary)params=withoutHomeLibrary(params);
-   const state=load(),filters=Object.fromEntries(filterKeys.map(k=>[k,params.get(k)||''])),sort=params.get('sort')||'title';
+   const state=load(),filters=readFilters(params),sort=params.get('sort')||'title';
    const plotFirst=params.has('ids')?params.get('plotFirst'):null;
    const key=JSON.stringify([filters,sort,params.get('ids'),plotFirst,preserveIdsOrder,homeLibrary,filters.list?[...saved].sort((a,b)=>a-b):null]);let result=queries.get(key);
    if(!result){const baseParams=new URLSearchParams(params);baseParams.delete('style');baseParams.delete('styleDirectors');const base=eligible(baseParams,saved,{homeLibrary}).filter(m=>styleWorkEligible(m,filters.style));
@@ -101,9 +112,10 @@ export function createBrowserCatalogue(db,{actorCachePath}={}){
    }
    const offset=Math.max(0,Number(params.get('offset'))||0),limit=Math.min(96,Math.max(1,Number(params.get('limit'))||48));
    const movies=result.rows.slice(offset,offset+limit).map(row=>{
-    const {cast_text,...card}=canonicalPresentation(row,state.byId.get(state.groups.workId(row.id)));
+    const {cast_text,regional,...card}=canonicalPresentation(row,state.byId.get(state.groups.workId(row.id)));
     const providers=new Map(state.groups.members(row.id).flatMap(id=>state.byId.get(id).providers??[]).map(p=>[p.id,p]));
-    return {...card,providers:homeLibrary?[...providers.values()]:publicProviders([...providers.values()]),director_names:displayDirectors(row,state.indexes.directors),ratings:ratingsForWork(db,state.groups.members(row.id))};
+    const shown=homeLibrary?[...providers.values()]:publicProviders([...providers.values()]);
+    return {...card,providers:filters.region?regionalProviders(shown,state.groups.members(row.id).map(id=>state.byId.get(id)),filters.region):shown,director_names:displayDirectors(row,state.indexes.directors),ratings:ratingsForWork(db,state.groups.members(row.id))};
    });
    return {movies,total:result.rows.length,catalogueTotal:homeLibrary?state.groups.total:state.publicMeta().total,offset,limit,styleCounts:result.counts};
   },people(kind,query,{homeLibrary=true}={}){const q=searchText(query).trim();if(!q)return [];

@@ -27,6 +27,7 @@ import {createQueryTranslator,needsTranslation} from './isearch/translate-query.
 import {createFilmIdentifier,filmIdentificationPayload,matchIdentifiedFilms,renderIdentificationPreview} from './isearch/identify.js';
 import {readSubjects} from './enrichment/tmdb-store.js';
 import {readAccessOptions} from './core/access.js';
+import {readRegionalAccess,ensureRegionalSchema} from './core/regional-access.js';
 import {isSameOriginWrite} from './core/request-origin.js';
 import {createUserIdentity,localOwnerEmail} from './core/user-identity.js';
 import {createUserWatchlist} from './core/user-watchlist.js';
@@ -91,6 +92,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   db.exec('PRAGMA busy_timeout=5000');
   db.exec('CREATE INDEX IF NOT EXISTS movies_director_search ON movies(director)');
   ensureDirectors(db);
+  ensureRegionalSchema(db);
   syncDirectors(db);
   const critiqueCache=openCritiqueCache(db);
   const directorBios=createDirectorBios(db,{appRoot:root,...options.directorBios});
@@ -483,6 +485,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         movie.subjects=readSubjects(db,id).get(id)||[];
         movie.literarySources=authors.sources(members);
         movie.access_options=members.flatMap(member=>readAccessOptions(db,member).get(member)||[]);
+        movie.regionalAccess=readRegionalAccess(db,members);
         movie.extendedPlots = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='movie_plots'").get() ? db.prepare('SELECT source,imdb_id,plot,source_url,checked_at FROM movie_plots WHERE movie_id=?').all(id) : [];
         movie.listings = db.prepare('SELECT pm.*,p.name FROM provider_movies pm JOIN providers p ON p.id=pm.provider_id WHERE pm.movie_id IN (SELECT value FROM json_each(?)) ORDER BY pm.movie_id<>?,pm.id')
           .all(JSON.stringify(members),id);

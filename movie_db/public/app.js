@@ -6,7 +6,7 @@ import {lengthRanges,matchesAccess,matchesTitle,isDocumentary,ratingLabel,movieS
 import {createDetailHistory} from './detail-history.js';
 import {trackFrameActivity} from './activity.js';
 import {catalogueSection,rememberLibraryParams,restoreLibraryParams} from './library-state.js';
-import { providerIds, matchesProviders, searchText, compareMovies, countryName, movieGenres, genreName, directorKey, directorNames, directorIndex, displayDirectors, matchesDirector, actorIndex, displayActors, matchesActor } from './catalogue.js';
+import { usTmdbProviders, providerIds, matchesProviders, searchText, compareMovies, countryName, movieGenres, genreName, directorKey, directorNames, directorIndex, displayDirectors, matchesDirector, actorIndex, displayActors, matchesActor } from './catalogue.js';
 import {createRecommendEmail} from './recommend-email.js';
 import {critiqueSection} from './critiques.js';
 import {setupDirectorCard} from './director-card.js';
@@ -35,6 +35,26 @@ let libraryAccount='',libraryReady=false;
 function el(tag, text, className) { const node = document.createElement(tag); if (text != null) node.textContent = text; if (className) node.className = className; return node; }
 function safeUrl(value) { try { const url = new URL(value); return ['https:','http:'].includes(url.protocol) ? url.href : null; } catch { return null; } }
 function accessLabel(option){const labels={subscription:'Subscription',rent:'Rent',buy:'Buy',channel_subscription:'Extra subscription',free:'Free',ads:'Free with ads'};const name=option.providerName||'';return `${option.countryCode} · ${option.accessType==='subscription'&&/^Amazon Prime Video/.test(name)?'Included with Prime':name==='Kanopy'?'Free with a participating library card':labels[option.accessType]||option.accessType} — ${name}`;}
+// Members abroad see the ways to watch in their own country. The choice is kept on this device; until one is made it
+// is guessed from the device's time zone.
+const regionNames={'':'the United States',FR:'France',PT:'Portugal'};
+const regionByZone={'Europe/Paris':'FR','Europe/Lisbon':'PT','Atlantic/Madeira':'PT','Atlantic/Azores':'PT'};
+function initialRegion(){try{const saved=localStorage.getItem('kl-region');if(saved!==null&&saved in regionNames)return saved;}catch{}try{return regionByZone[Intl.DateTimeFormat().resolvedOptions().timeZone]||'';}catch{return '';}}
+$('region').value=initialRegion();
+const accessTypeLabels={subscription:'Included with a subscription',channel_subscription:'Extra channel subscription',free:'Free',ads:'Free with ads',rent:'Rent',buy:'Buy'};
+function regionalBox(movie,region){
+ const name=regionNames[region],found=movie.regionalAccess?.[region],box=el('div',null,'watch-box regional-box'),info=el('div');
+ info.append(el('strong','Streaming in '+name));
+ if(!found)info.append(el('p','Ways to watch in '+name+' have not been checked for this title yet.','access-summary'));
+ else if(!found.options.length)info.append(el('p','Not streaming in '+name+' at the moment.','access-summary'));
+ else{const byType=new Map();for(const o of found.options){if(!byType.has(o.accessType))byType.set(o.accessType,[]);byType.get(o.accessType).push(o.providerName);}
+  info.append(el('p',[...byType].map(([type,names])=>(accessTypeLabels[type]||type)+' — '+names.join(', ')).join('\n'),'access-summary'));}
+ if(found)info.append(el('p','Availability from JustWatch via TMDB, checked '+new Date(found.checkedAt).toLocaleDateString()+'. Check the service for current access.'));
+ box.append(info);
+ const url=found?.options.length&&safeUrl(found.link);
+ if(url){const link=el('a','See options in '+name+' ↗','watch-link');link.href=url;link.target='_blank';link.rel='noopener noreferrer';box.append(link);}
+ return box;
+}
 function image(url, title) {
   const wrap = el('div',null,'art');
   const fallback = el('span',title,'placeholder'); fallback.setAttribute('aria-hidden','true'); wrap.append(fallback);
@@ -158,7 +178,7 @@ function render(more=false,delay=120){
 }
 async function fetchPage(more,sequence){
  browseController=new AbortController();try{
- const request=new URLSearchParams();controls.filter(id=>id!=='isearch').forEach(id=>{if($(id).value)request.set(id,$(id).value);});
+ const request=new URLSearchParams();controls.filter(id=>id!=='isearch').forEach(id=>{if($(id).value)request.set(id,$(id).value);});if($('region').value)request.set('region',$('region').value);
  if($('exact-title').checked)request.set('exactTitle','1');
  if($('exclude-documentaries').checked)request.set('excludeDocumentaries','1');if($('style').value&&styleSelection)request.set('styleDirectors',styleSelection);
  if(smartResults!==null)request.set('ids',[...smartResults,...plotExtras].map(r=>r.id).join(','));request.set('offset',String(more?catalogue.length:0));request.set('limit','48');
@@ -415,7 +435,11 @@ async function showDetails(id,{fromSimilar=false,trigger=null,restoring=false}={
       play.href=film.url+'?returnTo='+encodeURIComponent(location.pathname+location.search+location.hash);play.target='_blank';play.rel='noopener noreferrer';
       box.append(info,play);body.append(box);
     }
-    for (const listing of movie.listings) {
+    const region=$('region').value;
+    if(region)body.append(regionalBox(movie,region));
+    const listings=region?movie.listings.filter(listing=>!usTmdbProviders[listing.provider_id]):movie.listings;
+    if(region&&listings.length)body.append(el('p','Other catalogues — availability in '+regionNames[region]+' has not been verified:','regional-note'));
+    for (const listing of listings) {
       const box = el('div',null,'watch-box'); const info = el('div');
       const catalogueOnly = listing.details_status?.startsWith('catalogue_only');
       info.append(el('strong',listing.name),el('p',listing.accessOptions?.length?[...new Set(listing.accessOptions.map(accessLabel))].join('\n'):catalogueOnly ? 'Listed in the catalogue; the film detail page is unavailable. Search the provider for access.' : listing.details_status === 'free_official_player_region_unverified' ? 'Free official embedded player. US playback has not been individually verified. Check the listed subtitle options.' : listing.details_status === 'official_player_links_region_unverified' ? 'Official studio player links are available on the film page. Playback regions and subtitle languages have not been verified.' : listing.details_status === 'upcoming' ? 'Coming soon in the US. Not currently available through the subscription catalogue.' : listing.details_status === 'no_current_subscription_offer' ? 'No current US subscription offer was confirmed in this catalogue snapshot.' : listing.offers.length ? listing.offers.map(o => `${o.country_code} · ${o.access_type}`).join(' / ') : 'Regional availability has not been verified.','access-summary'));
@@ -526,7 +550,7 @@ const hasQuotedDialogue=value=>/"[^"\n]*[\p{L}\p{N}][^"\n]*"|“[^”\n]*[\p{L}\
 let identifySignature='',identifyBusy=false,identifyQueued='',identifyRevision=0;
 function intelligentParams(){
  const params=new URLSearchParams({q:$('isearch').value.trim()});
- controls.filter(id=>!['isearch','sort'].includes(id)).forEach(id=>{if($(id).value)params.set(id,$(id).value);});
+ controls.filter(id=>!['isearch','sort'].includes(id)).forEach(id=>{if($(id).value)params.set(id,$(id).value);});if($('region').value)params.set('region',$('region').value);
  if($('style').value&&styleSelection)params.set('styleDirectors',styleSelection);
  if($('exclude-documentaries').checked)params.set('excludeDocumentaries','1');
  if($('exact-title').checked)params.set('exactTitle','1');
@@ -873,11 +897,15 @@ const providerDescriptions={
  mhz_choice:'International television, especially crime, mystery and drama series, alongside films.',
  mubi:'Hand-picked international cinema, from established filmmakers to emerging voices.'
 };
+let allProviders=[];
+// Abroad the US-only catalogues lose their "US" label (they are matched against that country's services) and Hulu,
+// which does not exist there, is left out.
 function renderProviderOptions(providers){
- providerList=[...providers].sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'}));
+ allProviders=[...providers];const region=$('region').value;
+ providerList=allProviders.filter(p=>!region||p.id!=='hulu').map(p=>region&&usTmdbProviders[p.id]?{...p,name:p.name.replace(/ US$/,'')}:p).sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'}));
  const panel=$('provider-options');panel.replaceChildren();
  for(const provider of providerList){const row=el('div',null,'provider-option'),label=el('label'),box=el('input');box.type='checkbox';box.value=provider.id;box.dataset.provider=provider.id;label.append(box,el('span',provider.name));
- const info=el('button','ⓘ','provider-info');info.type='button';info.setAttribute('aria-label','About '+provider.name);info.setAttribute('aria-expanded','false');const tip=el('span',null,'provider-tip');tip.id='provider-tip-'+provider.id;info.setAttribute('aria-controls',tip.id);info.setAttribute('aria-describedby',tip.id);tip.append(el('span',(provider.description||providerDescriptions[provider.id]||'Streaming film catalogue.')+' Availability varies by title and region.'));
+ const info=el('button','ⓘ','provider-info');info.type='button';info.setAttribute('aria-label','About '+provider.name);info.setAttribute('aria-expanded','false');const tip=el('span',null,'provider-tip');tip.id='provider-tip-'+provider.id;info.setAttribute('aria-controls',tip.id);info.setAttribute('aria-describedby',tip.id);tip.append(el('span',$('region').value&&usTmdbProviders[provider.id]?provider.name+' titles available in '+regionNames[$('region').value]+', from JustWatch via TMDB.':(provider.description||providerDescriptions[provider.id]||'Streaming film catalogue.')+' Availability varies by title and region.'));
  const url=safeUrl(provider.website);if(url){const link=el('a','Visit provider ↗');link.href=url;link.target='_blank';link.rel='noopener noreferrer';tip.append(link);}
  info.onclick=()=>{const open=info.getAttribute('aria-expanded')!=='true';document.querySelectorAll('.provider-info').forEach(n=>n.setAttribute('aria-expanded','false'));info.setAttribute('aria-expanded',String(open));};
  row.append(label,info,tip);panel.append(row);box.onchange=()=>{$('provider').value=[...panel.querySelectorAll('input:checked')].map(n=>n.value).join(',')||'none';render();if(smartResults||smartBusy)scheduleIntelligentSearch();};
@@ -935,3 +963,7 @@ function initializeViewNavigation(){
  navigation=createViewHistory({history,location,events:window,capture:captureView,restore:restoreView,onChange:canGoBack=>{back.hidden=!canGoBack;}});
  window.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('details').open&&!$('categories-dialog').open&&!event.defaultPrevented&&navigation.canGoBack){event.preventDefault();navigation.back();}});
 }
+
+$('region').addEventListener('change',()=>{try{localStorage.setItem('kl-region',$('region').value);}catch{}
+ if(providerIds($('provider').value).includes('hulu')&&$('region').value)$('provider').value=providerIds($('provider').value).filter(id=>id!=='hulu').join(',')||'none';
+ renderProviderOptions(allProviders);render();if(smartResults||smartBusy)scheduleIntelligentSearch();if(openMovieId!=null&&$('details').open)showDetails(openMovieId,{restoring:true});});

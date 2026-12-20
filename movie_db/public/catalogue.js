@@ -69,7 +69,14 @@ export function matchesLength(movie,range){
  return minutes>match[2]&&minutes<=match[3];
 }
 export const isDocumentary=movie=>movieGenres(movie).some(genre=>/\bdocumentar(?:y|ies)\b/i.test(genre));
-export const matchesAccess=(movie,value)=>!value||(movie.access_options||[]).some(option=>option.accessType===value);
+// region is a country code (FR, PT) whose ways to watch were checked; empty means the US catalogue data.
+// "available" is any way to watch at all. Public-domain films play here for everyone, wherever they are.
+export function matchesAccess(movie,value,region=''){
+ if(!value)return true;
+ if(movie.public_domain&&(value==='free'||value==='available'))return true;
+ if(region){const types=movie.regional?.[region]?.types;return !!types&&(value==='available'?types.size>0:types.has(value));}
+ return (movie.access_options||[]).some(option=>value==='available'||option.accessType===value);
+}
 
 // Display/search normalization only: raw provider metadata remains unchanged.
 const genreAliases = {
@@ -151,7 +158,11 @@ export function matchesActor(movie,query,index){
 }
 
 export function providerIds(value){return [...new Set(String(value||'').split(',').filter(Boolean))];}
-export function matchesProviders(movie,value){const ids=providerIds(value);return !ids.length||movie.providers?.some(p=>ids.includes(p.id));}
+// The provider catalogues that came from TMDB's US data. Abroad, each is matched against that country's own
+// services instead; Hulu does not exist outside the US.
+export const usTmdbProviders={prime_video:/^Amazon(?: Prime)? Video/i,netflix:/^Netflix/i,hbo_max:/^(?:HBO )?Max\b/i,hulu:/^Hulu/i,tubi:/^Tubi/i,kanopy:/^Kanopy/i};
+export function matchesProviders(movie,value,region=''){const ids=providerIds(value);if(!ids.length)return true;
+ return ids.some(id=>region&&usTmdbProviders[id]?(movie.regional?.[region]?.services||[]).some(name=>usTmdbProviders[id].test(name)):movie.providers?.some(p=>p.id===id));}
 
 export function ratingLabel(rating){
  if(rating?.source!=='tmdb'||!Number.isSafeInteger(rating.votes)||rating.votes<0)return 'Rating unavailable';
