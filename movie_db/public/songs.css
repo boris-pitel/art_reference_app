@@ -18,3 +18,8 @@
 .cover-card strong{display:block;font-size:14px;line-height:1.35}.cover-card small{display:block;color:var(--muted);margin-top:3px}.cover-card:hover strong{color:var(--accent)}.cover-card:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 #back a{color:var(--accent)}
 @media(max-width:640px){.covers{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.album li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-top:1px solid var(--line)}.album li .song{border-top:0}
+.text-toggle{margin:0 4px;padding:7px 12px;border:1px solid var(--line);border-radius:5px;background:none;color:var(--muted);font-size:12px;cursor:pointer}.text-toggle:hover,.text-toggle[aria-expanded=true]{color:var(--accent);border-color:var(--accent)}
+.song-text{grid-column:1/-1;padding:4px 12px 18px 46px;font-size:15px;line-height:1.5}.song-text p{margin:3px 0}.song-text .text-note{color:var(--muted);font-size:12px;margin-bottom:10px}.song-text .sung{color:var(--accent)}
+.song small.heard{color:var(--accent)}
+@media(max-width:640px){.song-text{padding-left:12px}}

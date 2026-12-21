@@ -50,12 +50,14 @@ test('only the owner sees and hears the songs, and a song can be played from the
   const part=await call(url,owner,{Range:'bytes=3-5'});assert.equal(part.status,206);assert.equal(part.headers.get('content-range'),'bytes 3-5/10');assert.equal(await part.text(),'345');
   assert.equal((await call(url,owner,{Range:'bytes=50-'})).status,416);assert.equal((await call(url,owner,{},'HEAD')).headers.get('content-length'),'10');
   assert.equal((await call('/api/songs/0123456789ab/2',owner)).status,503);assert.equal((await call('/api/songs/0123456789ab/9',owner)).status,404);assert.equal((await call('/api/songs/0123456789ab/cover',owner)).status,404);
+  assert.deepEqual(await(await call('/api/songs/texts',owner)).json(),{texts:{}});writeFileSync(join(folder,'song-texts.json'),JSON.stringify({texts:{'0123456789ab/1':[[0,'Строка']]}}));
+  assert.equal((await(await call('/api/songs/texts',owner)).json()).texts['0123456789ab/1'][0][1],'Строка');
   assert.match(await(await call('/songs',owner)).text(),/id="tab-songs"[^>]*aria-current/);assert.match(await(await call('/',owner)).text(),/id="tab-songs"/);
   for(const email of ['admin@example.com','family@example.com','general@example.com']){
    const cookie=await signIn(email);assert.doesNotMatch(await(await call('/',cookie)).text(),/tab-songs/,email);
-   for(const route of ['/songs','/songs.js','/song-search.js','/songs.css','/api/songs',url])assert.equal((await call(route,cookie)).status,404,email+' '+route);
+   for(const route of ['/songs','/songs.js','/song-search.js','/songs.css','/api/songs','/api/songs/texts',url])assert.equal((await call(route,cookie)).status,404,email+' '+route);
   }
-  for(const route of ['/api/songs',url])assert.equal((await call(route)).status,401);
+  for(const route of ['/api/songs','/api/songs/texts',url])assert.equal((await call(route)).status,401);
  }finally{await new Promise(resolve=>app.close(resolve));rmSync(folder,{recursive:true,force:true});}
 });
 test('titles that carry the first line, authors and year are taken apart',()=>{
@@ -69,4 +71,11 @@ test('titles that carry the first line, authors and year are taken apart',()=>{
  assert.deepEqual(split("Трудно здесь... ('Целинный' вариант песни 'Мама, я хочу домой')").title,'Трудно здесь... («Целинный» вариант песни «Мама, я хочу домой»)');
  assert.deepEqual(split("Полярное кольцо - с песнями 'Песенка о ЗФИ' и 'Полярное кольцо' ('Кругозор', 1968, № 12)"),{title:'Полярное кольцо',detail:'с песнями «Песенка о ЗФИ» и «Полярное кольцо» («Кругозор», 1968, № 12)',year:'1968',words:'',music:''});
  assert.equal(split('Журавли над Колымой').title,'Журавли над Колымой');assert.equal(split('').title,'');
+});
+test('songs are found by words sung in them, showing the line',()=>{
+ const albums=[{id:'a',performer:'Автор',title:'Альбом',tracks:[{number:1,title:'Первая'},{number:2,title:'Вторая'}]}],texts={'a/2':[[0,'Над рекой стоит туман'],[5,'Лодка тихо отплывает'],[9,'Берег скрылся вдалеке']]};
+ const find=q=>searchAlbums(albums,q,texts).flatMap(a=>a.tracks.map(t=>[t.title,t.heard]));
+ assert.deepEqual(find('лодка отплывает'),[['Вторая','Лодка тихо отплывает']]);assert.deepEqual(find('lodka tiho'),[['Вторая','Лодка тихо отплывает']]);
+ assert.deepEqual(find('отплывает берег'),[['Вторая','Лодка тихо отплывает / Берег скрылся вдалеке']]);assert.deepEqual(find('берег скрылся'),[['Вторая','Берег скрылся вдалеке']]);
+ assert.deepEqual(find('туман вдалеке'),[]);assert.deepEqual(find('первая'),[['Первая',undefined]]);
 });

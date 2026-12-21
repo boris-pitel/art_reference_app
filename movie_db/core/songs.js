@@ -35,14 +35,18 @@ export function parseRange(header,size){
  return start>end||start>=size?'invalid':{start,end};
 }
 
-export function createSongs({configPath,libraryPath}){
- let cached={stamp:'',library:{albums:[]}};
- async function library(){
-  let details;try{details=await stat(libraryPath);}catch{return {albums:[]};}
+// Reads a list again only after it has changed.
+function watched(path,empty){
+ let cached={stamp:'',value:empty};
+ return async()=>{
+  let details;try{details=await stat(path);}catch{return empty;}
   const stamp=details.mtimeMs+':'+details.size;
-  if(stamp!==cached.stamp)cached={stamp,library:JSON.parse(await readFile(libraryPath,'utf8'))};
-  return cached.library;
- }
+  if(stamp!==cached.stamp)cached={stamp,value:JSON.parse(await readFile(path,'utf8'))};
+  return cached.value;
+ };
+}
+export function createSongs({configPath,libraryPath,textsPath}){
+ const library=watched(libraryPath,{albums:[]}),texts=watched(textsPath,{texts:{}});
  const rootFolder=async()=>process.env.FRAME_SONGS_ROOT||JSON.parse(await readFile(configPath,'utf8')).root;
  async function album(id){const found=(await library()).albums.find(a=>a.id===id);if(!found)throw missing('Album not found');return found;}
  async function sendFile(req,res,path,type){
@@ -56,6 +60,8 @@ export function createSongs({configPath,libraryPath}){
   try{await pipeline(createReadStream(path,{start,end}),res);}catch(error){if(error.code!=='ERR_STREAM_PREMATURE_CLOSE')console.error('Song stopped:',error.code??error.message);res.destroy();}
  }
  return {
+  // What the computer heard in each song, by "album/number": a list of [second, line].
+  texts,
   async list(){
    return {albums:(await library()).albums.map(({folder,cover,tracks,...a})=>({...a,cover:cover?`/api/songs/${a.id}/cover`:null,
     tracks:tracks.map(({file,...t})=>({...t,url:`/api/songs/${a.id}/${t.number}`}))}))};

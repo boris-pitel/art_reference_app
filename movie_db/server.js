@@ -133,7 +133,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   function categoryParams(params,user){const next=new URLSearchParams(params);if(!next.has('category')||!next.get('category'))return next;const id=Number(next.get('category'));if(!Number.isSafeInteger(id)||id<1)throw Object.assign(new Error('Invalid category'),{statusCode:400});const groups=browsing.groups(),members=new Set(categories.ids(user,id).flatMap(groups.members));if(next.has('ids'))next.set('ids',next.get('ids').split(',').map(Number).filter(id=>members.has(id)).join(','));else next.set('ids',[...members].join(','));return next;}
   const downloads=createDownloadService({dataPath:dirname(databasePath),databasePath,indexPath:searchIndexPath,appRoot:root,allowWorker:options.downloadWorker??databasePath===resolve(root,'data/movies.sqlite')});
   const jellyfin=createJellyfin({configPath:resolve(dirname(databasePath),'jellyfin.json'),...options.jellyfin});
-  const songs=createSongs({configPath:resolve(dirname(databasePath),'songs-config.json'),libraryPath:resolve(dirname(databasePath),'songs.json')});
+  const songs=createSongs({configPath:resolve(dirname(databasePath),'songs-config.json'),libraryPath:resolve(dirname(databasePath),'songs.json'),textsPath:resolve(dirname(databasePath),'song-texts.json')});
   const framePlayback=options.playbackEnabled??existsSync(resolve(dirname(databasePath),'playback.json'));
   const server = createServer(async (req, res) => {
     const requestStarted=performance.now();let searchEvent,searchUser;
@@ -169,6 +169,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         if(!isOwner)return send(404,{error:'Not found'});
         if(!['GET','HEAD'].includes(req.method))return send(405,{error:'Method not allowed'});
         if(url.pathname==='/api/songs')return send(200,await songs.list());
+        if(url.pathname==='/api/songs/texts')return send(200,await songs.texts());
         const song=/^\/api\/songs\/([0-9a-f]{12})\/(cover|\d{1,4})$/.exec(url.pathname);
         if(song)return await songs.send(req,res,song[1],song[2]);
       }

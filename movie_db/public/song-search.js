@@ -5,14 +5,25 @@ export function searchKey(text){
   .replace(/shch/g,'sh').replace(/kh/g,'h').replace(/ts/g,'c').replace(/[yj]/g,'i').replace(/i+/g,'i').replace(/['’`]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 }
 // An album whose name or performer matches is shown whole; otherwise only its matching songs are shown.
-export function searchAlbums(albums,query){
+const keys=new Map(),keyOf=text=>{let key=keys.get(text);if(key===undefined)keys.set(text,key=searchKey(text));return key;};
+// The first place in the song where all the words are sung close together: one line, or two in a row.
+function heardLine(lines,words){
+ const at=lines.findIndex(([,line],i)=>{const key=keyOf(line)+(i+1<lines.length?' '+keyOf(lines[i+1][1]):'');return words.every(w=>key.includes(w));});
+ if(at<0)return null;
+ const all=key=>words.every(w=>key.includes(w)),next=lines[at+1];
+ return all(keyOf(lines[at][1]))?lines[at][1]:next&&all(keyOf(next[1]))?next[1]:lines[at][1]+' / '+next[1];
+}
+export function searchAlbums(albums,query,texts={}){
  const words=searchKey(query).split(' ').filter(Boolean)
   // Russian endings change with the sentence: «Колыма» should find «Колымой».
   .map(w=>w.length>4?w.replace(/[aeiou]+$/,''):w);if(!words.length)return albums;
  const has=text=>{const key=searchKey(text);return words.every(w=>key.includes(w));};
  return albums.flatMap(a=>{
   if(has(`${a.performer} ${a.title}`))return [a];
-  const tracks=a.tracks.filter(t=>has([a.performer,a.title,t.title,t.detail,t.with,t.words,t.music,t.year].join(' ')));
+  const tracks=a.tracks.flatMap(t=>{
+   if(has([a.performer,a.title,t.title,t.detail,t.with,t.words,t.music,t.year].join(' ')))return [t];
+   const heard=heardLine(texts[a.id+'/'+t.number]??[],words);return heard?[{...t,heard}]:[];
+  });
   return tracks.length?[{...a,tracks}]:[];
  });
 }
