@@ -8,6 +8,7 @@ import {once} from 'node:events';
 import {openDatabase} from '../core/database.js';
 import {createApp} from '../server.js';
 import {albumPath,parseRange,repairCyrillic,safeName} from '../core/songs.js';
+import {splitTitle} from '../core/song-titles.js';
 import {searchAlbums} from '../public/song-search.js';
 
 test('garbled Russian tags are repaired and other text is left alone',()=>{
@@ -56,4 +57,16 @@ test('only the owner sees and hears the songs, and a song can be played from the
   }
   for(const route of ['/api/songs',url])assert.equal((await call(route)).status,401);
  }finally{await new Promise(resolve=>app.close(resolve));rmSync(folder,{recursive:true,force:true});}
+});
+test('titles that carry the first line, authors and year are taken apart',()=>{
+ const split=text=>splitTitle(text,{performer:'Юрий Визбор'});
+ assert.deepEqual(split("Мурманск ('Есть город матросов...') муз. С.Никитина, ст. П.Шубина 1979"),{title:'Мурманск',detail:'«Есть город матросов…»',year:'1979',words:'П. Шубин',music:'Сергей Никитин'});
+ assert.deepEqual(split("Три минуты тишины ('По судну 'Кострома' стучит вода...') 1965"),{title:'Три минуты тишины',detail:'«По судну «Кострома» стучит вода…»',year:'1965',words:'',music:''});
+ assert.deepEqual(split("Александра ('Не сразу все устроилось...') муз. С.Никитина, ст. совм. с Д.Сухаревым 1979").words,'Юрий Визбор, Дмитрий Сухарев');
+ const both=split('Живет на свете девочка - муз. и ст. А.Якушевой 1962');assert.equal(both.title,'Живет на свете девочка');assert.equal(both.words,'Ада Якушева');assert.equal(both.music,'Ада Якушева');
+ assert.equal(split('На далекой Амазонке - муз. В.Берковского, М.Синельникова, ст. Р.Киплинга в пер. С.Маршака 1968').words,'Редьярд Киплинг (перевод: Самуил Маршак)');
+ assert.equal(split("Республика Тува ('Вот и все. Заправлены моторы...')1968").year,'1968');assert.equal(split('Кандалакша-56').title,'Кандалакша-56');
+ assert.deepEqual(split("Трудно здесь... ('Целинный' вариант песни 'Мама, я хочу домой')").title,'Трудно здесь... («Целинный» вариант песни «Мама, я хочу домой»)');
+ assert.deepEqual(split("Полярное кольцо - с песнями 'Песенка о ЗФИ' и 'Полярное кольцо' ('Кругозор', 1968, № 12)"),{title:'Полярное кольцо',detail:'с песнями «Песенка о ЗФИ» и «Полярное кольцо» («Кругозор», 1968, № 12)',year:'1968',words:'',music:''});
+ assert.equal(split('Журавли над Колымой').title,'Журавли над Колымой');assert.equal(split('').title,'');
 });

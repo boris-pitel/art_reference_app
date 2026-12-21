@@ -12,7 +12,7 @@ export function searchAlbums(albums,query){
  const has=text=>{const key=searchKey(text);return words.every(w=>key.includes(w));};
  return albums.flatMap(a=>{
   if(has(`${a.performer} ${a.title}`))return [a];
-  const tracks=a.tracks.filter(t=>has([a.performer,a.title,t.title,t.with,t.words,t.music].join(' ')));
+  const tracks=a.tracks.filter(t=>has([a.performer,a.title,t.title,t.detail,t.with,t.words,t.music,t.year].join(' ')));
   return tracks.length?[{...a,tracks}]:[];
  });
 }
