@@ -70,3 +70,6 @@ async function refresh(){const sequence=++refreshSequence;try{const data=await a
  }catch(error){$('state').textContent=error.message;}}
 $('connect').onsubmit=async event=>{event.preventDefault();const form=new FormData(event.target);$('connection').textContent='Checking BitTorrent…';try{await api('/api/downloads/config',{port:Number(form.get('port')),username:form.get('username'),password:form.get('password')});event.target.elements.password.value='';$('connection').textContent='Connected. Automatic importing is running.';await refresh();}catch(error){$('connection').textContent=error.message;}};
 $('pause').onclick=async()=>{await api(enabled?'/api/downloads/pause':'/api/downloads/resume',{});refresh();};refresh();setInterval(refresh,5000);
+
+// The song library is on trial: the tab appears only for the person who can open it.
+fetch('/api/songs').then(response=>{if(response.ok)document.getElementById('tab-songs').hidden=false;}).catch(()=>{});

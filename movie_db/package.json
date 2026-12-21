@@ -7,7 +7,7 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test",
+    "test": "node --test \"test/*.test.js\"",
     "import:klassiki": "node cli.js import klassiki",
     "index:isearch": "node isearch/build.js",
     "index:retrieval": "node scripts/build-isearch-retrieval.js",

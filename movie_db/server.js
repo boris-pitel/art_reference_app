@@ -43,6 +43,7 @@ import {describeSearch} from './core/search-log.js';
 import {createLiteraryAuthors} from './core/literary-authors.js';
 import {ensureDirectors,syncDirectors} from './core/directors.js';
 import {createJellyfin} from './core/jellyfin.js';
+import {createSongs} from './core/songs.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const libraryTabs = [
@@ -52,11 +53,12 @@ const libraryTabs = [
   ['to-watch', '/?list=to-watch', 'Favorites'],
   ['recommendations', '/?list=recommendations', 'Recommendations'],
   ['watched', '/?list=watched', 'Watched'],
+  ['songs', '/songs', 'Songs'],
   ['friends', '/friends', 'Friends'],
   ['help', '/help', 'Help'],
 ];
 
-function renderLibraryTabs(html, url, friendRequests = 0, isAdmin = false) {
+function renderLibraryTabs(html, url, friendRequests = 0, isAdmin = false, isOwner = false) {
   const list = url.searchParams.get('list');
   let active = url.pathname.slice(1);
   if (!active) {
@@ -65,7 +67,7 @@ function renderLibraryTabs(html, url, friendRequests = 0, isAdmin = false) {
     else if (view === 'catalog-plot' || url.searchParams.get('isearch')?.trim()) active = 'browse';
     else active = ['to-watch', 'recommendations', 'watched'].includes(list) ? list : 'browse';
   }
-  const links = libraryTabs.filter(([id]) => isAdmin || id !== 'downloads').map(([id, href, label]) =>
+  const links = libraryTabs.filter(([id]) => id === 'songs' ? isOwner : isAdmin || id !== 'downloads').map(([id, href, label]) =>
     `<a id="tab-${id}" href="${href}"${id === active ? ' aria-current="page"' : ''}>${label}${id === 'friends' && friendRequests ? ` · ${friendRequests} ${friendRequests === 1 ? 'request' : 'requests'}` : ''}</a>`);
   if (!isAdmin) html = html.replace(/\s*<aside id="download-review-notice"[\s\S]*?<\/aside>/, '');
   return html.replace('<!-- library tabs -->', links.join('\n'));
@@ -131,6 +133,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   function categoryParams(params,user){const next=new URLSearchParams(params);if(!next.has('category')||!next.get('category'))return next;const id=Number(next.get('category'));if(!Number.isSafeInteger(id)||id<1)throw Object.assign(new Error('Invalid category'),{statusCode:400});const groups=browsing.groups(),members=new Set(categories.ids(user,id).flatMap(groups.members));if(next.has('ids'))next.set('ids',next.get('ids').split(',').map(Number).filter(id=>members.has(id)).join(','));else next.set('ids',[...members].join(','));return next;}
   const downloads=createDownloadService({dataPath:dirname(databasePath),databasePath,indexPath:searchIndexPath,appRoot:root,allowWorker:options.downloadWorker??databasePath===resolve(root,'data/movies.sqlite')});
   const jellyfin=createJellyfin({configPath:resolve(dirname(databasePath),'jellyfin.json'),...options.jellyfin});
+  const songs=createSongs({configPath:resolve(dirname(databasePath),'songs-config.json'),libraryPath:resolve(dirname(databasePath),'songs.json')});
   const framePlayback=options.playbackEnabled??existsSync(resolve(dirname(databasePath),'playback.json'));
   const server = createServer(async (req, res) => {
     const requestStarted=performance.now();let searchEvent,searchUser;
@@ -158,9 +161,17 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         try{viewer=await identify(req);}catch(error){if(error.statusCode!==401)throw error;if(url.pathname.startsWith('/api/'))return send(401,{error:'Please sign in to Kino Lantern.'});res.writeHead(303,{'Location':'/login?next='+encodeURIComponent(url.pathname+url.search),'Cache-Control':'no-store'});return res.end();}
       }
       if(!viewer)viewer=await identify(req).catch(()=>null);
-      const level=viewer?membership.level(viewer.email):'general',isAdmin=level==='admin',homeLibrary=level!=='general';
+      const level=viewer?membership.level(viewer.email):'general',isAdmin=level==='admin',homeLibrary=level!=='general',isOwner=viewer?.email===localEmail;
       // Scripts that describe the home library or downloads are not sent to people who cannot use them.
       if(url.pathname==='/synology.js'&&!homeLibrary||['/downloads','/downloads.js','/admin.js'].includes(url.pathname)&&!isAdmin)return send(404,{error:'Not found'});
+      // The song library is on trial and only its owner can see it.
+      if(/^\/(?:api\/)?songs?(?:[-./]|$)/.test(url.pathname)){
+        if(!isOwner)return send(404,{error:'Not found'});
+        if(!['GET','HEAD'].includes(req.method))return send(405,{error:'Method not allowed'});
+        if(url.pathname==='/api/songs')return send(200,await songs.list());
+        const song=/^\/api\/songs\/([0-9a-f]{12})\/(cover|\d{1,4})$/.exec(url.pathname);
+        if(song)return await songs.send(req,res,song[1],song[2]);
+      }
       const requestedMovie=/^\/api\/(?:movies|watchlist|recommendations|watched)\/(\d{1,15})(?:\/|$)/.exec(url.pathname);
       if(viewer&&!homeLibrary&&requestedMovie&&req.method!=='DELETE'&&!browsing.listed(Number(requestedMovie[1])))return send(404,{error:'Movie not found'});
       if(url.pathname==='/admin'||url.pathname.startsWith('/api/admin/')){
@@ -492,12 +503,12 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         for (const listing of movie.listings){listing.offers = db.prepare('SELECT country_code,access_type,url FROM availability WHERE provider_movie_id=?').all(listing.id);listing.accessOptions=movie.access_options.filter(o=>o.listingId===listing.id);}
         return send(200, movie);
       }
-      const files = { '/friends':['friends.html','text/html'], '/friends.js':['friends.js','text/javascript'], '/help':['help.html','text/html'], '/help.js':['help.js','text/javascript'], '/director-card.js':['director-card.js','text/javascript'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/people-hints.js':['people-hints.js','text/javascript'], '/recent-searches.js':['recent-searches.js','text/javascript'], '/recommend-email.js':['recommend-email.js','text/javascript'], '/critic-links.js':['critic-links.js','text/javascript'], '/critiques.js':['critiques.js','text/javascript'], '/view-history.js':['view-history.js','text/javascript'], '/detail-history.js':['detail-history.js','text/javascript'], '/catalogue.js': ['catalogue.js', 'text/javascript'], '/styles.js': ['styles.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
+      const files = { '/songs':['songs.html','text/html'], '/songs.js':['songs.js','text/javascript'], '/song-search.js':['song-search.js','text/javascript'], '/songs.css':['songs.css','text/css'], '/friends':['friends.html','text/html'], '/friends.js':['friends.js','text/javascript'], '/help':['help.html','text/html'], '/help.js':['help.js','text/javascript'], '/director-card.js':['director-card.js','text/javascript'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/people-hints.js':['people-hints.js','text/javascript'], '/recent-searches.js':['recent-searches.js','text/javascript'], '/recommend-email.js':['recommend-email.js','text/javascript'], '/critic-links.js':['critic-links.js','text/javascript'], '/critiques.js':['critiques.js','text/javascript'], '/view-history.js':['view-history.js','text/javascript'], '/detail-history.js':['detail-history.js','text/javascript'], '/catalogue.js': ['catalogue.js', 'text/javascript'], '/styles.js': ['styles.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
       if (!files[url.pathname]) return send(404, { error: 'Not found' });
       const [file, type] = files[url.pathname];
       if(type==='text/html'){
         const page=await readFile(resolve(root,'public',file),'utf8');
-        return send(200,viewer?renderLibraryTabs(page,url,friends.waiting(viewer.email),isAdmin):renderSignInTab(page),'text/html; charset=utf-8');
+        return send(200,viewer?renderLibraryTabs(page,url,friends.waiting(viewer.email),isAdmin,isOwner):renderSignInTab(page),'text/html; charset=utf-8');
       }
       return send(200, await readFile(resolve(root, 'public', file)), `${type}; charset=utf-8`);
     } catch (error) { if(error.statusCode)return send(error.statusCode,{error:error.message});console.error(error); send(500, { error: 'Unable to load catalogue' }); }

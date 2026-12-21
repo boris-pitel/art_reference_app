@@ -1,0 +1,70 @@
+// The song library. It is kept apart from the film catalogue: albums live in their own list, data/songs.json,
+// which scripts/song-import.mjs builds from the album.json beside each album's files.
+import {createHash} from 'node:crypto';
+import {createReadStream} from 'node:fs';
+import {readFile,stat} from 'node:fs/promises';
+import {extname,posix,resolve,win32} from 'node:path';
+import {pipeline} from 'node:stream/promises';
+
+export const audioTypes={'.mp3':'audio/mpeg','.m4a':'audio/mp4','.flac':'audio/flac','.ogg':'audio/ogg','.wav':'audio/wav'};
+const imageTypes={'.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png'};
+const missing=message=>Object.assign(Error(message),{statusCode:404});
+
+// Older Russian tags are often Windows-1251 text read as Western European: "Æóðàâëè" for "Журавли".
+export function repairCyrillic(text){
+ if(typeof text!=='string'||/[\u0400-\u04ff]/.test(text)||[...text].some(c=>c.codePointAt(0)>255))return text;
+ const letters=text.match(/\p{L}/gu)??[],high=letters.filter(c=>c>='\u00c0');
+ if(high.length<3||high.length<letters.length*0.6)return text;
+ return new TextDecoder('windows-1251').decode(Buffer.from(text,'latin1'));
+}
+// Windows and the Mac both have to be able to read the name.
+export function safeName(text){
+ return text.normalize('NFC').replace(/[\x00-\x1f<>:"/\\|?*]/g,' ').replace(/\s+/g,' ').trim().replace(/[. ]+$/,'')||'Без названия';
+}
+export const albumId=folder=>createHash('sha256').update(folder.normalize('NFC')).digest('hex').slice(0,12);
+export function albumPath(root,folder,file){
+ const parts=[...folder.split('/'),file];
+ if(parts.some(part=>!part||part==='.'||part==='..'||/[\\/\x00]/.test(part)))throw missing('Song not found');
+ return (root.startsWith('/')?posix:win32).join(root,...parts);
+}
+// One range only, which is what browsers ask for when a listener moves along a song.
+export function parseRange(header,size){
+ const match=/^bytes=(\d*)-(\d*)$/.exec(header??'');
+ if(!match||!match[1]&&!match[2])return null;
+ const start=match[1]?Number(match[1]):Math.max(0,size-Number(match[2])),end=match[1]&&match[2]?Math.min(Number(match[2]),size-1):size-1;
+ return start>end||start>=size?'invalid':{start,end};
+}
+
+export function createSongs({configPath,libraryPath}){
+ let cached={stamp:'',library:{albums:[]}};
+ async function library(){
+  let details;try{details=await stat(libraryPath);}catch{return {albums:[]};}
+  const stamp=details.mtimeMs+':'+details.size;
+  if(stamp!==cached.stamp)cached={stamp,library:JSON.parse(await readFile(libraryPath,'utf8'))};
+  return cached.library;
+ }
+ const rootFolder=async()=>process.env.FRAME_SONGS_ROOT||JSON.parse(await readFile(configPath,'utf8')).root;
+ async function album(id){const found=(await library()).albums.find(a=>a.id===id);if(!found)throw missing('Album not found');return found;}
+ async function sendFile(req,res,path,type){
+  let details;try{details=await stat(path);}catch(error){console.error('Song file could not be read:',error.code);throw Object.assign(Error('The song files cannot be reached right now.'),{statusCode:503});}
+  const range=parseRange(req.headers.range,details.size),headers={'Content-Type':type,'X-Content-Type-Options':'nosniff','Cache-Control':'private, max-age=3600','Accept-Ranges':'bytes'};
+  if(range==='invalid'){res.writeHead(416,{...headers,'Content-Range':'bytes */'+details.size});return res.end();}
+  const {start,end}=range??{start:0,end:details.size-1};
+  res.writeHead(range?206:200,{...headers,'Content-Length':end-start+1,...(range?{'Content-Range':`bytes ${start}-${end}/${details.size}`}:{})});
+  if(req.method==='HEAD')return res.end();
+  // The listener skipping to another song closes the connection; that is not a fault.
+  try{await pipeline(createReadStream(path,{start,end}),res);}catch(error){if(error.code!=='ERR_STREAM_PREMATURE_CLOSE')console.error('Song stopped:',error.code??error.message);res.destroy();}
+ }
+ return {
+  async list(){
+   return {albums:(await library()).albums.map(({folder,cover,tracks,...a})=>({...a,cover:cover?`/api/songs/${a.id}/cover`:null,
+    tracks:tracks.map(({file,...t})=>({...t,url:`/api/songs/${a.id}/${t.number}`}))}))};
+  },
+  async send(req,res,id,item){
+   const found=await album(id),root=await rootFolder();
+   if(item==='cover'){if(!found.cover)throw missing('No cover');return sendFile(req,res,albumPath(root,found.folder,found.cover),imageTypes[extname(found.cover).toLowerCase()]??'application/octet-stream');}
+   const track=found.tracks.find(t=>t.number===Number(item));if(!track)throw missing('Song not found');
+   return sendFile(req,res,albumPath(root,found.folder,track.file),audioTypes[extname(track.file).toLowerCase()]??'application/octet-stream');
+  }
+ };
+}

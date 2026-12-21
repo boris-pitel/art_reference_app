@@ -1,0 +1,85 @@
+// Puts a downloaded album into the song library, in three steps:
+//   node scripts/song-import.mjs scan  "<album folder>"   reads the files and writes a draft album.json beside them
+//   node scripts/song-import.mjs file  "<album folder>"   copies them, with clean names and tags, into the library
+//   node scripts/song-import.mjs index                    rebuilds data/songs.json from every filed album
+// The files in the album folder are never changed or deleted. Check album.json between the first two steps.
+import {execFile} from 'node:child_process';
+import {copyFileSync,existsSync,mkdirSync,readFileSync,readdirSync,renameSync,rmSync,statSync,writeFileSync} from 'node:fs';
+import {basename,dirname,extname,join,resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {promisify} from 'node:util';
+import {albumId,audioTypes,repairCyrillic,safeName} from '../core/songs.js';
+
+const run=promisify(execFile),app=resolve(dirname(fileURLToPath(import.meta.url)),'..');
+const library=process.env.FRAME_SONGS_LIBRARY||'M:\\bards',index=process.env.FRAME_SONGS_INDEX||resolve(app,'data/songs.json');
+const bundled=resolve(app,'data/tools/dvd-probe/ffmpeg-9.1-essentials_build/bin');
+const tool=name=>existsSync(join(bundled,name+'.exe'))?join(bundled,name+'.exe'):name;
+const isAudio=name=>Object.hasOwn(audioTypes,extname(name).toLowerCase());
+const read=path=>JSON.parse(readFileSync(path,'utf8'));
+function save(path,value){writeFileSync(path+'.new',JSON.stringify(value,null,1)+'\n');renameSync(path+'.new',path);}
+// The sound itself, ignoring tags, so the same recording is recognised under any name.
+async function soundHash(path){return (await run(tool('ffmpeg'),['-v','error','-i',path,'-map','0:a:0','-c','copy','-f','md5','-'])).stdout.trim().replace(/^MD5=/,'');}
+async function probe(path){
+ const {format,streams}=JSON.parse((await run(tool('ffprobe'),['-v','error','-show_format','-show_streams','-of','json',path])).stdout);
+ const tags=Object.fromEntries(Object.entries({...streams.find(s=>s.codec_type==='audio')?.tags,...format.tags}).map(([k,v])=>[k.toLowerCase(),repairCyrillic(v).trim()]));
+ return {tags,seconds:Math.round(Number(format.duration)),kbps:Math.round(Number(format.bit_rate)/1000)};
+}
+function filedAlbums(folder='',found=[]){
+ for(const entry of readdirSync(join(library,folder),{withFileTypes:true})){
+  if(!entry.isDirectory()||entry.name.startsWith('_'))continue;
+  const next=folder?folder+'/'+entry.name:entry.name;
+  if(existsSync(join(library,next,'album.json')))found.push({folder:next,...read(join(library,next,'album.json'))});else filedAlbums(next,found);
+ }
+ return found;
+}
+const most=values=>{const count=new Map();for(const v of values.filter(Boolean))count.set(v,(count.get(v)??0)+1);return [...count].sort((a,b)=>b[1]-a[1])[0]?.[0]??'';};
+
+// "Track 1" is a placeholder, not a title.
+const realTitle=text=>/^(track|дорожка|трек|audiotrack)?[\s_.-]*\d*$/i.test(text??'')?'':text;
+async function scan(source){
+ const target=join(source,'album.json');if(existsSync(target))throw Error('album.json is already there. Correct it, or remove it to scan again.');
+ const names=readdirSync(source).filter(isAudio).sort(new Intl.Collator('ru',{numeric:true}).compare);if(!names.length)throw Error('No songs in this folder.');
+ const known=new Map(filedAlbums().flatMap(a=>a.tracks.map(t=>[t.sound,`${a.performer} – ${a.title}, ${t.number}`])));
+ const songs=await Promise.all(names.map(async name=>({name,...await probe(join(source,name)),sound:await soundHash(join(source,name))})));
+ const covers=readdirSync(source).filter(n=>/\.(jpe?g|png)$/i.test(n)),cover=covers.find(n=>/front|cover|folder/i.test(n))??covers[0]??null;
+ save(target,{performer:most(songs.map(s=>s.tags.album_artist||s.tags.artist)),title:most(songs.map(s=>s.tags.album)),year:Number(/\d{4}/.exec(most(songs.map(s=>s.tags.date)))?.[0])||null,publisher:'',note:'',cover,
+  tracks:songs.map((s,i)=>({number:i+1,title:realTitle(s.tags.title),with:'',words:'',music:'',source:s.name,seconds:s.seconds,kbps:s.kbps,sound:s.sound}))});
+ for(const [i,s] of songs.entries())console.log(String(i+1).padStart(2),s.name,`${Math.floor(s.seconds/60)}:${String(s.seconds%60).padStart(2,'0')}`,s.kbps+' kbps',realTitle(s.tags.title)||'(no title)',known.has(s.sound)?'ALREADY IN THE LIBRARY: '+known.get(s.sound):'');
+ console.log('\nDraft written to',target,'- check the performer, album, year and titles before filing it.');
+}
+
+async function file(source){
+ const album=read(join(source,'album.json'));
+ if(!album.performer?.trim()||!album.title?.trim())throw Error('album.json needs a performer and an album title.');
+ const untitled=album.tracks.filter(t=>!t.title?.trim());if(untitled.length)throw Error('These songs still need a title: '+untitled.map(t=>t.number).join(', '));
+ if(new Set(album.tracks.map(t=>t.number)).size!==album.tracks.length)throw Error('Two songs have the same number.');
+ const folder=safeName(album.performer)+'/'+safeName((album.year?album.year+' – ':'')+album.title),target=join(library,folder);
+ if(existsSync(target))throw Error('This album is already in the library: '+folder);
+ // Built beside its final place, so a failure never leaves half an album in the library.
+ const work=join(library,'_Incoming','.filing-'+albumId(folder));rmSync(work,{recursive:true,force:true});mkdirSync(work,{recursive:true});
+ try{
+  const tracks=await Promise.all(album.tracks.map(async ({source:name,...t})=>{
+   const out=`${String(t.number).padStart(2,'0')} – ${safeName(t.title)}${extname(name).toLowerCase()}`;
+   const tags={title:t.title,artist:album.performer+(t.with?', '+t.with:''),album_artist:album.performer,album:album.title,track:`${t.number}/${album.tracks.length}`,date:album.year??'',composer:[t.words,t.music].filter(Boolean).join(', ')};
+   await run(tool('ffmpeg'),['-v','error','-i',join(source,name),'-map','0:a:0','-c','copy','-map_metadata','-1','-id3v2_version','3',...Object.entries(tags).filter(([,v])=>v!=='').flatMap(([k,v])=>['-metadata',k+'='+v]),join(work,out)]);
+   if(await soundHash(join(work,out))!==t.sound)throw Error('The copy of song '+t.number+' does not match the original.');
+   return {...t,file:out,bytes:statSync(join(work,out)).size};
+  }));
+  let cover=null;if(album.cover){cover='cover'+extname(album.cover).toLowerCase();copyFileSync(join(source,album.cover),join(work,cover));}
+  save(join(work,'album.json'),{...album,cover,tracks});
+  mkdirSync(dirname(target),{recursive:true});renameSync(work,target);
+ }catch(error){rmSync(work,{recursive:true,force:true});throw error;}
+ console.log('Filed',album.tracks.length,'songs in',target);
+}
+
+function buildIndex(){
+ const order=new Intl.Collator('ru').compare;
+ const albums=filedAlbums().map(({tracks,...a})=>({id:albumId(a.folder),...a,tracks:tracks.map(({sound,kbps,bytes,...t})=>t)})).sort((a,b)=>order(a.performer,b.performer)||(a.year??9999)-(b.year??9999)||order(a.title,b.title));
+ save(index,{albums});console.log('Listed',albums.length,'albums,',albums.reduce((n,a)=>n+a.tracks.length,0),'songs in',basename(index));
+}
+
+const [step,folder]=process.argv.slice(2);
+try{
+ if(step==='scan'&&folder)await scan(resolve(folder));else if(step==='file'&&folder)await file(resolve(folder));else if(step==='index')buildIndex();
+ else throw Error('Use: scan "<folder>", file "<folder>" or index');
+}catch(error){console.error(error.message);process.exitCode=1;}

@@ -1,0 +1,59 @@
+import {approveAs} from './support/approve.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdirSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {once} from 'node:events';
+import {openDatabase} from '../core/database.js';
+import {createApp} from '../server.js';
+import {albumPath,parseRange,repairCyrillic,safeName} from '../core/songs.js';
+import {searchAlbums} from '../public/song-search.js';
+
+test('garbled Russian tags are repaired and other text is left alone',()=>{
+ assert.equal(repairCyrillic(Buffer.from([0xc6,0xf3,0xf0,0xe0,0xe2,0xeb,0xe8]).toString('latin1')),'Журавли');
+ for(const text of ['Журавли','Café','Track 1','naïve','','Édith Piaf'])assert.equal(repairCyrillic(text),text);
+});
+test('file names work on Windows and cannot leave the song folder',()=>{
+ assert.equal(safeName('Что? Где: "Когда".'),'Что Где Когда');assert.equal(safeName('  '),'Без названия');
+ assert.equal(albumPath('/songs','Автор/Альбом','01.mp3'),'/songs/Автор/Альбом/01.mp3');
+ for(const [folder,file] of [['../x','a.mp3'],['a','../a.mp3'],['a\\..','b.mp3'],['a//b','c.mp3']])assert.throws(()=>albumPath('/songs',folder,file));
+});
+test('ranges are read the way browsers send them',()=>{
+ assert.deepEqual(parseRange('bytes=2-4',10),{start:2,end:4});assert.deepEqual(parseRange('bytes=7-',10),{start:7,end:9});assert.deepEqual(parseRange('bytes=-3',10),{start:7,end:9});
+ assert.deepEqual(parseRange('bytes=5-99',10),{start:5,end:9});assert.equal(parseRange('bytes=10-',10),'invalid');assert.equal(parseRange(undefined,10),null);
+});
+test('songs are found in Russian and Latin letters',()=>{
+ const albums=[{performer:'Кира Смирнова',title:'Корабли',tracks:[{title:'Журавли над Колымой'},{title:'Чуйский тракт',with:'Григорий Гладков'}]}];
+ const titles=q=>searchAlbums(albums,q).flatMap(a=>a.tracks.map(t=>t.title));
+ for(const q of ['колымой','Kolyma','zhuravli'])assert.deepEqual(titles(q),['Журавли над Колымой'],q);
+ for(const q of ['Гладков','gladkov','chuisky','Chuysky trakt'])assert.deepEqual(titles(q),['Чуйский тракт'],q);
+ assert.equal(titles('smirnova').length,2);assert.equal(titles('').length,2);assert.equal(titles('nothing').length,0);
+});
+test('only the owner sees and hears the songs, and a song can be played from the middle',async()=>{
+ const folder=mkdtempSync(join(tmpdir(),'frame-songs-')),path=join(folder,'movies.sqlite');openDatabase(path).close();
+ approveAs(path,'admin','admin@example.com');approveAs(path,'family','family@example.com');approveAs(path,'general','general@example.com');
+ const files=join(folder,'songs');mkdirSync(join(files,'Автор','Альбом'),{recursive:true});writeFileSync(join(files,'Автор','Альбом','01 – Песня.mp3'),'0123456789');
+ const app=createApp(path,{identity:{localEmail:'owner@example.com'},accounts:{config:{mode:'frame',publicOrigin:'https://movies.example.com'},provider:{async confirm(email){return {email,providerId:email};}}},downloadWorker:false});
+ app.listen(0,'127.0.0.1');await once(app,'listening');const base='http://127.0.0.1:'+app.address().port;
+ const call=(route,cookie,headers={},method='GET',body)=>fetch(base+route,{method,redirect:'manual',headers:{'x-forwarded-for':'203.0.113.5',...(cookie?{Cookie:cookie}:{}),...(body?{'Content-Type':'application/json',Origin:base}:{}),...headers},body});
+ const signIn=async email=>(await call('/api/auth/confirm',null,{},'POST',JSON.stringify({accessToken:email}))).headers.get('set-cookie').split(';')[0];
+ try{
+  const owner=await signIn('owner@example.com');
+  assert.deepEqual(await(await call('/api/songs',owner)).json(),{albums:[]});
+  writeFileSync(join(folder,'songs-config.json'),JSON.stringify({root:files}));
+  writeFileSync(join(folder,'songs.json'),JSON.stringify({albums:[{id:'0123456789ab',folder:'Автор/Альбом',performer:'Автор',title:'Альбом',cover:null,tracks:[{number:1,title:'Песня',seconds:5,file:'01 – Песня.mp3'},{number:2,title:'Нет',seconds:5,file:'02.mp3'}]}]}));
+  const listed=await(await call('/api/songs',owner)).json(),url=listed.albums[0].tracks[0].url;
+  assert.equal(JSON.stringify(listed).includes('.mp3'),false);assert.equal('folder' in listed.albums[0],false);
+  const whole=await call(url,owner);assert.equal(whole.status,200);assert.equal(whole.headers.get('content-type'),'audio/mpeg');assert.equal(await whole.text(),'0123456789');
+  const part=await call(url,owner,{Range:'bytes=3-5'});assert.equal(part.status,206);assert.equal(part.headers.get('content-range'),'bytes 3-5/10');assert.equal(await part.text(),'345');
+  assert.equal((await call(url,owner,{Range:'bytes=50-'})).status,416);assert.equal((await call(url,owner,{},'HEAD')).headers.get('content-length'),'10');
+  assert.equal((await call('/api/songs/0123456789ab/2',owner)).status,503);assert.equal((await call('/api/songs/0123456789ab/9',owner)).status,404);assert.equal((await call('/api/songs/0123456789ab/cover',owner)).status,404);
+  assert.match(await(await call('/songs',owner)).text(),/id="tab-songs"[^>]*aria-current/);assert.match(await(await call('/',owner)).text(),/id="tab-songs"/);
+  for(const email of ['admin@example.com','family@example.com','general@example.com']){
+   const cookie=await signIn(email);assert.doesNotMatch(await(await call('/',cookie)).text(),/tab-songs/,email);
+   for(const route of ['/songs','/songs.js','/song-search.js','/songs.css','/api/songs',url])assert.equal((await call(route,cookie)).status,404,email+' '+route);
+  }
+  for(const route of ['/api/songs',url])assert.equal((await call(route)).status,401);
+ }finally{await new Promise(resolve=>app.close(resolve));rmSync(folder,{recursive:true,force:true});}
+});
