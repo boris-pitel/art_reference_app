@@ -2,7 +2,7 @@
 const invented=/субтитр|редактор|корректор|dimatorzok|продолжение следует|спасибо за (?:просмотр|внимание)|подписывайтесь|ставьте лайк|аплодисменты|^[^\p{L}]*музыка[^\p{L}]*$|^[^\p{L}]*$/iu;
 // Names the program does not know, corrected wherever they appear. Each ending is kept.
 const corrections=[
- [/\bт[иеэ]б[иеэ]рд/giu,'Теберд'],[/р[оа][сз]в[уые][нм]ч[оу]р+/giu,'Расвумчорр'],[/бел[аоы][яй]?\s?лака([яюей])/giu,'Белалака$1'],[/аппатит/giu,'апатит'],
+ [/\bт[иеэ]б[иеэ]рд/giu,'Теберд'],[/р[оа][сз]в[уые][нм]ч[оу]р+/giu,'Расвумчорр'],[/бел[аоы][яй]?\s?лака([яюей])/giu,'Белалака$1'],[/аппатит/giu,'апатит'],[/\bвисборг?(?=[ауеы]?(?!\p{L})|ом(?!\p{L}))/giu,'Визбор'],
 ];
 export const isInstrumental=title=>/инструментальн|\(труба\)|музыка титров/i.test(title);
 export function correctNames(text){
@@ -38,4 +38,6 @@ export function dropLoops(lines){
  for(let i=0;i<lines.length;){let end=i+1;while(end<lines.length&&key(lines[end].text)===key(lines[i].text))end++;result.push(...lines.slice(i,end-i>3?i+2:end));i=end;}
  return result;
 }
-export const finalLines=lines=>dropLoops(lines).map(l=>[Math.round(l.from),correctNames(l.text)]);
+// Now and then the program shouts a whole line in capitals.
+const calm=text=>/\p{Lu}{4}/u.test(text)&&!/\p{Ll}/u.test(text)?text.toLowerCase().replace(/\p{L}/u,c=>c.toUpperCase()):text;
+export const finalLines=lines=>dropLoops(lines).map(l=>[Math.round(l.from),correctNames(calm(l.text))]);

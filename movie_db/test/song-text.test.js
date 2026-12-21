@@ -24,3 +24,8 @@ test('a stuck line is cut short and instrumental tracks are recognised',()=>{
  assert.deepEqual(finalLines([line(1.6,3,'Тиберда')]),[[2,'Теберда']]);
  assert.ok(isInstrumental('Хибины (инструментальная композиция)'));assert.ok(!isInstrumental('Хибины'));
 });
+test('capitals are calmed and the author keeps his name',()=>{
+ const text=t=>finalLines([{from:0,to:3,text:t,sure:1}])[0][1];
+ assert.equal(text('ТИХИЙ ВЕЧЕР, ДОМ'),'Тихий вечер, дом');assert.equal(text('Едет в МГУ'),'Едет в МГУ');
+ assert.equal(text('Юрий Висборг и песни Висбора'),'Юрий Визбор и песни Визбора');assert.equal(text('город Висборген'),'город Висборген');
+});
