@@ -79,3 +79,7 @@ test('songs are found by words sung in them, showing the line',()=>{
  assert.deepEqual(find('отплывает берег'),[['Вторая','Лодка тихо отплывает / Берег скрылся вдалеке']]);assert.deepEqual(find('берег скрылся'),[['Вторая','Берег скрылся вдалеке']]);
  assert.deepEqual(find('туман вдалеке'),[]);assert.deepEqual(find('первая'),[['Первая',undefined]]);
 });
+test('a name given only in the album note finds the album',()=>{
+ const albums=[{id:'a',performer:'Дина Верни',title:'Альбом',note:'Dina Vierny',tracks:[{number:1,title:'Одесса'}]}];
+ assert.equal(searchAlbums(albums,'vierny').length,1);assert.equal(searchAlbums(albums,'verni').length,1);assert.equal(searchAlbums(albums,'piaf').length,0);
+});

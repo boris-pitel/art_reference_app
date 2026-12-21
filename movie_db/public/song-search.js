@@ -21,7 +21,7 @@ export function searchAlbums(albums,query,texts={}){
  return albums.flatMap(a=>{
   if(has(`${a.performer} ${a.title}`))return [a];
   const tracks=a.tracks.flatMap(t=>{
-   if(has([a.performer,a.title,t.title,t.detail,t.with,t.words,t.music,t.year].join(' ')))return [t];
+   if(has([a.performer,a.title,a.note,t.title,t.detail,t.with,t.words,t.music,t.year].join(' ')))return [t];
    const heard=heardLine(texts[a.id+'/'+t.number]??[],words);return heard?[{...t,heard}]:[];
   });
   return tracks.length?[{...a,tracks}]:[];
