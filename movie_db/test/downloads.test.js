@@ -91,6 +91,15 @@ test('incomplete torrents and torrents outside Incoming never move or publish; a
  torrent={...torrent,progress:1000,remaining:0};await pipeline.tick();assert.equal(jobs.get(hash).stage,'review');assert.equal(moved,0);assert.ok(stops>0);
  torrent={...torrent,hash:'B'.repeat(40),directory:String.raw`M:\movies\Existing`};await pipeline.tick();assert.equal(jobs.has(torrent.hash),false);
 });
+test('a download without a film never asks for a review and leaves the list with its torrent',async()=>{
+ const jobs=new Map(),store={get:k=>structuredClone(jobs.get(k)),put:j=>jobs.set(j.hash,structuredClone(j)),all:()=>[...jobs.values()].map(j=>structuredClone(j))};
+ const old='C'.repeat(40),film='D'.repeat(40);jobs.set(old,{hash:old,stage:'review',files:[{name:'Album/01.mp3'}]});jobs.set(film,{hash:film,stage:'review',files:[{name:'Film.mkv'}]});
+ let torrent={...parseTorrent(row()),progress:1000,remaining:0,status:136},present=true,reads=0;
+ const pipeline=createPipeline({store,api:{list:async()=>present?[torrent]:[],stop:async()=>{},files:async()=>{reads++;return [{index:0,name:'01.flac',size:7,downloaded:7,priority:2}];}},matcher:{},locate:async()=>[{index:0,name:'01.flac'}]});
+ await pipeline.tick();assert.equal(jobs.get(hash).stage,'other');assert.equal(jobs.get(old).stage,'absent');assert.equal(jobs.get(film).stage,'review');
+ await pipeline.tick();assert.equal(reads,1,'it is not processed again');
+ present=false;await pipeline.tick();assert.equal(jobs.get(hash).stage,'absent');assert.equal(jobs.get(film).stage,'review');
+});
 test('director filing preserves existing editions and recovers a move interrupted before its journal update',async()=>{
  const f=await fixture();try{
   await writeFile(join(f.incoming,'Film.mkv'),'newdata');await writeFile(join(f.incoming,'Film.srt'),'sub');

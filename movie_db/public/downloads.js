@@ -16,7 +16,7 @@ function api(url,body){
 let signature='',enabled=false,anchored=false,refreshSequence=0;
 const reviewCards=new Map();
 const completedCards=new Map();
-const stageLabel={downloading:'Downloading',stopping:'Stopping completed download',identifying:'Identifying the film',review:'Needs your review',moving:'Organizing files',registering:'Adding to Kino Lantern',indexing:'Preparing search and similar films',cleanup:'Finishing import',ready:'Ready to watch'};
+const stageLabel={downloading:'Downloading',stopping:'Stopping completed download',identifying:'Identifying the film',review:'Needs your review',moving:'Organizing files',registering:'Adding to Kino Lantern',indexing:'Preparing search and similar films',cleanup:'Finishing import',ready:'Ready to watch',other:'Not a film — nothing to import here. It leaves this list when the torrent is removed.'};
 function filmDetails(movie){
  const panel=el('div'),button=el('button','Show film details'),body=el('div');button.type='button';button.setAttribute('aria-expanded','false');body.hidden=true;let loaded=false;
  button.onclick=async()=>{

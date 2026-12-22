@@ -9,6 +9,8 @@ import {notifyJellyfin} from './jellyfin.js';
 
 export function createPipeline({store,api,matcher,db,databasePath,indexPath,root=synologyRoot,incoming=incomingRoot,indexer=indexMovies,locate=locateFiles,move=moveFiles,attach=attachSynologyFile,importMetadata=importSynologyMetadata,subtitles=convertImportedSubtitles,notifyLibrary=notifyJellyfin,now=Date.now}){
  const save=job=>store.put(job);
+ // Music and other downloads without a film have nothing to identify, so they never wait for a review.
+ const notFilm=job=>{job.stage='other';job.error=null;job.message='Not a film: nothing to import here. The files stay in the incoming folder.';save(job);};
  async function process(job,torrent){
   if(!job.files){
    job.progress=torrent.progress;job.name=torrent.name;
@@ -27,7 +29,7 @@ export function createPipeline({store,api,matcher,db,databasePath,indexPath,root
   }
   if(!job.metadata){
    const videos=job.files.filter(f=>videoFile(f.name));
-   if(!videos.length){job.stage='review';job.message='No supported movie file was found.';save(job);return;}
+   if(!videos.length){notFilm(job);return;}
    if(job.choice){job.metadata=await matcher.details(job.choice.tmdbId,{director:job.choice.director});job.mainFile=job.choice.mainFile;}
    else if(videos.length===1){job.metadata=await matcher.automatic(job.name);job.mainFile=videos[0].index;}
    if(!job.metadata){job.stage='review';job.message='Confirm the movie title and year before importing.';save(job);return;}
@@ -64,7 +66,7 @@ export function createPipeline({store,api,matcher,db,databasePath,indexPath,root
    seen.add(job.hash);
    try{
     if(job.stage!=='ready'&&complete(torrent)&&!stopped(torrent))await api.stop(job.hash);
-    if(job.stage==='ready'||job.stage==='review'&&!job.choice||job.retryAt>now())continue;
+    if(job.stage==='ready'||job.stage==='other'||job.stage==='review'&&!job.choice||job.retryAt>now())continue;
     job.error=null;await process(job,torrent);handled++;
    }catch(error){job.error=error.message;job.attempts=(job.attempts||0)+1;job.retryAt=now()+Math.min(300000,5000*2**Math.min(6,job.attempts));save(job);}
   }
@@ -73,6 +75,8 @@ export function createPipeline({store,api,matcher,db,databasePath,indexPath,root
   // A successful full client snapshot is authoritative for unfinished jobs.
   // Retain the checkpoint so a re-added torrent can resume; never remove files.
   for(const job of store.all())if(!seen.has(job.hash)&&['downloading','stopping'].includes(job.stage)&&!job.files&&!job.destination&&!job.registered){job.stage='absent';job.error=null;job.message='No longer in BitTorrent';save(job);}
+  // Downloads without a film leave the list once their torrent is removed (including those an older version sent to review).
+  for(const job of store.all())if(['review','other'].includes(job.stage)&&job.files?.length&&!job.destination&&!job.files.some(f=>videoFile(f.name))){if(!seen.has(job.hash)){job.stage='absent';job.error=null;job.message='No longer in BitTorrent';save(job);}else if(job.stage==='review')notFilm(job);}
   return {handled,observed:torrents.length};
  }};
 }
