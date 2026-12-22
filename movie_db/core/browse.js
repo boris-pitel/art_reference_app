@@ -1,4 +1,4 @@
-import {directorSuggestions,directorMovieIds,correctedDirectorMovieIds} from './directors.js';
+import {directorSuggestions,directorMovieIds,correctedDirectorMovieIds,russianDirectorMovieIds} from './directors.js';
 import {createActorSearch} from './actor-search.js';
 import {literaryMovieIds} from './literary-authors.js';
 import {ratingsForWork} from './ratings.js';
@@ -6,6 +6,7 @@ import {readSynologyFiles,synologyProvider,publicDomainProvider} from './synolog
 import {createTitleGroupCache,uniqueWorks,canonicalPresentation} from './title-groups.js';
 import {filterMovies} from '../isearch/core.js';
 import {readAnthologies,withAnthologyGenre} from './anthologies.js';
+import {readFilmSeries,seriesMenu,seriesRows,seriesSearchRows} from './film-series.js';
 import {readRegionalAccessTypes,normalizeRegion} from './regional-access.js';
 import {usTmdbProviders,searchText,movieGenres,movieSpokenLanguages,directorIndex,actorIndex,directorNames,directorKey,compareMovies,countryName,productionCountries,displayDirectors,providerIds} from '../public/catalogue.js';
 import {styles,styleDirectors,styleWorkEligible} from '../public/styles.js';
@@ -19,7 +20,7 @@ const withoutHomeLibrary=params=>{
  const next=new URLSearchParams(params),ids=providerIds(params.get('provider')).filter(id=>id!==synologyProvider.id);
  next.set('provider',ids.join(',')||'none');return next;
 };
-const filterKeys=['style','styleDirectors','search','exactTitle','director','actor','author','list','provider','type','genre','country','language','year','excludeDocumentaries','access','length','region'];
+const filterKeys=['style','styleDirectors','search','exactTitle','director','actor','author','list','provider','type','genre','country','language','year','excludeDocumentaries','access','length','region','series'];
 const readFilters=params=>{const filters=Object.fromEntries(filterKeys.map(k=>[k,params.get(k)||'']));filters.region=normalizeRegion(filters.region);return filters;};
 // Abroad, a card names the services included or free in that country instead of the US catalogues.
 function regionalProviders(providers,movies,region){
@@ -72,12 +73,13 @@ export function createBrowserCatalogue(db,{actorCachePath}={}){
   const styleTotals=directorCounts(movies,groups.workId,styleKeys);
   const listedWorks=new Set([...db.prepare('SELECT DISTINCT movie_id FROM provider_movies').all().map(row=>row.movie_id),...publicFiles.map(file=>file.movieId)].map(groups.workId));
   const publicMovies=movies.filter(movie=>listedWorks.has(groups.workId(movie.id)));
+  const series=readFilmSeries(db).filter(row=>byId.has(row.movieId));
   let directors,actors;
   const indexes={get directors(){return directors??=directorIndex(movies);},get actors(){return actors??=actorIndex(movies);}};
-  snapshot={movies,byId,groups,indexes,actorSearch:createActorSearch(movies,{cachePath:actorCachePath}),providers,meta:{total:groups.total,providers,...optionSets(movies),styleTotals}};
+  snapshot={movies,byId,groups,indexes,actorSearch:createActorSearch(movies,{cachePath:actorCachePath}),providers,series,meta:{total:groups.total,providers,...optionSets(movies),styleTotals,...(series.length?{filmSeries:seriesMenu(series)}:{})}};
   snapshot.listed=id=>listedWorks.has(groups.workId(id));snapshot.publicMovies=publicMovies;
   let publicMeta;
-  snapshot.publicMeta=()=>publicMeta??={...snapshot.meta,total:listedWorks.size,providers:publicProviders(providers),...optionSets(publicMovies),styleTotals:directorCounts(publicMovies,groups.workId,styleKeys)};
+  snapshot.publicMeta=()=>publicMeta??={...snapshot.meta,filmSeries:undefined,total:listedWorks.size,providers:publicProviders(providers),...optionSets(publicMovies),styleTotals:directorCounts(publicMovies,groups.workId,styleKeys)};
   version=current;queries.clear();return snapshot;
  }
  // homeLibrary is false for general members: films found only in the home library are left out.
@@ -86,11 +88,20 @@ export function createBrowserCatalogue(db,{actorCachePath}={}){
   const state=load(),filters=readFilters(params);
   let candidates=homeLibrary?state.movies:state.publicMovies;
   if(params.has('ids')){const ids=new Set(params.get('ids').split(',').filter(Boolean).map(Number));candidates=candidates.filter(m=>ids.has(m.id));}
+  const worksOf=rows=>new Set(rows.map(row=>state.groups.workId(row.movieId)));
+  if(filters.series){const works=worksOf(homeLibrary?seriesRows(state.series,filters.series):[]);candidates=candidates.filter(m=>works.has(state.groups.workId(m.id)));}
   if(filters.author){const ids=literaryMovieIds(db,filters.author),works=new Set([...ids].map(state.groups.workId));candidates=candidates.filter(m=>works.has(state.groups.workId(m.id)));}
+  const russian=filters.director?russianDirectorMovieIds(db,filters.director):new Set();
+  if(russian.size){for(const m of filterMovies(candidates,{director:filters.director},saved,state.indexes))russian.add(m.id);candidates=candidates.filter(m=>russian.has(m.id));filters.director='';}
   if(filters.director){const ids=directorMovieIds(db,filters.director)??correctedDirectorMovieIds(db,filters.director);if(ids){candidates=params.has('ids')?candidates.filter(m=>ids.has(m.id)):[...ids].map(id=>state.byId.get(id)).filter(movie=>movie&&(homeLibrary||state.listed(movie.id)));filters.director='';}}
   if(filters.actor){const ids=state.actorSearch.movieIds(filters.actor);candidates=candidates.filter(m=>ids.has(m.id));filters.actor='';}
   if(filters.list)saved=new Set([...saved].flatMap(state.groups.members));
-  return filterMovies(candidates,filters,saved,state.indexes);
+  const found=filterMovies(candidates,filters,saved,state.indexes);
+  // Films whose series, not title, carries the searched words. General members are not told about the discs.
+  const named=homeLibrary&&filters.search?worksOf(seriesSearchRows(state.series,filters.search,!!filters.exactTitle)):new Set();
+  if(!named.size)return found;
+  const seen=new Set(found);
+  return [...found,...filterMovies(candidates.filter(m=>!seen.has(m)&&named.has(state.groups.workId(m.id))),{...filters,search:''},saved,state.indexes)];
  }
  return {invalidate(){snapshot=null;queries.clear();},invalidateQueries(){queries.clear();},meta({homeLibrary=true}={}){return homeLibrary?load().meta:load().publicMeta();},eligible,groups:workGroups,
   // Cheap check for one film; it does not need the full catalogue.
@@ -104,6 +115,11 @@ export function createBrowserCatalogue(db,{actorCachePath}={}){
     const counts=filters.style?directorCounts(base,state.groups.workId,keysByStyle.get(filters.style)??styleKeys):{};
     let rows=filters.style?filterMovies(base,{style:filters.style,styleDirectors:filters.styleDirectors},saved,state.indexes):base;
     if(preserveIdsOrder&&params.has('ids')&&sort==='title'){const positions=new Map(params.get('ids').split(',').map((id,index)=>[Number(id),index]));rows.sort((a,b)=>positions.get(a.id)-positions.get(b.id));}else rows.sort((a,b)=>compareMovies(a,b,sort)||a.id-b.id);
+    if(filters.series&&sort==='title'){
+     // One volume after another, in disc order.
+     const positions=new Map(seriesRows(state.series,filters.series).map((row,index)=>[state.groups.workId(row.movieId),index]));
+     rows.sort((a,b)=>positions.get(state.groups.workId(a.id))-positions.get(state.groups.workId(b.id)));
+    }
     if(plotFirst){
      const positions=new Map(plotFirst.split(',').map((id,index)=>[Number(id),index]));
      rows.sort((a,b)=>(positions.get(a.id)??positions.size)-(positions.get(b.id)??positions.size));

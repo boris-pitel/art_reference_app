@@ -53,6 +53,26 @@ export function syncDirectors(db,{transaction=true}={}){
  }catch(error){if(transaction)db.exec('ROLLBACK');throw error;}
 }
 
+// Some catalogues credit Тарковский Андрей, others Andrei Tarkovsky. A name typed in Russian finds both.
+const russianLetters={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'kh',ц:'ts',ч:'ch',ш:'sh',щ:'shch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya'};
+const romanizeRussian=value=>String(value??'').normalize('NFC').toLowerCase().replace(/[а-яё]/g,letter=>russianLetters[letter]);
+// Directors credited in Latin letters; the words may come in either order.
+function directorsNamedInRussian(db,query){
+ if(!/[а-яё]/i.test(query??''))return [];
+ const latin=romanizeRussian(query),plain=directorWords(latin),neutral=directorTermWords(latin);
+ if(!plain.some(word=>word.length>=3))return [];
+ syncDirectors(db);
+ // Every word must begin one of the director's names, as spelled or in its romanization-neutral form.
+ const starting=db.prepare('SELECT DISTINCT director_id id FROM director_search_terms WHERE (term>=? AND term<?) OR (term>=? AND term<?)');
+ const matches=plain.map((word,index)=>new Set(starting.all(word,word+'\u{10ffff}',neutral[index],neutral[index]+'\u{10ffff}').map(row=>row.id)));
+ const ids=[...matches[0]].filter(id=>matches.every(set=>set.has(id)));
+ return db.prepare('SELECT id,name FROM directors WHERE movie_count>0 AND id IN (SELECT value FROM json_each(?)) ORDER BY movie_count DESC,name').all(JSON.stringify(ids));
+}
+export function russianDirectorMovieIds(db,query){
+ const people=directorsNamedInRussian(db,query);
+ return new Set(db.prepare('SELECT movie_id FROM movie_directors WHERE director_id IN (SELECT value FROM json_each(?))').all(JSON.stringify(people.map(p=>p.id))).map(r=>r.movie_id));
+}
+
 // Counts single-letter slips (missing, extra, wrong or swapped neighbours); stops once the limit is passed.
 function spellingDistance(a,b,limit){
  if(Math.abs(a.length-b.length)>limit)return limit+1;
@@ -93,7 +113,7 @@ export function correctedDirectorMovieIds(db,query){
 }
 
 export function directorSuggestions(db,query){
- const names=matchingDirectors(db,query);
+ const names=[...new Set([...matchingDirectors(db,query),...directorsNamedInRussian(db,query).map(row=>row.name)])].slice(0,8);
  return names.length?names:closestDirectors(db,directorKey(query)).map(row=>row.name);
 }
 

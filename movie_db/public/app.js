@@ -28,7 +28,7 @@ let smartResults=null, smartSequence=0, smartBusy=false, smartController=null, s
 let catalogueTotal=0,styleTotals={},browseSequence=0,browseController=null,browseTimer;
 let catalogue = [], detailRequest = 0, visibleLimit = 48, openMovieId = null, similarController=null;
 const detailHistory=createDetailHistory();
-const controls = ['style','isearch','search','director','actor','author','list','provider','type','genre','country','language','year','sort','access','category','length'];
+const controls = ['style','isearch','search','director','actor','author','list','provider','type','genre','country','language','year','sort','access','category','length','series'];
 let navigation=null,restoringView=false;
 let lastResultQuery='',lastResultTotal=0;
 let libraryAccount='',libraryReady=false;
@@ -143,6 +143,7 @@ async function load() {
     data.countries.forEach(c=>option($('country'),c));option($('country'),'unknown');data.years.forEach(y=>option($('year'),String(y)));
     (data.languages||[]).forEach(language=>option($('language'),language));option($('language'),'unknown','Not listed');
     if($('length').length===1){for(const [id,label] of lengthRanges)option($('length'),id,label);option($('length'),'unknown','Not listed');}
+    renderSeriesOptions(data.filmSeries||[]);
     const incoming = new URLSearchParams(location.search);
     libraryAccount=saved.user?.email||'';
     const section=catalogueSection(incoming);
@@ -199,7 +200,7 @@ async function fetchPage(more,sequence){
   $('reset').hidden = !$('category').value && !$('style').value && !$('isearch').value.trim() && !query && !director && !actor && !$('provider').value && !$('type').value && !$('genre').value && !$('country').value && !$('year').value && $('sort').value === 'title';
   if($('exclude-documentaries').checked||$('exact-title').checked||$('access').value)$('reset').hidden=false;
   if($('author').value.trim())$('reset').hidden=false;
-  if($('language').value||$('length').value)$('reset').hidden=false;
+  if($('language').value||$('length').value||$('series').value)$('reset').hidden=false;
   updateFilterChips();
   $('list').options[1].textContent = `Favorites (${watchlist.size})`;
   $('list').options[2].textContent = `My recommendations (${recommendations.size})`;
@@ -395,6 +396,7 @@ async function showDetails(id,{fromSimilar=false,trigger=null,restoring=false}={
     const runtime = seconds ? [seconds >= 60 ? `${Math.floor(seconds / 60)} min` : null, seconds % 60 ? `${seconds % 60} sec` : null].filter(Boolean).join(' ') : movie.runtime_minutes ? movie.runtime_minutes + ' min' : null;
     body.append(el('p','FULL MOVIE DETAILS','detail-kicker'),title,el('div',[movie.content_type === 'series' ? 'Series' : 'Film',movie.year,countryName(movie.country),movie.season_count ? `${movie.season_count} ${movie.season_count === 1 ? 'season' : 'seasons'}` : null,runtime].filter(Boolean).join(' · '),'detail-meta'));
     if(movie.anthology?.length){const note=el('p','Anthology · a collection of short films or separate stories in one feature','anthology-note');note.title='Identified from '+movie.anthology.join('; ');body.append(note);}
+    if(movie.filmSeries?.length)body.append(seriesLinks(movie));
     body.append(watchButton(movie),watchButton(movie,'recommendations'),watchButton(movie,'watched'));
     body.append(categoryButton(movie));
     if(inRecommendationsTab()||recommendations.has(movie.workId??movie.id))body.append(recommendEmail.button(movie));
@@ -467,7 +469,7 @@ controls.filter(id=>!['isearch','style','list','provider'].includes(id)).forEach
 $('reset').onclick = $('empty-reset').onclick = () => reset($('intelligent-form').hidden);
 $('retry').onclick = load;
 $('load-more').onclick = () => { visibleLimit += 48; render(true); };
-const chipLabels={genre:'Genre',year:'Year',country:'Country',language:'Language',type:'Type',length:'Length',access:'Access',style:'Style',director:'Director',actor:'Actor',author:'Based on',category:'Category'};
+const chipLabels={genre:'Genre',year:'Year',country:'Country',language:'Language',type:'Type',length:'Length',access:'Access',style:'Style',director:'Director',actor:'Actor',author:'Based on',category:'Category',series:'Film series'};
 function controlText(id){const control=$(id);return control.tagName==='SELECT'?(control.selectedOptions[0]?.textContent||control.value):control.value.trim();}
 function filterChip(text,clear){
  const chip=el('button',null,'filter-chip');chip.type='button';chip.setAttribute('aria-label','Remove filter '+text);
@@ -853,6 +855,26 @@ function directorLinks(movie,showAll=false){
  names.forEach((name,index)=>{if(index)group.append(', ');const link=el('a',name,'director-link');link.href='/?'+new URLSearchParams({director:name});link.dataset.directorBio=name;link.dataset.directorMovie=movie.id;link.onclick=event=>{if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();browseDirector(name);};group.append(link);});return group;
 }
 
+function renderSeriesOptions(list){
+ const select=$('series');select.length=1;$('series-pill').hidden=!list.length;
+ for(const {name,volumes} of list){option(select,name,volumes.length>1?name+' (all volumes)':name);for(const volume of volumes)option(select,volume,'\u2003'+volume.slice(name.length+2));}
+}
+function browseSeries(value){
+ navigation?.push();
+ if($('details').open)$('details').close();
+ openMovieId=null;setIntelligentSearchOpen(false);reset();
+ $('series').value=value;render();
+ $('results').scrollIntoView({block:'center',behavior:'smooth'});
+}
+function seriesLinks(movie){
+ const group=el('p',null,'film-series');
+ movie.filmSeries.forEach((item,index)=>{
+  if(index)group.append(el('br'));group.append('Film series: ');
+  [[item.series,item.series],[item.label,item.volume]].forEach(([value,text],part)=>{if(part)group.append(' · ');const link=el('a',text,'director-link');link.href='/?'+new URLSearchParams({series:value});link.onclick=event=>{if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();browseSeries(value);};group.append(link);});
+  group.append(' · «'+item.title+'»');
+ });
+ return group;
+}
 function browseActor(name){
  navigation?.push();
  $('exclude-documentaries').checked=false;

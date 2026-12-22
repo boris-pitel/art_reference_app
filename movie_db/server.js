@@ -21,6 +21,7 @@ import {createSnapshotKeeper} from './isearch/snapshot-keeper.js';
 import {createPickExplainer} from './isearch/explanations.js';
 import {checkPlotCandidates,plotCheckCandidates,prioritizeSupported} from './isearch/clue-reranking.js';
 import {createCritiqueFinder,openCritiqueCache} from './core/critiques.js';
+import {ensureFilmSeriesSchema,readFilmSeries} from './core/film-series.js';
 import {readAnthologies,withAnthologyGenre} from './core/anthologies.js';
 import {requestDetails,movieFromPath,summarizeBody,moviesById} from './core/activity-details.js';
 import {createQueryTranslator,needsTranslation} from './isearch/translate-query.js';
@@ -125,6 +126,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   const friends=createFriends(db,{approved:email=>accounts.approvals.approved(email),sendEmail:createFriendEmail({enabled:recommendationEmail.enabled,deliver:recommendationEmail.deliver,origin:()=>options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin}),...options.friends});
   const savedListIds=(params,userId)=>({recommendations,watched}[params.get('list')]??watchlist).ids(userId);
   const categories=createCategories(db);
+  ensureFilmSeriesSchema(db);
   const admin=createAdmin(db,{dataPath:dirname(databasePath),...options.admin});
   ensureCreditScope(db);
   const browsing=createBrowserCatalogue(db,{actorCachePath:databasePath===resolve(root,'data/movies.sqlite')?resolve(root,'data/actor-search.json'):undefined});
@@ -494,6 +496,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
           ? true : subtitleStatus;
         movie.relatedTitles=db.prepare("SELECT m.id,m.title FROM movies m JOIN provider_movies p ON p.movie_id=m.id WHERE p.provider_id='mhz_choice' AND p.provider_movie_id='1100369' AND EXISTS(SELECT 1 FROM provider_movies root WHERE root.movie_id=? AND root.provider_id='prime_video' AND root.provider_movie_id='tv:3034')").all(id);
         const anthology=readAnthologies(db,members);movie.anthology=[...new Set(members.flatMap(member=>anthology.get(member)||[]))];if(movie.anthology.length)withAnthologyGenre(movie);
+        if(homeLibrary)movie.filmSeries=readFilmSeries(db,members).map(({series,label,volume,title})=>({series,label,volume,title}));
         movie.subjects=readSubjects(db,id).get(id)||[];
         movie.literarySources=authors.sources(members);
         movie.access_options=members.flatMap(member=>readAccessOptions(db,member).get(member)||[]);
