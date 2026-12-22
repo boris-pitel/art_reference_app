@@ -223,7 +223,7 @@ async function fetchPage(more,sequence){
     let evidence;
     if(smartMatch){ evidence=el('details',null,'smart-evidence'); evidence.append(el('summary','Why this match?')); if(smartMatch.reasons.length)evidence.append(el('p',smartMatch.reasons.join(' · '))); if(smartMatch.excerpt)evidence.append(el('p',smartMatch.excerpt)); else evidence.append(el('p','Closest match from the available metadata; no plot is stored.')); if(smartMatch.source==='subtitle'&&safeUrl(smartMatch.sourceUrl)){const source=el('a','Subtitle source ↗');source.href=safeUrl(smartMatch.sourceUrl);source.target='_blank';source.rel='noopener noreferrer';evidence.append(source);} }
     card.append(el('span','View full details ↗','view-details'));
-    card.onclick = () => showDetails(movie.id); const item = el('div',null,'catalogue-item'); item.append(card,directorLinks(movie)); if(evidence)item.append(evidence); item.append(watchButton(movie),watchButton(movie,'recommendations'),watchButton(movie,'watched'),categoryButton(movie)); if(inRecommendationsTab())item.append(recommendEmail.button(movie)); $(plotMatchIds.has(movie.id)?'plot-grid':'grid').append(item);
+    card.onclick = () => showDetails(movie.id); const item = el('div',null,'catalogue-item'); item.append(card,directorLinks(movie)); if(movie.filmSeries?.length)item.append(seriesLinks(movie)); if(evidence)item.append(evidence); item.append(watchButton(movie),watchButton(movie,'recommendations'),watchButton(movie,'watched'),categoryButton(movie)); if(inRecommendationsTab())item.append(recommendEmail.button(movie)); $(plotMatchIds.has(movie.id)?'plot-grid':'grid').append(item);
   }
   updatePlotSections();
   if(jumpToPlotMatches){

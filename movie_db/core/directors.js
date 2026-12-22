@@ -55,7 +55,7 @@ export function syncDirectors(db,{transaction=true}={}){
 
 // Some catalogues credit Тарковский Андрей, others Andrei Tarkovsky. A name typed in Russian finds both.
 const russianLetters={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'kh',ц:'ts',ч:'ch',ш:'sh',щ:'shch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya'};
-const romanizeRussian=value=>String(value??'').normalize('NFC').toLowerCase().replace(/[а-яё]/g,letter=>russianLetters[letter]);
+export const romanizeRussian=value=>String(value??'').normalize('NFC').toLowerCase().replace(/[а-яё]/g,letter=>russianLetters[letter]);
 // Directors credited in Latin letters; the words may come in either order.
 function directorsNamedInRussian(db,query){
  if(!/[а-яё]/i.test(query??''))return [];

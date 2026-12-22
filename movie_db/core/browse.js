@@ -115,9 +115,11 @@ export function createBrowserCatalogue(db,{actorCachePath}={}){
     const counts=filters.style?directorCounts(base,state.groups.workId,keysByStyle.get(filters.style)??styleKeys):{};
     let rows=filters.style?filterMovies(base,{style:filters.style,styleDirectors:filters.styleDirectors},saved,state.indexes):base;
     if(preserveIdsOrder&&params.has('ids')&&sort==='title'){const positions=new Map(params.get('ids').split(',').map((id,index)=>[Number(id),index]));rows.sort((a,b)=>positions.get(a.id)-positions.get(b.id));}else rows.sort((a,b)=>compareMovies(a,b,sort)||a.id-b.id);
-    if(filters.series&&sort==='title'){
-     // One volume after another, in disc order.
-     const positions=new Map(seriesRows(state.series,filters.series).map((row,index)=>[state.groups.workId(row.movieId),index]));
+    const listed=!homeLibrary?[]:filters.series?seriesRows(state.series,filters.series):filters.search?seriesSearchRows(state.series,filters.search,!!filters.exactTitle):[];
+    const inSeries=new Set(listed.map(row=>state.groups.workId(row.movieId)));
+    if(listed.length&&sort==='title'&&rows.every(row=>inSeries.has(state.groups.workId(row.id)))){
+     // One volume after another, in disc order, when every result belongs to the series.
+     const positions=new Map(listed.map((row,index)=>[state.groups.workId(row.movieId),index]));
      rows.sort((a,b)=>positions.get(state.groups.workId(a.id))-positions.get(state.groups.workId(b.id)));
     }
     if(plotFirst){
@@ -131,7 +133,8 @@ export function createBrowserCatalogue(db,{actorCachePath}={}){
     const {cast_text,regional,...card}=canonicalPresentation(row,state.byId.get(state.groups.workId(row.id)));
     const providers=new Map(state.groups.members(row.id).flatMap(id=>state.byId.get(id).providers??[]).map(p=>[p.id,p]));
     const shown=homeLibrary?[...providers.values()]:publicProviders([...providers.values()]);
-    return {...card,providers:filters.region?regionalProviders(shown,state.groups.members(row.id).map(id=>state.byId.get(id)),filters.region):shown,director_names:displayDirectors(row,state.indexes.directors),ratings:ratingsForWork(db,state.groups.members(row.id))};
+    const members=new Set(state.groups.members(row.id)),filmSeries=homeLibrary?state.series.filter(item=>members.has(item.movieId)).map(({series,label,volume,title})=>({series,label,volume,title})):[];
+    return {...card,...(filmSeries.length?{filmSeries}:{}),providers:filters.region?regionalProviders(shown,state.groups.members(row.id).map(id=>state.byId.get(id)),filters.region):shown,director_names:displayDirectors(row,state.indexes.directors),ratings:ratingsForWork(db,state.groups.members(row.id))};
    });
    return {movies,total:result.rows.length,catalogueTotal:homeLibrary?state.groups.total:state.publicMeta().total,offset,limit,styleCounts:result.counts};
   },people(kind,query,{homeLibrary=true}={}){const q=searchText(query).trim();if(!q)return [];

@@ -1,6 +1,7 @@
 // Film series: films published together under one name, such as the numbered volumes of a DVD series.
 // Each row places one film in a volume, at its position on the disc, with the title printed there.
 import {searchText} from '../public/catalogue.js';
+import {romanizeRussian} from './directors.js';
 
 const clean=(value,name)=>{const text=String(value??'').normalize('NFC').trim().replace(/\s+/g,' ');if(!text||text.length>150||/[\x00-\x1f]/.test(text))throw Error(`Invalid ${name}`);return text;};
 export const volumeLabel=row=>`${row.series}. ${row.volume}`;
@@ -40,7 +41,8 @@ export const seriesRows=(rows,value)=>rows.filter(row=>row.series===value||row.l
 // A volume is often named after one of its films, so a film's own title comes first.
 export function seriesSearchRows(rows,query,exact=false){
  const wanted=searchText(query).trim();if(wanted.length<3)return [];
- const matches=name=>exact?searchText(name).trim()===wanted:searchText(name).includes(wanted);
+ // "pervye filmy" finds Первые фильмы too.
+ const matches=name=>[searchText(name).trim(),romanizeRussian(searchText(name)).trim()].some(text=>exact?text===wanted:text.includes(wanted));
  const titled=rows.filter(row=>matches(row.title));
  return titled.length?titled:rows.filter(row=>matches(row.series)||matches(row.label));
 }

@@ -52,6 +52,17 @@ test('general members see no series, because the discs are part of the home libr
   assert.deepEqual(ids(browser.browse(new URLSearchParams({series:'Первые фильмы'}),undefined,options)),[]);
  }finally{db.close();}
 });
+test('result cards name the volume, and a search by series name follows the discs',()=>{
+ const db=library();try{
+  const browser=createBrowserCatalogue(db),find=(search,options)=>browser.browse(new URLSearchParams({search}),undefined,options);
+  assert.deepEqual(ids(find('Первые фильмы')),[2,1,3]);
+  assert.deepEqual(ids(find('pervye filmy')),[2,1,3]);
+  assert.deepEqual(find('Killers').movies[0].filmSeries,[{series:'Первые фильмы',label:'Первые фильмы. Выпуск 1. Каток',volume:'Выпуск 1. Каток',title:'Убийцы'}]);
+  assert.equal(find('Alone').movies[0].filmSeries,undefined);
+  db.exec("INSERT INTO providers(id,name,website) VALUES('p','P','https://example.test');INSERT INTO provider_movies(movie_id,provider_id,provider_movie_id,watch_url,source_url,checked_at) VALUES(2,'p','1','https://example.test/1','https://example.test/1','2026-01-01')");browser.invalidate();
+  const [member]=find('Killers',{homeLibrary:false}).movies;assert.equal(member.id,2);assert.equal(member.filmSeries,undefined);
+ }finally{db.close();}
+});
 test('a volume can be corrected, and mistakes are refused without changing it',()=>{
  const db=library();try{
   const volume={series:'Первые фильмы',number:1,volume:'Выпуск 1. Каток'},films=(...list)=>list.map(id=>({id,title:'Title '+id}));
