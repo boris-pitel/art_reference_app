@@ -1,7 +1,7 @@
 import {approveAs} from './support/approve.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdirSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {once} from 'node:events';
@@ -50,12 +50,23 @@ test('only the owner sees and hears the songs, and a song can be played from the
   const part=await call(url,owner,{Range:'bytes=3-5'});assert.equal(part.status,206);assert.equal(part.headers.get('content-range'),'bytes 3-5/10');assert.equal(await part.text(),'345');
   assert.equal((await call(url,owner,{Range:'bytes=50-'})).status,416);assert.equal((await call(url,owner,{},'HEAD')).headers.get('content-length'),'10');
   assert.equal((await call('/api/songs/0123456789ab/2',owner)).status,503);assert.equal((await call('/api/songs/0123456789ab/9',owner)).status,404);assert.equal((await call('/api/songs/0123456789ab/cover',owner)).status,404);
-  assert.deepEqual(await(await call('/api/songs/texts',owner)).json(),{texts:{}});writeFileSync(join(folder,'song-texts.json'),JSON.stringify({texts:{'0123456789ab/1':[[0,'Строка']]}}));
+  assert.deepEqual(await(await call('/api/songs/texts',owner)).json(),{texts:{},corrected:{}});writeFileSync(join(folder,'song-texts.json'),JSON.stringify({texts:{'0123456789ab/1':[[0,'Строка']]}}));
   assert.equal((await(await call('/api/songs/texts',owner)).json()).texts['0123456789ab/1'][0][1],'Строка');
+  // Corrections replace the computer's text, survive its later work, and can be dropped again.
+  const text='/api/songs/0123456789ab/1/text',put=(lines,cookie=owner,route=text,headers={})=>call(route,cookie,headers,'PUT',JSON.stringify({lines})),read=async()=>(await call('/api/songs/texts',owner)).json();
+  assert.deepEqual(await(await put([[0,' Верная  строка '],[4.6,'Вторая'],[6,'  ']])).json(),{lines:[[0,'Верная строка'],[5,'Вторая']],corrected:true,heard:true});
+  writeFileSync(join(folder,'song-texts.json'),JSON.stringify({texts:{'0123456789ab/1':[[0,'Строка заново']],'0123456789ab/2':[[0,'Другая']]}}));
+  assert.deepEqual(await read(),{texts:{'0123456789ab/1':[[0,'Верная строка'],[5,'Вторая']],'0123456789ab/2':[[0,'Другая']]},corrected:{'0123456789ab/1':{heard:true}}});
+  for(const bad of ['x',[['a','b']],[[-1,'b']],[[0,5]],[[0,'я'.repeat(501)]]])assert.equal((await put(bad)).status,400);
+  assert.equal((await put([[0,'a']],owner,'/api/songs/0123456789ab/9/text')).status,404);assert.equal((await put([[0,'a']],owner,text,{Origin:'https://elsewhere.example'})).status,403);
+  await Promise.all([put([[0,'Один']]),put([[0,'Два']],owner,'/api/songs/0123456789ab/2/text')]);assert.deepEqual(Object.keys((await read()).corrected).sort(),['0123456789ab/1','0123456789ab/2']);
+  assert.deepEqual(await(await call(text,owner,{},'DELETE','{}')).json(),{lines:[[0,'Строка заново']],corrected:false,heard:true});assert.equal((await read()).texts['0123456789ab/2'][0][1],'Два');
+  assert.equal(readFileSync(join(folder,'song-corrections-history.jsonl'),'utf8').trim().split('\n').length,4);
   assert.match(await(await call('/songs',owner)).text(),/id="tab-songs"[^>]*aria-current/);assert.match(await(await call('/',owner)).text(),/id="tab-songs"/);
   for(const email of ['admin@example.com','family@example.com','general@example.com']){
    const cookie=await signIn(email);assert.doesNotMatch(await(await call('/',cookie)).text(),/tab-songs/,email);
    for(const route of ['/songs','/songs.js','/song-search.js','/songs.css','/api/songs','/api/songs/texts',url])assert.equal((await call(route,cookie)).status,404,email+' '+route);
+   assert.equal((await put([[0,'a']],cookie)).status,404);
   }
   for(const route of ['/api/songs','/api/songs/texts',url])assert.equal((await call(route)).status,401);
  }finally{await new Promise(resolve=>app.close(resolve));rmSync(folder,{recursive:true,force:true});}

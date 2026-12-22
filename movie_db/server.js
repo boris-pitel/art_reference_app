@@ -135,7 +135,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   function categoryParams(params,user){const next=new URLSearchParams(params);if(!next.has('category')||!next.get('category'))return next;const id=Number(next.get('category'));if(!Number.isSafeInteger(id)||id<1)throw Object.assign(new Error('Invalid category'),{statusCode:400});const groups=browsing.groups(),members=new Set(categories.ids(user,id).flatMap(groups.members));if(next.has('ids'))next.set('ids',next.get('ids').split(',').map(Number).filter(id=>members.has(id)).join(','));else next.set('ids',[...members].join(','));return next;}
   const downloads=createDownloadService({dataPath:dirname(databasePath),databasePath,indexPath:searchIndexPath,appRoot:root,allowWorker:options.downloadWorker??databasePath===resolve(root,'data/movies.sqlite')});
   const jellyfin=createJellyfin({configPath:resolve(dirname(databasePath),'jellyfin.json'),...options.jellyfin});
-  const songs=createSongs({configPath:resolve(dirname(databasePath),'songs-config.json'),libraryPath:resolve(dirname(databasePath),'songs.json'),textsPath:resolve(dirname(databasePath),'song-texts.json')});
+  const songs=createSongs({configPath:resolve(dirname(databasePath),'songs-config.json'),libraryPath:resolve(dirname(databasePath),'songs.json'),textsPath:resolve(dirname(databasePath),'song-texts.json'),correctionsPath:resolve(dirname(databasePath),'song-corrections.json')});
   const framePlayback=options.playbackEnabled??existsSync(resolve(dirname(databasePath),'playback.json'));
   const server = createServer(async (req, res) => {
     const requestStarted=performance.now();let searchEvent,searchUser;
@@ -169,6 +169,14 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       // The song library is on trial and only its owner can see it.
       if(/^\/(?:api\/)?songs?(?:[-./]|$)/.test(url.pathname)){
         if(!isOwner)return send(404,{error:'Not found'});
+        const text=/^\/api\/songs\/([0-9a-f]{12})\/(\d{1,4})\/text$/.exec(url.pathname);
+        if(text&&['PUT','DELETE'].includes(req.method)){
+          if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin))return send(403,{error:'Please make this change on the Songs page.'});
+          if(req.method==='DELETE')return send(200,await songs.correct(text[1],text[2],null));
+          const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>300000)return send(413,{error:'The text is too long.'});chunks.push(chunk);}
+          let body;try{body=JSON.parse(Buffer.concat(chunks).toString());}catch{return send(400,{error:'The text could not be read.'});}
+          return send(200,await songs.correct(text[1],text[2],body?.lines??[]));
+        }
         if(!['GET','HEAD'].includes(req.method))return send(405,{error:'Method not allowed'});
         if(url.pathname==='/api/songs')return send(200,await songs.list());
         if(url.pathname==='/api/songs/texts')return send(200,await songs.texts());

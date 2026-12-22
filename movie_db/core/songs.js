@@ -2,7 +2,7 @@
 // which scripts/song-import.mjs builds from the album.json beside each album's files.
 import {createHash} from 'node:crypto';
 import {createReadStream} from 'node:fs';
-import {readFile,stat} from 'node:fs/promises';
+import {appendFile,readFile,rename,stat,writeFile} from 'node:fs/promises';
 import {extname,posix,resolve,win32} from 'node:path';
 import {pipeline} from 'node:stream/promises';
 
@@ -45,8 +45,34 @@ function watched(path,empty){
   return cached.value;
  };
 }
-export function createSongs({configPath,libraryPath,textsPath}){
- const library=watched(libraryPath,{albums:[]}),texts=watched(textsPath,{texts:{}});
+// A text as the listener corrected it: [second, line] pairs. Emptied lines are left out.
+export function readCorrection(lines){
+ const wrong=message=>Object.assign(Error(message),{statusCode:400});
+ if(!Array.isArray(lines)||lines.length>1000)throw wrong('The text could not be read.');
+ return lines.map(line=>{
+  if(!Array.isArray(line)||!Number.isFinite(line[0])||line[0]<0||line[0]>86400||typeof line[1]!=='string')throw wrong('The text could not be read.');
+  const text=line[1].normalize('NFC').replace(/[\x00-\x1f\s]+/g,' ').trim();if(text.length>500)throw wrong('One line is too long. Please split it.');
+  return [Math.round(line[0]),text];
+ }).filter(([,text])=>text);
+}
+export function createSongs({configPath,libraryPath,textsPath,correctionsPath}){
+ const library=watched(libraryPath,{albums:[]}),heard=watched(textsPath,{texts:{}}),corrections=watched(correctionsPath,{songs:{}});
+ // Corrections have a file of their own, so the computer's continuing work can never replace them.
+ // Every change is also added to a history file, from which an earlier version can be brought back.
+ let saving=Promise.resolve();
+ function saveCorrection(id,lines){
+  const work=saving.then(async()=>{
+   const songs={...(await corrections()).songs},at=new Date().toISOString();
+   if(lines)songs[id]={at,lines};else delete songs[id];
+   await appendFile(correctionsPath.replace(/\.json$/,'')+'-history.jsonl',JSON.stringify({id,at,lines})+'\n');
+   await writeFile(correctionsPath+'.new',JSON.stringify({songs}));await rename(correctionsPath+'.new',correctionsPath);
+  });
+  saving=work.catch(()=>{});return work;
+ }
+ async function songText(id){
+  const {texts}=await heard(),mine=(await corrections()).songs[id];
+  return {lines:mine?.lines??texts[id]??[],corrected:!!mine,heard:!!texts[id]};
+ }
  const rootFolder=async()=>process.env.FRAME_SONGS_ROOT||JSON.parse(await readFile(configPath,'utf8')).root;
  async function album(id){const found=(await library()).albums.find(a=>a.id===id);if(!found)throw missing('Album not found');return found;}
  async function sendFile(req,res,path,type){
@@ -60,8 +86,17 @@ export function createSongs({configPath,libraryPath,textsPath}){
   try{await pipeline(createReadStream(path,{start,end}),res);}catch(error){if(error.code!=='ERR_STREAM_PREMATURE_CLOSE')console.error('Song stopped:',error.code??error.message);res.destroy();}
  }
  return {
-  // What the computer heard in each song, by "album/number": a list of [second, line].
-  texts,
+  // The words of each song, by "album/number": a list of [second, line]. A corrected text replaces what the computer heard.
+  async texts(){
+   const {texts}=await heard(),{songs}=await corrections();
+   return {texts:{...texts,...Object.fromEntries(Object.entries(songs).map(([id,{lines}])=>[id,lines]))},
+    corrected:Object.fromEntries(Object.keys(songs).map(id=>[id,{heard:!!texts[id]}]))};
+  },
+  // Without lines the correction is dropped and the computer's own text returns.
+  async correct(id,number,lines){
+   if(!(await album(id)).tracks.some(t=>t.number===Number(number)))throw missing('Song not found');
+   const key=id+'/'+Number(number);await saveCorrection(key,lines===null?null:readCorrection(lines));return songText(key);
+  },
   async list(){
    return {albums:(await library()).albums.map(({folder,cover,tracks,...a})=>({...a,cover:cover?`/api/songs/${a.id}/cover`:null,
     tracks:tracks.map(({file,...t})=>({...t,url:`/api/songs/${a.id}/${t.number}`}))}))};

@@ -1,6 +1,6 @@
 import {searchAlbums} from './song-search.js';
 const $=id=>document.getElementById(id),audio=$('audio'),status=$('songs-status');
-let albums=[],texts={},queue=[],position=-1;
+let albums=[],texts={},corrected={},textsReady=false,queue=[],position=-1,editing=null;
 const clock=seconds=>`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
 function element(tag,text,className){const node=document.createElement(tag);if(text)node.textContent=text;if(className)node.className=className;return node;}
 const current=()=>queue[position];
@@ -12,10 +12,69 @@ function follow(){
  for(const line of lines)line.classList.toggle('sung',line===now);
 }
 audio.ontimeupdate=follow;
-function textBox(track,lines){
- const box=element('div','','song-text');box.dataset.url=track.url;box.append(element('p','Written down by a computer. It may contain mistakes.','text-note'));
+// Plays the song from one line, so that it can be compared with what was sung.
+function playFrom(album,track,second){
+ if(current()?.track.url!==track.url)listen(album,track);
+ const go=()=>{audio.currentTime=second;audio.play().catch(()=>{});};
+ if(audio.readyState>0)go();else audio.addEventListener('loadedmetadata',go,{once:true});
+}
+function fillText(box,album,track){
+ const id=album.id+'/'+track.number,lines=texts[id]??[],note=element('p',corrected[id]?'Corrected by you.':lines.length?'Written down by a computer. It may contain mistakes.':'There is no text yet.','text-note');
+ const edit=element('button',lines.length?'Correct':'Write the text','text-action');edit.type='button';
+ edit.onclick=()=>{if(mayLeave())editText(box,album,track);};note.append(' ',edit);box.replaceChildren(note);
  for(const [second,line] of lines){const row=element('p',line);row.lang='ru';row.dataset.second=second;box.append(row);}
- return box;
+ follow();
+}
+function textBox(album,track){const box=element('div','','song-text');box.dataset.url=track.url;fillText(box,album,track);return box;}
+// Asks before unsaved corrections would be lost.
+function mayLeave(){
+ if(!editing)return true;
+ if(editing.changed()&&!confirm(`Leave the text of “${editing.title}” without saving your corrections?`))return false;
+ editing.close();return true;
+}
+addEventListener('beforeunload',event=>{if(editing?.changed())event.preventDefault();});
+function editText(box,album,track){
+ const id=album.id+'/'+track.number,rows=element('div','','text-rows'),message=element('p','','text-note'),bar=element('div','','text-bar');message.setAttribute('role','status');
+ const read=()=>[...rows.children].map(row=>[Number(row.dataset.second),row.querySelector('input').value.trim()]).filter(([,line])=>line);
+ function addRow(second,line,after){
+  const row=element('div','','text-row'),at=element('button',clock(second),'text-second'),input=element('input');
+  row.dataset.second=second;at.type='button';at.setAttribute('aria-label',`Play from ${clock(second)}`);at.onclick=()=>playFrom(album,track,second);
+  input.value=line;input.lang='ru';input.maxLength=500;input.setAttribute('aria-label',`Line at ${clock(second)}`);
+  input.onkeydown=event=>{
+   if(event.isComposing)return;
+   const next=event.key==='ArrowDown'?row.nextElementSibling:event.key==='ArrowUp'?row.previousElementSibling:null;
+   if(next){event.preventDefault();next.querySelector('input').focus();}
+   // Enter splits the line at the cursor, or starts a new one after it.
+   if(event.key==='Enter'){event.preventDefault();const cut=input.selectionStart,rest=input.value.slice(cut).trim();input.value=input.value.slice(0,cut).trimEnd();const added=addRow(second,rest,row);added.focus();added.setSelectionRange(0,0);}
+   // Backspace at the beginning joins the line to the one before it.
+   if(event.key==='Backspace'&&!input.selectionStart&&!input.selectionEnd&&row.previousElementSibling){event.preventDefault();const before=row.previousElementSibling.querySelector('input'),end=before.value.length;before.value=[before.value,input.value].filter(Boolean).join(' ');row.remove();before.focus();before.setSelectionRange(end,end);}
+  };
+  // A text copied from elsewhere arrives as several lines.
+  input.onpaste=event=>{
+   const lines=event.clipboardData.getData('text').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);if(lines.length<2)return;
+   event.preventDefault();input.setRangeText(lines[0],input.selectionStart,input.selectionEnd,'end');let last=row;
+   for(const text of lines.slice(1))last=addRow(second,text,last).parentElement;last.querySelector('input').focus();
+  };
+  row.append(at,input);if(after)after.after(row);else rows.append(row);return input;
+ }
+ for(const [second,line] of texts[id]??[])addRow(second,line);if(!rows.children.length)addRow(0,'');
+ const before=JSON.stringify(read()),close=()=>{editing=null;fillText(box,album,track);};
+ editing={title:track.title,changed:()=>JSON.stringify(read())!==before,close};
+ async function send(method,body){
+  for(const button of bar.children)button.disabled=true;message.textContent='Saving…';
+  try{
+   const reply=await fetch(track.url+'/text',{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),result=await reply.json().catch(()=>({}));
+   if(!reply.ok)throw Error(result.error||'The text could not be saved. Please try again.');
+   if(result.lines.length||result.corrected)texts[id]=result.lines;else delete texts[id];
+   if(result.corrected)corrected[id]={heard:result.heard};else delete corrected[id];
+   close();
+  }catch(error){message.textContent=error instanceof TypeError?'The text could not be saved. Check your connection and try again.':error.message;for(const button of bar.children)button.disabled=false;}
+ }
+ const action=(label,run)=>{const button=element('button',label,'text-action');button.type='button';button.onclick=run;bar.append(button);};
+ action('Save',()=>editing.changed()?send('PUT',{lines:read()}):close());action('Cancel',()=>mayLeave());
+ if(corrected[id]?.heard)action('Return to the computer’s text',()=>{if(confirm('Drop your corrections to this song and return to the computer’s text?'))send('DELETE',{});});
+ box.replaceChildren(element('p','Press a time to hear that line. Enter splits a line, and an emptied line is removed.','text-note'),bar,rows);bar.append(message);
+ rows.querySelector('input').focus({preventScroll:true});follow();
 }
 function mark(){for(const button of document.querySelectorAll('.song'))if(button.dataset.url===current()?.track.url)button.setAttribute('aria-current','true');else button.removeAttribute('aria-current');}
 async function play(at){
@@ -26,6 +85,8 @@ async function play(at){
  if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:track.title,artist:album.performer,album:album.title,artwork:album.cover?[{src:album.cover}]:[]});
  try{await audio.play();}catch(error){if(error.name==='NotAllowedError')status.textContent='Press play in the player below to start.';}
 }
+// The whole album plays on from the chosen song, even when a search shows only part of it.
+function listen(album,track){const whole=albums.find(a=>a.id===album.id);queue=whole.tracks.map(t=>({album:whole,track:t}));play(queue.findIndex(q=>q.track.url===track.url));}
 const step=by=>{const at=position+by;if(at>=0&&at<queue.length)play(at);};
 $('previous').onclick=()=>step(-1);$('next').onclick=()=>step(1);audio.onended=()=>step(1);
 audio.onerror=()=>{status.textContent=`“${current()?.track.title}” could not be played. Please try again.`;};
@@ -64,12 +125,11 @@ function show(){
    if(notes)name.append(element('small',notes));
    if(track.heard)name.append(element('small','… '+track.heard+' …','heard'));
    button.type='button';button.dataset.url=track.url;button.append(element('span',String(track.number),'number'),name,element('span',clock(track.seconds),'length'));
-   // The whole album plays on from the chosen song, even when a search shows only part of it.
-   button.onclick=()=>{queue=whole.tracks.map(t=>({album:whole,track:t}));play(queue.findIndex(q=>q.track.url===track.url));};
-   const item=element('li'),lines=texts[album.id+'/'+track.number];item.append(button);
-   if(lines){
-    const toggle=element('button','Text','text-toggle');toggle.type='button';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label',`Text of ${track.title}`);
-    toggle.onclick=()=>{const box=item.querySelector('.song-text');if(box)box.remove();else{item.append(textBox(track,lines));follow();}toggle.setAttribute('aria-expanded',String(!box));};
+   button.onclick=()=>listen(album,track);
+   const item=element('li'),written=texts[album.id+'/'+track.number];item.append(button);
+   if(textsReady){
+    const toggle=element('button',written?'Text':'No text','text-toggle');toggle.type='button';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label',`Text of ${track.title}`);
+    toggle.onclick=()=>{const box=item.querySelector('.song-text');if(box){if(box.querySelector('.text-rows')&&!mayLeave())return;box.remove();}else item.append(textBox(album,track));toggle.setAttribute('aria-expanded',String(!box));};
     item.append(toggle);
    }
    list.append(item);
@@ -78,11 +138,13 @@ function show(){
  }));
  status.textContent=found.length?'':'No songs found.';mark();
 }
-$('song-search').oninput=show;
-addEventListener('hashchange',()=>{$('song-search').value='';show();scrollTo(0,0);});
+let asked='',place=location.hash;
+$('song-search').oninput=()=>{if(!mayLeave()){$('song-search').value=asked;return;}asked=$('song-search').value;show();};
+addEventListener('hashchange',()=>{
+ if(location.hash===place)return;if(!mayLeave()){location.hash=place;return;}place=location.hash;asked='';$('song-search').value='';show();scrollTo(0,0);});
 try{
  const response=await fetch('/api/songs');if(!response.ok)throw Error();
  albums=(await response.json()).albums;show();
  // The texts are larger, so the page does not wait for them.
- fetch('/api/songs/texts').then(r=>r.ok?r.json():null).then(found=>{if(found){texts=found.texts;if($('song-search').value.trim()||location.hash)show();}}).catch(()=>{});
+ fetch('/api/songs/texts').then(r=>r.ok?r.json():null).then(found=>{if(found){({texts,corrected}=found);textsReady=true;if($('song-search').value.trim()||location.hash)show();}}).catch(()=>{});
 }catch{status.textContent='The songs could not be loaded. Please reload the page.';}
