@@ -33,29 +33,37 @@ function mayLeave(){
  editing.close();return true;
 }
 addEventListener('beforeunload',event=>{if(editing?.changed())event.preventDefault();});
+// A line's box grows, so that a long line wraps and all of it can be seen.
+function grow(input){input.style.height='auto';input.style.height=input.scrollHeight+input.offsetHeight-input.clientHeight+'px';}
 function editText(box,album,track){
  const id=album.id+'/'+track.number,rows=element('div','','text-rows'),message=element('p','','text-note'),bar=element('div','','text-bar');message.setAttribute('role','status');
- const read=()=>[...rows.children].map(row=>[Number(row.dataset.second),row.querySelector('input').value.trim()]).filter(([,line])=>line);
+ const read=()=>[...rows.children].map(row=>[Number(row.dataset.second),row.querySelector('textarea').value.trim()]).filter(([,line])=>line);
  function addRow(second,line,after){
-  const row=element('div','','text-row'),at=element('button',clock(second),'text-second'),input=element('input');
+  const row=element('div','','text-row'),at=element('button',clock(second),'text-second'),input=element('textarea');
   row.dataset.second=second;at.type='button';at.setAttribute('aria-label',`Play from ${clock(second)}`);at.onclick=()=>playFrom(album,track,second);
-  input.value=line;input.lang='ru';input.maxLength=500;input.setAttribute('aria-label',`Line at ${clock(second)}`);
+  input.rows=1;input.value=line;input.lang='ru';input.maxLength=500;input.setAttribute('aria-label',`Line at ${clock(second)}`);
   input.onkeydown=event=>{
    if(event.isComposing)return;
    const next=event.key==='ArrowDown'?row.nextElementSibling:event.key==='ArrowUp'?row.previousElementSibling:null;
-   if(next){event.preventDefault();next.querySelector('input').focus();}
+   // In a wrapped line the arrows first move inside it, and leave it from its edge.
+   if(next&&!event.shiftKey){const caret=input.selectionStart;setTimeout(()=>{if(input.selectionStart===caret)next.querySelector('textarea').focus();});}
    // Enter splits the line at the cursor, or starts a new one after it.
-   if(event.key==='Enter'){event.preventDefault();const cut=input.selectionStart,rest=input.value.slice(cut).trim();input.value=input.value.slice(0,cut).trimEnd();const added=addRow(second,rest,row);added.focus();added.setSelectionRange(0,0);}
+   if(event.key==='Enter'){event.preventDefault();const cut=input.selectionStart,rest=input.value.slice(cut).trim();input.value=input.value.slice(0,cut).trimEnd();const added=addRow(second,rest,row);grow(input);added.focus();added.setSelectionRange(0,0);}
    // Backspace at the beginning joins the line to the one before it.
-   if(event.key==='Backspace'&&!input.selectionStart&&!input.selectionEnd&&row.previousElementSibling){event.preventDefault();const before=row.previousElementSibling.querySelector('input'),end=before.value.length;before.value=[before.value,input.value].filter(Boolean).join(' ');row.remove();before.focus();before.setSelectionRange(end,end);}
+   if(event.key==='Backspace'&&!input.selectionStart&&!input.selectionEnd&&row.previousElementSibling){event.preventDefault();const before=row.previousElementSibling.querySelector('textarea'),end=before.value.length;before.value=[before.value,input.value].filter(Boolean).join(' ');grow(before);row.remove();before.focus();before.setSelectionRange(end,end);}
   };
   // A text copied from elsewhere arrives as several lines.
   input.onpaste=event=>{
-   const lines=event.clipboardData.getData('text').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);if(lines.length<2)return;
-   event.preventDefault();input.setRangeText(lines[0],input.selectionStart,input.selectionEnd,'end');let last=row;
-   for(const text of lines.slice(1))last=addRow(second,text,last).parentElement;last.querySelector('input').focus();
+   const lines=event.clipboardData.getData('text').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);if(!/[\r\n]/.test(event.clipboardData.getData('text')))return;
+   event.preventDefault();input.setRangeText(lines[0]??'',input.selectionStart,input.selectionEnd,'end');grow(input);let last=row;
+   for(const text of lines.slice(1))last=addRow(second,text,last).parentElement;last.querySelector('textarea').focus();
   };
-  row.append(at,input);if(after)after.after(row);else rows.append(row);return input;
+  input.oninput=()=>{
+   // Some phone keyboards put in a line break instead of reporting Enter.
+   if(input.value.includes('\n')){const [first,...more]=input.value.split('\n');input.value=first.trimEnd();const added=addRow(second,more.join(' ').trim(),row);added.focus();added.setSelectionRange(0,0);}
+   grow(input);
+  };
+  row.append(at,input);if(after)after.after(row);else rows.append(row);if(row.isConnected)grow(input);return input;
  }
  for(const [second,line] of texts[id]??[])addRow(second,line);if(!rows.children.length)addRow(0,'');
  const before=JSON.stringify(read()),close=()=>{editing=null;fillText(box,album,track);};
@@ -74,7 +82,8 @@ function editText(box,album,track){
  action('Save',()=>editing.changed()?send('PUT',{lines:read()}):close());action('Cancel',()=>mayLeave());
  if(corrected[id]?.heard)action('Return to the computer’s text',()=>{if(confirm('Drop your corrections to this song and return to the computer’s text?'))send('DELETE',{});});
  box.replaceChildren(element('p','Press a time to hear that line. Enter splits a line, and an emptied line is removed.','text-note'),bar,rows);bar.append(message);
- rows.querySelector('input').focus({preventScroll:true});follow();
+ let width=0;new ResizeObserver(()=>{if(rows.clientWidth===width)return;width=rows.clientWidth;rows.querySelectorAll('textarea').forEach(grow);}).observe(rows);
+ rows.querySelector('textarea').focus({preventScroll:true});follow();
 }
 function mark(){for(const button of document.querySelectorAll('.song'))if(button.dataset.url===current()?.track.url)button.setAttribute('aria-current','true');else button.removeAttribute('aria-current');}
 async function play(at){

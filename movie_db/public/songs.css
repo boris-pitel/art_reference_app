@@ -24,6 +24,6 @@
 .song small.heard{color:var(--accent)}
 @media(max-width:640px){.song-text{padding-left:12px}}
 .text-action{margin:0 6px 0 0;padding:6px 12px;border:1px solid var(--line);border-radius:5px;background:none;color:var(--accent);font-size:12px;cursor:pointer}.text-action:hover{border-color:var(--accent)}.text-action:disabled{opacity:.5;cursor:default}.text-note .text-action{margin-left:6px}
-.text-bar .text-note{margin:0;align-self:center}.text-row{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;align-items:center;margin:3px 0}.text-row input{width:100%;padding:7px 9px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:5px;font-size:15px}.text-row.sung input{border-color:var(--accent)}
+.text-bar .text-note{margin:0;align-self:center}.text-row{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;align-items:start;margin:3px 0}.text-row textarea{display:block;width:100%;resize:none;overflow:hidden;font-family:inherit;line-height:1.4;padding:7px 9px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:5px;font-size:15px}.text-row.sung textarea{border-color:var(--accent)}
 .text-second{padding:7px 4px;border:0;background:none;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;text-decoration:underline;cursor:pointer}.text-second:hover{color:var(--accent)}.text-bar{display:flex;flex-wrap:wrap;gap:6px;position:sticky;top:0;z-index:5;padding:8px 0;background:var(--bg)}
-@media(max-width:640px){.text-row input{font-size:16px}}
+@media(max-width:640px){.text-row textarea{font-size:16px}}
