@@ -89,6 +89,15 @@ async function play(at){
 function listen(album,track){const whole=albums.find(a=>a.id===album.id);queue=whole.tracks.map(t=>({album:whole,track:t}));play(queue.findIndex(q=>q.track.url===track.url));}
 const step=by=>{const at=position+by;if(at>=0&&at<queue.length)play(at);};
 $('previous').onclick=()=>step(-1);$('next').onclick=()=>step(1);audio.onended=()=>step(1);
+// Space or P pauses and resumes. event.code is the key's position, so P also works with a Russian layout.
+document.addEventListener('keydown',event=>{
+ if((event.code!=='Space'&&event.code!=='KeyP')||event.ctrlKey||event.altKey||event.metaKey||event.shiftKey||!audio.currentSrc)return;
+ if(event.target.closest?.('input,textarea,select,[contenteditable]'))return;
+ event.preventDefault();event.stopPropagation();if(event.repeat)return;
+ if(audio.paused)audio.play().catch(()=>{});else audio.pause();
+},true);
+// Some browsers press a focused button when Space is released; Enter still presses it.
+document.addEventListener('keyup',event=>{if(event.code==='Space'&&audio.currentSrc&&event.target.closest?.('button,audio'))event.preventDefault();},true);
 audio.onerror=()=>{status.textContent=`“${current()?.track.title}” could not be played. Please try again.`;};
 if('mediaSession' in navigator){navigator.mediaSession.setActionHandler('previoustrack',()=>step(-1));navigator.mediaSession.setActionHandler('nexttrack',()=>step(1));}
 
