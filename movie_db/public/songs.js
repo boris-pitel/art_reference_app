@@ -88,14 +88,14 @@ function editText(box,album,track){
 function mark(){for(const button of document.querySelectorAll('.song'))if(button.dataset.url===current()?.track.url)button.setAttribute('aria-current','true');else button.removeAttribute('aria-current');}
 async function play(at){
  position=at;const {album,track}=current();
- $('player').hidden=false;$('now-title').textContent=track.title;$('now-album').textContent=`${album.performer}${track.with?', '+track.with:''} · ${album.title}`;
+ $('player').hidden=false;$('now-title').textContent=track.title;$('now-album').textContent=`${album.performer}${track.with?', '+track.with:''} · ${album.title}`;$('now-album').href='#'+album.id;
  $('previous').disabled=at===0;$('next').disabled=at===queue.length-1;status.textContent='';mark();
  audio.src=track.url;
  if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:track.title,artist:album.performer,album:album.title,artwork:album.cover?[{src:album.cover}]:[]});
  try{await audio.play();}catch(error){if(error.name==='NotAllowedError')status.textContent='Press play in the player below to start.';}
 }
-// The whole album plays on from the chosen song, even when a search shows only part of it.
-function listen(album,track){const whole=albums.find(a=>a.id===album.id);queue=whole.tracks.map(t=>({album:whole,track:t}));play(queue.findIndex(q=>q.track.url===track.url));}
+// The whole album plays on from the chosen song, even when a search shows only part of it. A list by title plays on in its own order.
+function listen(album,track,songs){const whole=albums.find(a=>a.id===album.id);queue=songs??whole.tracks.map(t=>({album:whole,track:t}));play(queue.findIndex(q=>q.track.url===track.url));}
 const step=by=>{const at=position+by;if(at>=0&&at<queue.length)play(at);};
 $('previous').onclick=()=>step(-1);$('next').onclick=()=>step(1);audio.onended=()=>step(1);
 // Space or P pauses and resumes. event.code is the key's position, so P also works with a Russian layout.
@@ -110,56 +110,108 @@ document.addEventListener('keyup',event=>{if(event.code==='Space'&&audio.current
 audio.onerror=()=>{status.textContent=`“${current()?.track.title}” could not be played. Please try again.`;};
 if('mediaSession' in navigator){navigator.mediaSession.setActionHandler('previoustrack',()=>step(-1));navigator.mediaSession.setActionHandler('nexttrack',()=>step(1));}
 
-// Every performer, with their albums as covers to open.
-function shelves(){
- return [...new Set(albums.map(a=>a.performer))].map(performer=>{
-  const list=albums.filter(a=>a.performer===performer);
-  const shelf=element('section','','shelf'),grid=element('div','','covers');
-  for(const album of list){
-   const link=element('a','','cover-card');link.href='#'+album.id;
-   if(album.cover){const image=element('img');image.src=album.cover;image.alt='';image.loading='lazy';link.append(image);}else link.append(element('div','','no-cover'));
-   link.append(element('strong',album.title),element('small',[album.disc&&'CD '+album.disc,album.years||album.year].filter(Boolean).join(' · ')));grid.append(link);
-  }
-  shelf.append(element('h2',performer),grid);return shelf;
- });
+// The section has three levels: the performers, one performer (albums, or all the songs by title), one album.
+const plural=(n,word)=>`${n} ${word}${n===1?'':'s'}`,albumsOf=performer=>albums.filter(a=>a.performer===performer);
+const performerLink=(name,songs)=>'#performer/'+encodeURIComponent(name)+(songs?'/songs':'');
+function cover(album){if(!album.cover)return element('div','','no-cover');const image=element('img');image.src=album.cover;image.alt='';image.loading='lazy';return image;}
+function card(href,album,title,facts){const link=element('a','','cover-card');link.href=href;link.append(cover(album),element('strong',title),element('small',facts));return link;}
+function covers(list,named){
+ const grid=element('div','','covers');for(const album of list)grid.append(card('#'+album.id,album,album.title,[named&&album.performer,album.disc&&'CD '+album.disc,album.years||album.year].filter(Boolean).join(' · ')));return grid;
+}
+function amount(list){
+ const minutes=Math.round(list.reduce((sum,a)=>sum+a.tracks.reduce((all,t)=>all+t.seconds,0),0)/60);
+ return [list.length>1&&plural(list.length,'album'),plural(list.reduce((sum,a)=>sum+a.tracks.length,0),'song'),minutes<120?minutes+' min':Math.round(minutes/60)+' hours'].filter(Boolean).join(' · ');
+}
+function performers(){
+ const surname=name=>name.split(' ').at(-1),grid=element('div','','covers performers');
+ for(const name of [...new Set(albums.map(a=>a.performer))].sort((a,b)=>surname(a).localeCompare(surname(b),'ru'))){
+  // With a single album there is nothing to choose, so it opens at once.
+  const list=albumsOf(name);grid.append(card(list.length>1?performerLink(name):'#'+list[0].id,list[0],name,amount(list)));
+ }
+ return [grid];
+}
+function performerPage(name,bySong){
+ const list=albumsOf(name),head=element('header','','performer-head'),tabs=element('nav','','song-tabs');tabs.setAttribute('aria-label','Show');
+ for(const [label,songs] of [['Albums',false],['All songs',true]]){const link=element('a',label);link.href=performerLink(name,songs);if(songs===bySong)link.setAttribute('aria-current','page');tabs.append(link);}
+ head.append(element('h1',name),element('p',amount(list),'facts'),tabs);
+ if(bySong)return [head,...songIndex(list)];
+ return [head,covers(list)];
+}
+// All the songs of a performer by title, with letters to jump to.
+function songIndex(list){
+ const plain=title=>title.replace(/^[^\p{L}\p{N}]+/u,'').toUpperCase().replaceAll('Ё','Е'),letter=title=>{const first=plain(title)[0]??'#';return /\p{L}/u.test(first)?first:'#';};
+ const songs=list.flatMap(album=>album.tracks.map(track=>({album,track}))).sort((a,b)=>plain(a.track.title).localeCompare(plain(b.track.title),'ru'));
+ const bar=element('nav','','letters'),box=element('div','','album-songs');bar.setAttribute('aria-label','Jump to a letter');let last='',rows;
+ for(const song of songs){
+  const first=letter(song.track.title);
+  if(first!==last){last=first;const heading=element('h2',first,'letter'),jump=element('button',first);jump.type='button';jump.onclick=()=>heading.scrollIntoView();bar.append(jump);rows=element('ol');box.append(heading,rows);}
+  rows.append(songRow(song.album,song.track,{notes:song.album.title,start:()=>listen(song.album,song.track,songs)}));
+ }
+ return [bar,box];
 }
 function credits(track){
  const same=track.words&&track.words===track.music;
  return [track.with&&'with '+track.with,track.detail,same?'words and music: '+track.words:[track.words&&'words: '+track.words,track.music&&'music: '+track.music].filter(Boolean).join(' · '),track.year].filter(Boolean).join(' · ');
 }
-function show(){
- const query=$('song-search').value,opened=albums.find(a=>'#'+a.id===location.hash);
- $('back').hidden=!opened||!!query.trim();
- if(!query.trim()&&!opened){$('albums').replaceChildren(...shelves());status.textContent=albums.length?'':'There are no songs yet.';return;}
- const found=query.trim()?searchAlbums(albums,query,texts):[opened];
- $('albums').replaceChildren(...found.map(album=>{
-  const box=element('article','','album'),body=element('div'),list=element('ol');
-  if(album.cover){const image=element('img');image.src=album.cover;image.alt='';box.append(image);}else box.append(element('div','','no-cover'));
-  const whole=albums.find(a=>a.id===album.id),minutes=Math.round(whole.tracks.reduce((sum,t)=>sum+t.seconds,0)/60);
-  body.append(element('p',album.performer,'performer'),element('h2',album.title),element('p',[album.collection,album.disc&&'CD '+album.disc,album.years||album.year,album.publisher,`${whole.tracks.length} tracks`,`${minutes} min`].filter(Boolean).join(' · '),'facts'));
-  if(album.note)body.append(element('p',album.note,'facts'));
-  for(const track of album.tracks){
-   const button=element('button','','song'),name=element('span',track.title),notes=credits(track);
-   if(notes)name.append(element('small',notes));
-   if(track.heard)name.append(element('small','… '+track.heard+' …','heard'));
-   button.type='button';button.dataset.url=track.url;button.append(element('span',String(track.number),'number'),name,element('span',clock(track.seconds),'length'));
-   button.onclick=()=>listen(album,track);
-   const item=element('li'),written=texts[album.id+'/'+track.number];item.append(button);
-   if(textsReady){
-    const toggle=element('button',written?'Text':'No text','text-toggle');toggle.type='button';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label',`Text of ${track.title}`);
-    toggle.onclick=()=>{const box=item.querySelector('.song-text');if(box){if(box.querySelector('.text-rows')&&!mayLeave())return;box.remove();}else item.append(textBox(album,track));toggle.setAttribute('aria-expanded',String(!box));};
-    item.append(toggle);
-   }
-   list.append(item);
-  }
-  body.append(list);box.append(body);return box;
- }));
- status.textContent=found.length?'':'No songs found.';mark();
+function songRow(album,track,{number,notes=credits(track),start=()=>listen(album,track)}={}){
+ const button=element('button','','song'),name=element('span',track.title),written=texts[album.id+'/'+track.number],item=element('li');
+ if(notes)name.append(element('small',notes));
+ if(track.heard)name.append(element('small','… '+track.heard+' …','heard'));
+ button.type='button';button.dataset.url=track.url;if(number)button.append(element('span',String(number),'number'));else button.classList.add('unnumbered');
+ button.append(name,element('span',clock(track.seconds),'length'));button.onclick=start;item.append(button);
+ if(textsReady){
+  const toggle=element('button',written?'Text':'No text','text-toggle');toggle.type='button';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label',`Text of ${track.title}`);
+  toggle.onclick=()=>{const box=item.querySelector('.song-text');if(box){if(box.querySelector('.text-rows')&&!mayLeave())return;box.remove();}else item.append(textBox(album,track));toggle.setAttribute('aria-expanded',String(!box));};
+  item.append(toggle);
+ }
+ return item;
 }
-let asked='',place=location.hash;
+// An album on its own page, or in search results: smaller there, with only the songs that were found.
+function albumBox(album,found){
+ const box=element('article','',found?'album found':'album'),body=element('div'),list=element('ol'),whole=albums.find(a=>a.id===album.id),title=element(found?'h2':'h1',found?'':album.title);
+ if(found){const link=element('a',album.title);link.href='#'+album.id;title.append(link);}
+ body.append(element('p',album.performer,'performer'),title);
+ if(!found){
+  body.append(element('p',[album.collection,album.disc&&'CD '+album.disc,album.years||album.year,album.publisher,amount([whole])].filter(Boolean).join(' · '),'facts'));
+  if(album.note)body.append(element('p',album.note,'facts'));
+ }
+ for(const track of album.tracks)list.append(songRow(album,track,{number:track.number}));
+ body.append(list);box.append(cover(album),body);return box;
+}
+function crumbs(steps){
+ $('crumbs').hidden=!steps.length;
+ $('crumbs').replaceChildren(...steps.flatMap(([label,href],i)=>{const step=element(href?'a':'span',label);if(href)step.href=href;else step.setAttribute('aria-current','page');return i?[element('span','/','slash'),step]:[step];}));
+}
+function show(){
+ const query=$('song-search').value.trim(),album=albums.find(a=>'#'+a.id===location.hash);
+ let name=null,bySong=false;
+ const wanted=/^#performer\/([^/]+)(\/songs)?$/.exec(location.hash);
+ if(wanted){try{name=decodeURIComponent(wanted[1]);}catch{}bySong=!!wanted[2];if(!albumsOf(name).length)name=null;}
+ const home=!album&&!name;let content,problem='';
+ if(query){const found=searchAlbums(albums,query,texts);
+  // An album whose own name or performer was found comes back unchanged, and is shown as a cover to open.
+  const named=found.filter(a=>albums.includes(a));content=[...(named.length?[covers(named,true)]:[]),...found.filter(a=>!albums.includes(a)).map(a=>albumBox(a,true))];if(!found.length)problem='No songs found.';}
+ else if(album)content=[albumBox(album)];
+ else if(name)content=performerPage(name,bySong);
+ else{content=performers();if(!albums.length)problem='There are no songs yet.';}
+ $('page-title').hidden=!query&&!home;
+ crumbs(query||home?[]:[['Songs','#'],...(album?[...(albumsOf(album.performer).length>1?[[album.performer,performerLink(album.performer)]]:[]),[album.title]]:[[name]])]);
+ document.title='Kino Lantern — '+(query||home?'Songs':album?.title??name);
+ $('albums').replaceChildren(...content);status.textContent=problem;mark();
+}
+let asked='',place=location.hash,opening=false;
 $('song-search').oninput=()=>{if(!mayLeave()){$('song-search').value=asked;return;}asked=$('song-search').value;show();};
+// A page opened from a link starts at its top; going back returns to where it was left.
+const left=new Map();history.scrollRestoration='manual';
+addEventListener('scroll',()=>{if(location.hash===place&&!asked)left.set(place,scrollY);},{passive:true});
+function open(top){asked='';$('song-search').value='';show();scrollTo(0,top);}
+document.addEventListener('click',event=>{
+ const link=event.target.closest?.('a[href^="#"]');if(!link||event.ctrlKey||event.metaKey||event.shiftKey)return;
+ if(link.hash===location.hash){event.preventDefault();if(asked&&mayLeave())open(0);}else opening=true;
+});
 addEventListener('hashchange',()=>{
- if(location.hash===place)return;if(!mayLeave()){location.hash=place;return;}place=location.hash;asked='';$('song-search').value='';show();scrollTo(0,0);});
+ const fresh=opening;opening=false;
+ if(location.hash===place)return;if(!mayLeave()){location.hash=place;return;}place=location.hash;open(fresh?0:left.get(place)??0);});
 try{
  const response=await fetch('/api/songs');if(!response.ok)throw Error();
  albums=(await response.json()).albums;show();

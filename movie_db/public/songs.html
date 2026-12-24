@@ -2,14 +2,14 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kino Lantern — Songs</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/songs.css"></head>
 <body class="frame-browse"><header class="topbar library-header"><a class="brand" href="/" aria-label="Kino Lantern home"><span class="brand-mark" aria-hidden="true">K</span> Kino Lantern</a><nav class="library-nav" aria-label="Library sections"><!-- library tabs --></nav></header>
 <main class="songs-page">
-<h1>Songs</h1>
+<h1 id="page-title">Songs</h1>
 <label class="song-search" for="song-search">Find a song, album, performer or any words from a song<input id="song-search" type="search" autocomplete="off" placeholder="Колыма or Kolyma"></label>
 <p id="songs-status" role="status" aria-live="polite">Loading songs…</p>
-<p id="back" hidden><a href="#">← All albums</a></p>
+<nav id="crumbs" class="crumbs" aria-label="Where you are" hidden></nav>
 <div id="albums"></div>
 </main>
 <section id="player" class="song-player" aria-label="Player" hidden>
-<div class="song-now"><strong id="now-title"></strong><span id="now-album"></span></div>
+<div class="song-now"><strong id="now-title"></strong><a id="now-album"></a></div>
 <div class="song-controls"><button id="previous" type="button">Previous</button><audio id="audio" controls preload="metadata"></audio><button id="next" type="button">Next</button></div>
 </section>
 <script type="module" src="/songs.js"></script></body></html>
