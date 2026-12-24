@@ -13,6 +13,10 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
   headers: { 'Content-Type': 'application/json' },
 });
 
+/// The key must belong to the Resend account that holds both domains. The
+/// other functions' RESEND_API_KEY belongs to a different one.
+const resendKey = Deno.env.get('AUTH_EMAIL_RESEND_KEY') ?? '';
+
 Deno.serve(async (request) => {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const body = await request.text();
@@ -22,7 +26,7 @@ Deno.serve(async (request) => {
   try {
     const emails = buildEmails(JSON.parse(body), Deno.env.get('SUPABASE_URL') ?? '');
     const id = request.headers.get('webhook-id');
-    await Promise.all(emails.map((email, i) => deliver(email, Deno.env.get('RESEND_API_KEY') ?? '', `auth-${id}-${i}`)));
+    await Promise.all(emails.map((email, i) => deliver(email, resendKey, `auth-${id}-${i}`)));
     return json({});
   } catch (error) {
     console.error('Account email failed:', error instanceof Error ? error.message : 'unknown error');

@@ -18,6 +18,9 @@ export async function deliver(email: Email, apiKey: string, key: string, fetcher
     console.warn('Resend refused the kinolantern.com sender; using the shared address.');
     response = await send(kinoFallbackSender, `${key}-shared`);
   }
-  // The status only: Resend's message can repeat the recipient's address.
-  if (!response.ok) throw new Error(`Resend answered ${response.status}.`);
+  if (!response.ok) {
+    // Resend's message can repeat an address; keep those out of the logs.
+    const reason = (await response.text().catch(() => '')).slice(0, 300).replace(/[^\s"<>]+@[^\s"<>]+/g, '[address]');
+    throw new Error(`Resend answered ${response.status}: ${reason}`);
+  }
 }
