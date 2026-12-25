@@ -35,6 +35,9 @@ test('classical music is found by composer, player, work, and in another languag
  const albums=[{id:'a',composer:'Ludwig van Beethoven',names:'Бетховен Ашкенази',performer:'Vladimir Ashkenazy',title:'Piano Sonatas Nos. 1–3',tracks:[{number:1,work:'Piano Sonata No. 1 in F minor',title:'I. Allegro'},{number:2,work:'Piano Sonata No. 2 in A',title:'I. Allegro vivace'}]}];
  const found=q=>searchAlbums(albums,q)[0]?.tracks.map(t=>t.number)??[];
  for(const q of ['Beethoven','Бетховен','ashkenazy'])assert.deepEqual(found(q),[1,2],q);
+ // In a performer's collection each piece names its composer.
+ const mixed=[{id:'h',performer:'Jascha Heifetz',names:'Хейфец',title:'Sample',tracks:[{number:1,composer:'Johannes Brahms',work:'Concerto',title:'I'},{number:2,composer:'Max Bruch',work:'Concerto',title:'I'}]}];
+ assert.deepEqual(searchAlbums(mixed,'Brahms')[0].tracks.map(t=>t.number),[1]);assert.equal(searchAlbums(mixed,'Хейфец')[0].tracks.length,2);
  assert.deepEqual(found('F minor'),[1]);assert.deepEqual(found('vivace'),[2]);assert.deepEqual(found('Mozart'),[]);
 });
 test('only the owner sees and hears the songs, and a song can be played from the middle',async()=>{
