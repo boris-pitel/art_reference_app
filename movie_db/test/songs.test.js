@@ -34,7 +34,7 @@ test('songs are found in Russian and Latin letters',()=>{
 test('only the owner sees and hears the songs, and a song can be played from the middle',async()=>{
  const folder=mkdtempSync(join(tmpdir(),'frame-songs-')),path=join(folder,'movies.sqlite');openDatabase(path).close();
  approveAs(path,'admin','admin@example.com');approveAs(path,'family','family@example.com');approveAs(path,'general','general@example.com');
- const files=join(folder,'songs');mkdirSync(join(files,'Автор','Альбом'),{recursive:true});writeFileSync(join(files,'Автор','Альбом','01 – Песня.mp3'),'0123456789');
+ const files=join(folder,'songs');mkdirSync(join(files,'Автор','Альбом'),{recursive:true});writeFileSync(join(files,'Автор','Альбом','01 – Песня.mp3'),'0123456789');writeFileSync(join(files,'Автор','Альбом','03 – Концерт.mp4'),'picture');
  const app=createApp(path,{identity:{localEmail:'owner@example.com'},accounts:{config:{mode:'frame',publicOrigin:'https://movies.example.com'},provider:{async confirm(email){return {email,providerId:email};}}},downloadWorker:false});
  app.listen(0,'127.0.0.1');await once(app,'listening');const base='http://127.0.0.1:'+app.address().port;
  const call=(route,cookie,headers={},method='GET',body)=>fetch(base+route,{method,redirect:'manual',headers:{'x-forwarded-for':'203.0.113.5',...(cookie?{Cookie:cookie}:{}),...(body?{'Content-Type':'application/json',Origin:base}:{}),...headers},body});
@@ -43,9 +43,12 @@ test('only the owner sees and hears the songs, and a song can be played from the
   const owner=await signIn('owner@example.com');
   assert.deepEqual(await(await call('/api/songs',owner)).json(),{albums:[]});
   writeFileSync(join(folder,'songs-config.json'),JSON.stringify({root:files}));
-  writeFileSync(join(folder,'songs.json'),JSON.stringify({albums:[{id:'0123456789ab',folder:'Автор/Альбом',performer:'Автор',title:'Альбом',cover:null,tracks:[{number:1,title:'Песня',seconds:5,file:'01 – Песня.mp3'},{number:2,title:'Нет',seconds:5,file:'02.mp3'}]}]}));
+  writeFileSync(join(folder,'songs.json'),JSON.stringify({albums:[{id:'0123456789ab',folder:'Автор/Альбом',performer:'Автор',title:'Альбом',cover:null,tracks:[{number:1,title:'Песня',seconds:5,file:'01 – Песня.mp3'},{number:2,title:'Нет',seconds:5,file:'02.mp3'},{number:3,title:'Концерт',seconds:5,file:'03 – Концерт.mp4'}]}]}));
   const listed=await(await call('/api/songs',owner)).json(),url=listed.albums[0].tracks[0].url;
   assert.equal(JSON.stringify(listed).includes('.mp3'),false);assert.equal('folder' in listed.albums[0],false);
+  // A filmed concert is marked, so that the page shows its picture.
+  assert.deepEqual(listed.albums[0].tracks.map(t=>t.video),[undefined,undefined,true]);assert.equal(JSON.stringify(listed).includes('.mp4'),false);
+  const film=await call(listed.albums[0].tracks[2].url,owner,{Range:'bytes=0-2'});assert.equal(film.status,206);assert.equal(film.headers.get('content-type'),'video/mp4');assert.equal(await film.text(),'pic');
   const whole=await call(url,owner);assert.equal(whole.status,200);assert.equal(whole.headers.get('content-type'),'audio/mpeg');assert.equal(await whole.text(),'0123456789');
   const part=await call(url,owner,{Range:'bytes=3-5'});assert.equal(part.status,206);assert.equal(part.headers.get('content-range'),'bytes 3-5/10');assert.equal(await part.text(),'345');
   assert.equal((await call(url,owner,{Range:'bytes=50-'})).status,416);assert.equal((await call(url,owner,{},'HEAD')).headers.get('content-length'),'10');

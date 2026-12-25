@@ -1,6 +1,7 @@
 // Turns the songs in the library into text on this computer, one song at a time, with whisper.cpp.
 //   node scripts/song-text.mjs               continues with every song that has no text yet
 //   node scripts/song-text.mjs --only <album id>/<number>[,...] [--again]
+//   node scripts/song-text.mjs --first "<performer>"   does this performer's songs before the others
 //   node scripts/song-text.mjs --holes       listens again to long holes in the songs already done
 //   node scripts/song-text.mjs --publish     rebuilds the list for Kino Lantern and sends it to the Mac
 // On the Mac it uses the processor, reads the songs through the running site, and rests while somebody watches a film.
@@ -133,6 +134,8 @@ const only=option('--only')?.split(','),again=process.argv.includes('--again'),h
 const fileOf=id=>join(heard,id.replace('/','-')+'.json'),before=id=>JSON.parse(readFileSync(fileOf(id),'utf8'));
 const all=albums.flatMap(album=>album.tracks.map(track=>({album,track,id:`${album.id}/${track.number}`})));
 const todo=all.filter(({id,track})=>(!only||only.includes(id))&&!isInstrumental(track.title)&&(holes?existsSync(fileOf(id))&&findGaps(before(id).lines,track.seconds,longHole).length:again||!existsSync(fileOf(id))));
+// The list is alphabetical; a performer who should not wait for it is done first.
+const first=option('--first');if(first)todo.sort((a,b)=>(b.album.performer===first)-(a.album.performer===first));
 console.log(todo.length,'songs to do');let done=0,failed=0,lastPublished=Date.now();
 for(const {album,track,id} of todo){
  const started=Date.now();hottest=rested=0;

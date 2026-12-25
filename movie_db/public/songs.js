@@ -1,5 +1,7 @@
 import {searchAlbums} from './song-search.js';
-const $=id=>document.getElementById(id),audio=$('audio'),status=$('songs-status');
+const $=id=>document.getElementById(id),sound=$('audio'),picture=$('picture'),status=$('songs-status');
+// Whichever of the two is in use: the sound player, or the one with a picture for a filmed concert.
+let audio=sound;
 let albums=[],texts={},corrected={},textsReady=false,queue=[],position=-1,editing=null;
 const clock=seconds=>`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
 function element(tag,text,className){const node=document.createElement(tag);if(text)node.textContent=text;if(className)node.className=className;return node;}
@@ -11,7 +13,7 @@ function follow(){
  let now=null;for(const line of lines)if(Number(line.dataset.second)<=audio.currentTime+0.5)now=line;
  for(const line of lines)line.classList.toggle('sung',line===now);
 }
-audio.ontimeupdate=follow;
+for(const player of [sound,picture])player.ontimeupdate=follow;
 // Plays the song from one line, so that it can be compared with what was sung.
 function playFrom(album,track,second){
  if(current()?.track.url!==track.url)listen(album,track);
@@ -86,18 +88,23 @@ function editText(box,album,track){
  rows.querySelector('textarea').focus({preventScroll:true});follow();
 }
 function mark(){for(const button of document.querySelectorAll('.song'))if(button.dataset.url===current()?.track.url)button.setAttribute('aria-current','true');else button.removeAttribute('aria-current');}
+function usePlayer(player){
+ if(player!==audio){audio.pause();audio.removeAttribute('src');audio.load();audio=player;}
+ sound.hidden=audio!==sound;$('picture-box').hidden=audio!==picture;$('player').classList.toggle('with-picture',audio===picture);
+}
+$('picture-size').onclick=()=>{const small=$('picture-box').classList.toggle('small');$('picture-size').textContent=small?'Bigger picture':'Smaller picture';};
 async function play(at){
  position=at;const {album,track}=current();
  $('player').hidden=false;$('now-title').textContent=track.title;$('now-album').textContent=`${album.performer}${track.with?', '+track.with:''} · ${album.title}`;$('now-album').href='#'+album.id;
  $('previous').disabled=at===0;$('next').disabled=at===queue.length-1;status.textContent='';mark();
- audio.src=track.url;
+ usePlayer(track.video?picture:sound);audio.src=track.url;
  if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:track.title,artist:album.performer,album:album.title,artwork:album.cover?[{src:album.cover}]:[]});
  try{await audio.play();}catch(error){if(error.name==='NotAllowedError')status.textContent='Press play in the player below to start.';}
 }
 // The whole album plays on from the chosen song, even when a search shows only part of it. A list by title plays on in its own order.
 function listen(album,track,songs){const whole=albums.find(a=>a.id===album.id);queue=songs??whole.tracks.map(t=>({album:whole,track:t}));play(queue.findIndex(q=>q.track.url===track.url));}
 const step=by=>{const at=position+by;if(at>=0&&at<queue.length)play(at);};
-$('previous').onclick=()=>step(-1);$('next').onclick=()=>step(1);audio.onended=()=>step(1);
+$('previous').onclick=()=>step(-1);$('next').onclick=()=>step(1);for(const player of [sound,picture])player.onended=()=>step(1);
 // Space or P pauses and resumes. event.code is the key's position, so P also works with a Russian layout.
 document.addEventListener('keydown',event=>{
  if((event.code!=='Space'&&event.code!=='KeyP')||event.ctrlKey||event.altKey||event.metaKey||event.shiftKey||!audio.currentSrc)return;
@@ -106,8 +113,8 @@ document.addEventListener('keydown',event=>{
  if(audio.paused)audio.play().catch(()=>{});else audio.pause();
 },true);
 // Some browsers press a focused button when Space is released; Enter still presses it.
-document.addEventListener('keyup',event=>{if(event.code==='Space'&&audio.currentSrc&&event.target.closest?.('button,audio'))event.preventDefault();},true);
-audio.onerror=()=>{status.textContent=`“${current()?.track.title}” could not be played. Please try again.`;};
+document.addEventListener('keyup',event=>{if(event.code==='Space'&&audio.currentSrc&&event.target.closest?.('button,audio,video'))event.preventDefault();},true);
+for(const player of [sound,picture])player.onerror=()=>{if(player===audio)status.textContent=`“${current()?.track.title}” could not be played. Please try again.`;};
 if('mediaSession' in navigator){navigator.mediaSession.setActionHandler('previoustrack',()=>step(-1));navigator.mediaSession.setActionHandler('nexttrack',()=>step(1));}
 
 // The section has three levels: the performers, one performer (albums, or all the songs by title), one album.
@@ -155,6 +162,7 @@ function credits(track){
 }
 function songRow(album,track,{number,notes=credits(track),start=()=>listen(album,track)}={}){
  const button=element('button','','song'),name=element('span',track.title),written=texts[album.id+'/'+track.number],item=element('li');
+ if(track.video)name.append(element('small','Video','video-mark'));
  if(notes)name.append(element('small',notes));
  if(track.heard)name.append(element('small','… '+track.heard+' …','heard'));
  button.type='button';button.dataset.url=track.url;if(number)button.append(element('span',String(number),'number'));else button.classList.add('unnumbered');

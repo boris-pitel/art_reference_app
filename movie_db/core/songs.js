@@ -7,6 +7,10 @@ import {extname,posix,resolve,win32} from 'node:path';
 import {pipeline} from 'node:stream/promises';
 
 export const audioTypes={'.mp3':'audio/mpeg','.m4a':'audio/mp4','.flac':'audio/flac','.ogg':'audio/ogg','.wav':'audio/wav'};
+// A filmed concert is kept beside the songs and played with its picture.
+export const videoTypes={'.mp4':'video/mp4'};
+export const mediaType=file=>{const kind=extname(file).toLowerCase();return audioTypes[kind]??videoTypes[kind];};
+export const isVideo=file=>Object.hasOwn(videoTypes,extname(file).toLowerCase());
 const imageTypes={'.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png'};
 const missing=message=>Object.assign(Error(message),{statusCode:404});
 
@@ -99,13 +103,13 @@ export function createSongs({configPath,libraryPath,textsPath,correctionsPath}){
   },
   async list(){
    return {albums:(await library()).albums.map(({folder,cover,tracks,...a})=>({...a,cover:cover?`/api/songs/${a.id}/cover`:null,
-    tracks:tracks.map(({file,...t})=>({...t,url:`/api/songs/${a.id}/${t.number}`}))}))};
+    tracks:tracks.map(({file,...t})=>({...t,...(isVideo(file)?{video:true}:{}),url:`/api/songs/${a.id}/${t.number}`}))}))};
   },
   async send(req,res,id,item){
    const found=await album(id),root=await rootFolder();
    if(item==='cover'){if(!found.cover)throw missing('No cover');return sendFile(req,res,albumPath(root,found.folder,found.cover),imageTypes[extname(found.cover).toLowerCase()]??'application/octet-stream');}
    const track=found.tracks.find(t=>t.number===Number(item));if(!track)throw missing('Song not found');
-   return sendFile(req,res,albumPath(root,found.folder,track.file),audioTypes[extname(track.file).toLowerCase()]??'application/octet-stream');
+   return sendFile(req,res,albumPath(root,found.folder,track.file),mediaType(track.file)??'application/octet-stream');
   }
  };
 }

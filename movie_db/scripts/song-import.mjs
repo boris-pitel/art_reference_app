@@ -9,7 +9,7 @@ import {copyFileSync,existsSync,mkdirSync,readFileSync,readdirSync,renameSync,rm
 import {basename,dirname,extname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
-import {albumId,audioTypes,repairCyrillic,safeName} from '../core/songs.js';
+import {albumId,isVideo,mediaType,repairCyrillic,safeName} from '../core/songs.js';
 import {splitTitle} from '../core/song-titles.js';
 
 const run=promisify(execFile),app=resolve(dirname(fileURLToPath(import.meta.url)),'..');
@@ -18,7 +18,7 @@ const bundled=resolve(app,'data/tools/dvd-probe/ffmpeg-9.1-essentials_build/bin'
 const tool=name=>existsSync(join(bundled,name+'.exe'))?join(bundled,name+'.exe'):name;
 // A few at a time, so a large box set does not start hundreds of programs at once.
 async function each(items,work){const results=[];let next=0;await Promise.all(Array.from({length:6},async()=>{while(next<items.length){const i=next++;results[i]=await work(items[i],i);}}));return results;}
-const isAudio=name=>Object.hasOwn(audioTypes,extname(name).toLowerCase());
+const isAudio=name=>!!mediaType(name);
 const read=path=>JSON.parse(readFileSync(path,'utf8'));
 function save(path,value){writeFileSync(path+'.new',JSON.stringify(value,null,1)+'\n');renameSync(path+'.new',path);}
 // The sound itself, ignoring tags, so the same recording is recognised under any name.
@@ -68,8 +68,8 @@ async function file(source){
  try{
   const tracks=await each(album.tracks,async ({source:name,...t})=>{
    const out=`${String(t.number).padStart(2,'0')} – ${safeName(t.title.slice(0,90))}${extname(name).toLowerCase()}`;
-   const tags={title:t.title,artist:album.performer+(t.with?', '+t.with:''),album_artist:album.performer,album:album.title,track:`${t.number}/${album.tracks.length}`,disc:album.disc??'',date:t.year?.match(/\d{4}/)?.[0]??album.year??'',composer:[t.words,t.music].filter(Boolean).join(', ')};
-   await run(tool('ffmpeg'),['-v','error','-i',join(source,name),'-map','0:a:0','-c','copy','-map_metadata','-1',...(extname(name).toLowerCase()==='.mp3'?['-id3v2_version','3']:extname(name).toLowerCase()==='.m4a'?['-movflags','+faststart']:[]),...Object.entries(tags).filter(([,v])=>v!=='').flatMap(([k,v])=>['-metadata',k+'='+v]),join(work,out)]);
+   const tags={title:t.title,artist:album.performer==='Разные исполнители'&&t.with?t.with:album.performer+(t.with?', '+t.with:''),album_artist:album.performer,album:album.title,track:`${t.number}/${album.tracks.length}`,disc:album.disc??'',date:t.year?.match(/\d{4}/)?.[0]??album.year??'',composer:[t.words,t.music].filter(Boolean).join(', ')};
+   await run(tool('ffmpeg'),['-v','error','-i',join(source,name),'-map','0:a:0',...(isVideo(name)?['-map','0:v:0']:[]),'-c','copy','-map_metadata','-1',...(extname(name).toLowerCase()==='.mp3'?['-id3v2_version','3']:/^\.m(4a|p4)$/i.test(extname(name))?['-movflags','+faststart']:[]),...Object.entries(tags).filter(([,v])=>v!=='').flatMap(([k,v])=>['-metadata',k+'='+v]),join(work,out)]);
    if(await soundHash(join(work,out))!==t.sound)throw Error('The copy of song '+t.number+' does not match the original.');
    return {...t,file:out,bytes:statSync(join(work,out)).size};
   });
