@@ -2,6 +2,12 @@ import {searchAlbums} from './song-search.js';
 const $=id=>document.getElementById(id),sound=$('audio'),picture=$('picture'),status=$('songs-status');
 // The Classical music page is this same page with its own library and words. Only songs have texts.
 const classical=location.pathname==='/classical',address=classical?'/api/classical':'/api/songs',section=classical?'Classical music':'Songs',one=classical?'piece':'song';
+// Songs are arranged by performer, classical music by composer. Its albums say who plays.
+const kind=classical?'composer':'performer',owner=album=>album[kind];
+// A movement is named together with its work wherever it stands alone.
+const fullTitle=track=>track.work?`${track.work}: ${track.title}`:track.title;
+// The movements of one work are one piece; it starts at its first movement.
+const starts=album=>album.tracks.filter((t,i)=>!t.work||t.work!==album.tracks[i-1]?.work);
 // Whichever of the two is in use: the sound player, or the one with a picture for a filmed concert.
 let audio=sound;
 let albums=[],texts={},corrected={},textsReady=false,queue=[],position=-1,editing=null;
@@ -97,10 +103,10 @@ function usePlayer(player){
 $('picture-size').onclick=()=>{const small=$('picture-box').classList.toggle('small');$('picture-size').textContent=small?'Bigger picture':'Smaller picture';};
 async function play(at){
  position=at;const {album,track}=current();
- $('player').hidden=false;$('now-title').textContent=track.title;$('now-album').textContent=`${album.performer}${track.with?', '+track.with:''} · ${album.title}`;$('now-album').href='#'+album.id;
+ $('player').hidden=false;$('now-title').textContent=fullTitle(track);$('now-album').textContent=`${classical?album.composer+' · ':''}${album.performer}${track.with?', '+track.with:''} · ${album.title}`;$('now-album').href='#'+album.id;
  $('previous').disabled=at===0;$('next').disabled=at===queue.length-1;status.textContent='';mark();
  usePlayer(track.video?picture:sound);audio.src=track.url;
- if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:track.title,artist:album.performer,album:album.title,artwork:album.cover?[{src:album.cover}]:[]});
+ if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:fullTitle(track),artist:classical?`${album.composer} · ${album.performer}`:album.performer,album:album.title,artwork:album.cover?[{src:album.cover}]:[]});
  try{await audio.play();}catch(error){if(error.name==='NotAllowedError')status.textContent='Press play in the player below to start.';}
 }
 // The whole album plays on from the chosen song, even when a search shows only part of it. A list by title plays on in its own order.
@@ -119,21 +125,21 @@ document.addEventListener('keyup',event=>{if(event.code==='Space'&&audio.current
 for(const player of [sound,picture])player.onerror=()=>{if(player===audio)status.textContent=`“${current()?.track.title}” could not be played. Please try again.`;};
 if('mediaSession' in navigator){navigator.mediaSession.setActionHandler('previoustrack',()=>step(-1));navigator.mediaSession.setActionHandler('nexttrack',()=>step(1));}
 
-// The section has three levels: the performers, one performer (albums, or all the songs by title), one album.
-const plural=(n,word)=>`${n} ${word}${n===1?'':'s'}`,albumsOf=performer=>albums.filter(a=>a.performer===performer);
-const performerLink=(name,songs)=>'#performer/'+encodeURIComponent(name)+(songs?'/songs':'');
+// The section has three levels: the performers (or composers), one performer (albums, or all the songs by title), one album.
+const plural=(n,word)=>`${n} ${word}${n===1?'':'s'}`,albumsOf=name=>albums.filter(a=>owner(a)===name);
+const performerLink=(name,songs)=>`#${kind}/`+encodeURIComponent(name)+(songs?'/songs':'');
 function cover(album){if(!album.cover)return element('div','','no-cover');const image=element('img');image.src=album.cover;image.alt='';image.loading='lazy';return image;}
 function card(href,album,title,facts){const link=element('a','','cover-card');link.href=href;link.append(cover(album),element('strong',title),element('small',facts));return link;}
 function covers(list,named){
- const grid=element('div','','covers');for(const album of list)grid.append(card('#'+album.id,album,album.title,[named&&album.performer,album.disc&&'CD '+album.disc,album.years||album.year].filter(Boolean).join(' · ')));return grid;
+ const grid=element('div','','covers');for(const album of list)grid.append(card('#'+album.id,album,album.title,[named&&owner(album),classical&&album.performer,album.disc&&'CD '+album.disc,album.years||album.year].filter(Boolean).join(' · ')));return grid;
 }
 function amount(list){
  const minutes=Math.round(list.reduce((sum,a)=>sum+a.tracks.reduce((all,t)=>all+t.seconds,0),0)/60);
- return [list.length>1&&plural(list.length,'album'),plural(list.reduce((sum,a)=>sum+a.tracks.length,0),one),minutes<120?minutes+' min':Math.round(minutes/60)+' hours'].filter(Boolean).join(' · ');
+ return [list.length>1&&plural(list.length,'album'),plural(list.reduce((sum,a)=>sum+starts(a).length,0),one),minutes<120?minutes+' min':Math.round(minutes/60)+' hours'].filter(Boolean).join(' · ');
 }
 function performers(){
  const surname=name=>name.split(' ').at(-1),grid=element('div','','covers performers');
- for(const name of [...new Set(albums.map(a=>a.performer))].sort((a,b)=>surname(a).localeCompare(surname(b),'ru'))){
+ for(const name of [...new Set(albums.map(owner))].sort((a,b)=>surname(a).localeCompare(surname(b),'ru'))){
   // With a single album there is nothing to choose, so it opens at once.
   const list=albumsOf(name);grid.append(card(list.length>1?performerLink(name):'#'+list[0].id,list[0],name,amount(list)));
  }
@@ -149,12 +155,14 @@ function performerPage(name,bySong){
 // All the songs of a performer by title, with letters to jump to.
 function songIndex(list){
  const plain=title=>title.replace(/^[^\p{L}\p{N}]+/u,'').toUpperCase().replaceAll('Ё','Е'),letter=title=>{const first=plain(title)[0]??'#';return /\p{L}/u.test(first)?first:'#';};
- const songs=list.flatMap(album=>album.tracks.map(track=>({album,track}))).sort((a,b)=>plain(a.track.title).localeCompare(plain(b.track.title),'ru'));
+ // Works are listed once and by number, so that Sonata No. 2 comes before No. 10. A work plays on into the rest of its album.
+ const name=track=>track.work||track.title;
+ const songs=list.flatMap(album=>starts(album).map(track=>({album,track}))).sort((a,b)=>plain(name(a.track)).localeCompare(plain(name(b.track)),'ru',{numeric:classical}));
  const bar=element('nav','','letters'),box=element('div','','album-songs');bar.setAttribute('aria-label','Jump to a letter');let last='',rows;
  for(const song of songs){
-  const first=letter(song.track.title);
+  const first=letter(name(song.track));
   if(first!==last){last=first;const heading=element('h2',first,'letter'),jump=element('button',first);jump.type='button';jump.onclick=()=>heading.scrollIntoView();bar.append(jump);rows=element('ol');box.append(heading,rows);}
-  rows.append(songRow(song.album,song.track,{notes:song.album.title,start:()=>listen(song.album,song.track,songs)}));
+  rows.append(songRow(song.album,song.track,classical?{title:name(song.track),notes:`${song.album.performer} · ${song.album.title}`,seconds:song.album.tracks.filter(t=>t===song.track||t.work&&t.work===song.track.work).reduce((sum,t)=>sum+t.seconds,0)}:{notes:song.album.title,start:()=>listen(song.album,song.track,songs)}));
  }
  return [bar,box];
 }
@@ -162,13 +170,13 @@ function credits(track){
  const same=track.words&&track.words===track.music;
  return [track.with&&'with '+track.with,track.detail,same?'words and music: '+track.words:[track.words&&'words: '+track.words,track.music&&'music: '+track.music].filter(Boolean).join(' · '),track.year].filter(Boolean).join(' · ');
 }
-function songRow(album,track,{number,notes=credits(track),start=()=>listen(album,track)}={}){
- const button=element('button','','song'),name=element('span',track.title),written=texts[album.id+'/'+track.number],item=element('li');
+function songRow(album,track,{number,title=track.title,seconds=track.seconds,notes=credits(track),start=()=>listen(album,track)}={}){
+ const button=element('button','','song'),name=element('span',title),written=texts[album.id+'/'+track.number],item=element('li');
  if(track.video)name.append(element('small','Video','video-mark'));
  if(notes)name.append(element('small',notes));
  if(track.heard)name.append(element('small','… '+track.heard+' …','heard'));
  button.type='button';button.dataset.url=track.url;if(number)button.append(element('span',String(number),'number'));else button.classList.add('unnumbered');
- button.append(name,element('span',clock(track.seconds),'length'));button.onclick=start;item.append(button);
+ button.append(name,element('span',clock(seconds),'length'));button.onclick=start;item.append(button);
  if(textsReady){
   const toggle=element('button',written?'Text':'No text','text-toggle');toggle.type='button';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label',`Text of ${track.title}`);
   toggle.onclick=()=>{const box=item.querySelector('.song-text');if(box){if(box.querySelector('.text-rows')&&!mayLeave())return;box.remove();}else item.append(textBox(album,track));toggle.setAttribute('aria-expanded',String(!box));};
@@ -180,12 +188,12 @@ function songRow(album,track,{number,notes=credits(track),start=()=>listen(album
 function albumBox(album,found){
  const box=element('article','',found?'album found':'album'),body=element('div'),list=element('ol'),whole=albums.find(a=>a.id===album.id),title=element(found?'h2':'h1',found?'':album.title);
  if(found){const link=element('a',album.title);link.href='#'+album.id;title.append(link);}
- body.append(element('p',album.performer,'performer'),title);
+ body.append(element('p',found&&classical?`${album.composer} · ${album.performer}`:album.performer,'performer'),title);
  if(!found){
   body.append(element('p',[album.collection,album.disc&&'CD '+album.disc,album.years||album.year,album.publisher,amount([whole])].filter(Boolean).join(' · '),'facts'));
   if(album.note)body.append(element('p',album.note,'facts'));
  }
- for(const track of album.tracks)list.append(songRow(album,track,{number:track.number}));
+ let work='';for(const track of album.tracks){if((track.work??'')!==work){work=track.work??'';if(work)list.append(element('li',work,'work'));}list.append(songRow(album,track,{number:track.number}));}
  body.append(list);box.append(cover(album),body);return box;
 }
 function crumbs(steps){
@@ -195,7 +203,7 @@ function crumbs(steps){
 function show(){
  const query=$('song-search').value.trim(),album=albums.find(a=>'#'+a.id===location.hash);
  let name=null,bySong=false;
- const wanted=/^#performer\/([^/]+)(\/songs)?$/.exec(location.hash);
+ const wanted=/^#(?:performer|composer)\/([^/]+)(\/songs)?$/.exec(location.hash);
  if(wanted){try{name=decodeURIComponent(wanted[1]);}catch{}bySong=!!wanted[2];if(!albumsOf(name).length)name=null;}
  const home=!album&&!name;let content,problem='';
  if(query){const found=searchAlbums(albums,query,texts);
@@ -205,7 +213,7 @@ function show(){
  else if(name)content=performerPage(name,bySong);
  else{content=performers();if(!albums.length)problem=classical?'There is no classical music here yet.':'There are no songs yet.';}
  $('page-title').hidden=!query&&!home;
- crumbs(query||home?[]:[[section,'#'],...(album?[...(albumsOf(album.performer).length>1?[[album.performer,performerLink(album.performer)]]:[]),[album.title]]:[[name]])]);
+ crumbs(query||home?[]:[[section,'#'],...(album?[...(albumsOf(owner(album)).length>1?[[owner(album),performerLink(owner(album))]]:[]),[album.title]]:[[name]])]);
  document.title='Kino Lantern — '+(query||home?section:album?.title??name);
  $('albums').replaceChildren(...content);status.textContent=problem;mark();
 }

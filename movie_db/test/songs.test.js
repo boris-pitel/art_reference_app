@@ -31,6 +31,12 @@ test('songs are found in Russian and Latin letters',()=>{
  for(const q of ['Гладков','gladkov','chuisky','Chuysky trakt'])assert.deepEqual(titles(q),['Чуйский тракт'],q);
  assert.equal(titles('smirnova').length,2);assert.equal(titles('').length,2);assert.equal(titles('nothing').length,0);
 });
+test('classical music is found by composer, player, work, and in another language',()=>{
+ const albums=[{id:'a',composer:'Ludwig van Beethoven',names:'Бетховен Ашкенази',performer:'Vladimir Ashkenazy',title:'Piano Sonatas Nos. 1–3',tracks:[{number:1,work:'Piano Sonata No. 1 in F minor',title:'I. Allegro'},{number:2,work:'Piano Sonata No. 2 in A',title:'I. Allegro vivace'}]}];
+ const found=q=>searchAlbums(albums,q)[0]?.tracks.map(t=>t.number)??[];
+ for(const q of ['Beethoven','Бетховен','ashkenazy'])assert.deepEqual(found(q),[1,2],q);
+ assert.deepEqual(found('F minor'),[1]);assert.deepEqual(found('vivace'),[2]);assert.deepEqual(found('Mozart'),[]);
+});
 test('only the owner sees and hears the songs, and a song can be played from the middle',async()=>{
  const folder=mkdtempSync(join(tmpdir(),'frame-songs-')),path=join(folder,'movies.sqlite');openDatabase(path).close();
  approveAs(path,'admin','admin@example.com');approveAs(path,'family','family@example.com');approveAs(path,'general','general@example.com');

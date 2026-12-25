@@ -4,7 +4,8 @@ export function searchKey(text){
  return [...(text??'').normalize('NFC').toLowerCase()].map(c=>latin[c]??c).join('').normalize('NFD').replace(/\p{M}/gu,'')
   .replace(/shch/g,'sh').replace(/kh/g,'h').replace(/ts/g,'c').replace(/[yj]/g,'i').replace(/i+/g,'i').replace(/['’`]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 }
-// An album whose name or performer matches is shown whole; otherwise only its matching songs are shown.
+// Classical albums also carry a composer, the work each movement belongs to, and names in another language.
+// An album whose name, composer or performer matches is shown whole; otherwise only its matching songs are shown.
 const keys=new Map(),keyOf=text=>{let key=keys.get(text);if(key===undefined)keys.set(text,key=searchKey(text));return key;};
 // The first place in the song where all the words are sung close together: one line, or two in a row.
 function heardLine(lines,words){
@@ -19,9 +20,9 @@ export function searchAlbums(albums,query,texts={}){
   .map(w=>w.length>4?w.replace(/[aeiou]+$/,''):w);if(!words.length)return albums;
  const has=text=>{const key=searchKey(text);return words.every(w=>key.includes(w));};
  return albums.flatMap(a=>{
-  if(has(`${a.performer} ${a.title}`))return [a];
+  if(has(`${a.composer??''} ${a.performer} ${a.title} ${a.names??''}`))return [a];
   const tracks=a.tracks.flatMap(t=>{
-   if(has([a.performer,a.title,a.note,t.title,t.detail,t.with,t.words,t.music,t.year].join(' ')))return [t];
+   if(has([a.composer,a.performer,a.title,a.names,a.note,t.work,t.title,t.detail,t.with,t.words,t.music,t.year].join(' ')))return [t];
    const heard=heardLine(texts[a.id+'/'+t.number]??[],words);return heard?[{...t,heard}]:[];
   });
   return tracks.length?[{...a,tracks}]:[];

@@ -39,3 +39,5 @@
 .song-picture button{padding:5px 10px;border:1px solid var(--line);border-radius:5px;background:none;color:var(--muted);font-size:12px;cursor:pointer}.song-picture button:hover{color:var(--accent);border-color:var(--accent)}
 .song-player.with-picture .song-controls{justify-content:center}.songs-page:has(~.song-player.with-picture){padding-bottom:calc(46vh + 200px)}
 @media(max-width:640px){.song-picture video{width:100%;height:auto;max-height:40vh}.song-picture.small video{width:auto;height:22vh}}
+/* The name of a work, above its movements. */
+.album li.work{list-style:none;padding:16px 0 6px;font-size:14px;font-weight:600;color:var(--accent)}.album li.work:first-child{padding-top:0}
