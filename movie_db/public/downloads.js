@@ -72,4 +72,4 @@ $('connect').onsubmit=async event=>{event.preventDefault();const form=new FormDa
 $('pause').onclick=async()=>{await api(enabled?'/api/downloads/pause':'/api/downloads/resume',{});refresh();};refresh();setInterval(refresh,5000);
 
 // The song library is on trial: the tab appears only for the person who can open it.
-fetch('/api/songs').then(response=>{if(response.ok)document.getElementById('tab-songs').hidden=false;}).catch(()=>{});
+fetch('/api/songs').then(response=>{if(response.ok)for(const id of ['tab-songs','tab-classical'])document.getElementById(id).hidden=false;}).catch(()=>{});

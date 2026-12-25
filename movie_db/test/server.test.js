@@ -61,7 +61,7 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     const base = `http://127.0.0.1:${app.address().port}`;
     assert.match((await fetch(base+'/activity.js')).headers.get('content-type'),/text\/javascript/);
     assert.match((await fetch(base+'/activity.css')).headers.get('content-type'),/text\/css/);
-    for(const gone of ['/learning','/learning.js','/api/learning','/classical'])assert.equal((await fetch(base+gone)).status,404,gone);
+    for(const gone of ['/learning','/learning.js','/api/learning'])assert.equal((await fetch(base+gone)).status,404,gone);
     const meta=await (await fetch(base+'/api/browse/meta')).json();assert.equal(meta.total,1);
     assert.equal(meta.canIdentify,true);
     const previewParams=new URLSearchParams({q:'a story I remember',director:'Director',language:'French',provider:'test',access:'rent'});
@@ -177,7 +177,7 @@ test('read-only HTTP catalogue, details, missing IDs and route boundaries', asyn
     assert.match(homeHtml,/Your movie library/);
     assert.match(homeHtml,/id="frame-startup"[^>]+role="status".*Loading your collection/);
     const tabs=[['downloads','/downloads'],['browse','/'],['description','/?view=description'],
-      ['to-watch','/?list=to-watch'],['recommendations','/?list=recommendations'],['watched','/?list=watched'],['songs','/songs'],['friends','/friends'],['help','/help']];
+      ['to-watch','/?list=to-watch'],['recommendations','/?list=recommendations'],['watched','/?list=watched'],['songs','/songs'],['classical','/classical'],['friends','/friends'],['help','/help']];
     for(const [active,path] of tabs){
       const html=path==='/'?homeHtml:await (await fetch(base+path)).text();
       const nav=html.match(/<nav class="library-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];

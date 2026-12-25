@@ -55,6 +55,7 @@ const libraryTabs = [
   ['recommendations', '/?list=recommendations', 'Recommendations'],
   ['watched', '/?list=watched', 'Watched'],
   ['songs', '/songs', 'Songs'],
+  ['classical', '/classical', 'Classical music'],
   ['friends', '/friends', 'Friends'],
   ['help', '/help', 'Help'],
 ];
@@ -68,7 +69,7 @@ function renderLibraryTabs(html, url, friendRequests = 0, isAdmin = false, isOwn
     else if (view === 'catalog-plot' || url.searchParams.get('isearch')?.trim()) active = 'browse';
     else active = ['to-watch', 'recommendations', 'watched'].includes(list) ? list : 'browse';
   }
-  const links = libraryTabs.filter(([id]) => id === 'songs' ? isOwner : isAdmin || id !== 'downloads').map(([id, href, label]) =>
+  const links = libraryTabs.filter(([id]) => ['songs', 'classical'].includes(id) ? isOwner : isAdmin || id !== 'downloads').map(([id, href, label]) =>
     `<a id="tab-${id}" href="${href}"${id === active ? ' aria-current="page"' : ''}>${label}${id === 'friends' && friendRequests ? ` · ${friendRequests} ${friendRequests === 1 ? 'request' : 'requests'}` : ''}</a>`);
   if (!isAdmin) html = html.replace(/\s*<aside id="download-review-notice"[\s\S]*?<\/aside>/, '');
   return html.replace('<!-- library tabs -->', links.join('\n'));
@@ -136,6 +137,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   const downloads=createDownloadService({dataPath:dirname(databasePath),databasePath,indexPath:searchIndexPath,appRoot:root,allowWorker:options.downloadWorker??databasePath===resolve(root,'data/movies.sqlite')});
   const jellyfin=createJellyfin({configPath:resolve(dirname(databasePath),'jellyfin.json'),...options.jellyfin});
   const songs=createSongs({configPath:resolve(dirname(databasePath),'songs-config.json'),libraryPath:resolve(dirname(databasePath),'songs.json'),textsPath:resolve(dirname(databasePath),'song-texts.json'),correctionsPath:resolve(dirname(databasePath),'song-corrections.json')});
+  const classical=createSongs({configPath:resolve(dirname(databasePath),'classical-config.json'),libraryPath:resolve(dirname(databasePath),'classical.json'),address:'/api/classical',rootOverride:null});
   const framePlayback=options.playbackEnabled??existsSync(resolve(dirname(databasePath),'playback.json'));
   const server = createServer(async (req, res) => {
     const requestStarted=performance.now();let searchEvent,searchUser;
@@ -166,7 +168,14 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       const level=viewer?membership.level(viewer.email):'general',isAdmin=level==='admin',homeLibrary=level!=='general',isOwner=viewer?.email===localEmail;
       // Scripts that describe the home library or downloads are not sent to people who cannot use them.
       if(url.pathname==='/synology.js'&&!homeLibrary||['/downloads','/downloads.js','/admin.js'].includes(url.pathname)&&!isAdmin)return send(404,{error:'Not found'});
-      // The song library is on trial and only its owner can see it.
+      // The song and classical music libraries are on trial and only their owner can see them.
+      if(/^\/(?:api\/)?classical(?:[-./]|$)/.test(url.pathname)){
+        if(!isOwner)return send(404,{error:'Not found'});
+        if(!['GET','HEAD'].includes(req.method))return send(405,{error:'Method not allowed'});
+        if(url.pathname==='/api/classical')return send(200,await classical.list());
+        const piece=/^\/api\/classical\/([0-9a-f]{12})\/(cover|\d{1,4})$/.exec(url.pathname);
+        if(piece)return await classical.send(req,res,piece[1],piece[2]);
+      }
       if(/^\/(?:api\/)?songs?(?:[-./]|$)/.test(url.pathname)){
         if(!isOwner)return send(404,{error:'Not found'});
         const text=/^\/api\/songs\/([0-9a-f]{12})\/(\d{1,4})\/text$/.exec(url.pathname);
@@ -515,7 +524,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         for (const listing of movie.listings){listing.offers = db.prepare('SELECT country_code,access_type,url FROM availability WHERE provider_movie_id=?').all(listing.id);listing.accessOptions=movie.access_options.filter(o=>o.listingId===listing.id);}
         return send(200, movie);
       }
-      const files = { '/songs':['songs.html','text/html'], '/songs.js':['songs.js','text/javascript'], '/song-search.js':['song-search.js','text/javascript'], '/songs.css':['songs.css','text/css'], '/friends':['friends.html','text/html'], '/friends.js':['friends.js','text/javascript'], '/help':['help.html','text/html'], '/help.js':['help.js','text/javascript'], '/director-card.js':['director-card.js','text/javascript'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/people-hints.js':['people-hints.js','text/javascript'], '/recent-searches.js':['recent-searches.js','text/javascript'], '/recommend-email.js':['recommend-email.js','text/javascript'], '/critic-links.js':['critic-links.js','text/javascript'], '/critiques.js':['critiques.js','text/javascript'], '/view-history.js':['view-history.js','text/javascript'], '/detail-history.js':['detail-history.js','text/javascript'], '/catalogue.js': ['catalogue.js', 'text/javascript'], '/styles.js': ['styles.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
+      const files = { '/songs':['songs.html','text/html'], '/classical':['classical.html','text/html'], '/songs.js':['songs.js','text/javascript'], '/song-search.js':['song-search.js','text/javascript'], '/songs.css':['songs.css','text/css'], '/friends':['friends.html','text/html'], '/friends.js':['friends.js','text/javascript'], '/help':['help.html','text/html'], '/help.js':['help.js','text/javascript'], '/director-card.js':['director-card.js','text/javascript'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/people-hints.js':['people-hints.js','text/javascript'], '/recent-searches.js':['recent-searches.js','text/javascript'], '/recommend-email.js':['recommend-email.js','text/javascript'], '/critic-links.js':['critic-links.js','text/javascript'], '/critiques.js':['critiques.js','text/javascript'], '/view-history.js':['view-history.js','text/javascript'], '/detail-history.js':['detail-history.js','text/javascript'], '/catalogue.js': ['catalogue.js', 'text/javascript'], '/styles.js': ['styles.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
       if (!files[url.pathname]) return send(404, { error: 'Not found' });
       const [file, type] = files[url.pathname];
       if(type==='text/html'){

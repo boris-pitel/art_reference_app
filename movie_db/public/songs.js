@@ -1,5 +1,7 @@
 import {searchAlbums} from './song-search.js';
 const $=id=>document.getElementById(id),sound=$('audio'),picture=$('picture'),status=$('songs-status');
+// The Classical music page is this same page with its own library and words. Only songs have texts.
+const classical=location.pathname==='/classical',address=classical?'/api/classical':'/api/songs',section=classical?'Classical music':'Songs',one=classical?'piece':'song';
 // Whichever of the two is in use: the sound player, or the one with a picture for a filmed concert.
 let audio=sound;
 let albums=[],texts={},corrected={},textsReady=false,queue=[],position=-1,editing=null;
@@ -127,7 +129,7 @@ function covers(list,named){
 }
 function amount(list){
  const minutes=Math.round(list.reduce((sum,a)=>sum+a.tracks.reduce((all,t)=>all+t.seconds,0),0)/60);
- return [list.length>1&&plural(list.length,'album'),plural(list.reduce((sum,a)=>sum+a.tracks.length,0),'song'),minutes<120?minutes+' min':Math.round(minutes/60)+' hours'].filter(Boolean).join(' · ');
+ return [list.length>1&&plural(list.length,'album'),plural(list.reduce((sum,a)=>sum+a.tracks.length,0),one),minutes<120?minutes+' min':Math.round(minutes/60)+' hours'].filter(Boolean).join(' · ');
 }
 function performers(){
  const surname=name=>name.split(' ').at(-1),grid=element('div','','covers performers');
@@ -139,7 +141,7 @@ function performers(){
 }
 function performerPage(name,bySong){
  const list=albumsOf(name),head=element('header','','performer-head'),tabs=element('nav','','song-tabs');tabs.setAttribute('aria-label','Show');
- for(const [label,songs] of [['Albums',false],['All songs',true]]){const link=element('a',label);link.href=performerLink(name,songs);if(songs===bySong)link.setAttribute('aria-current','page');tabs.append(link);}
+ for(const [label,songs] of [['Albums',false],[`All ${one}s`,true]]){const link=element('a',label);link.href=performerLink(name,songs);if(songs===bySong)link.setAttribute('aria-current','page');tabs.append(link);}
  head.append(element('h1',name),element('p',amount(list),'facts'),tabs);
  if(bySong)return [head,...songIndex(list)];
  return [head,covers(list)];
@@ -198,13 +200,13 @@ function show(){
  const home=!album&&!name;let content,problem='';
  if(query){const found=searchAlbums(albums,query,texts);
   // An album whose own name or performer was found comes back unchanged, and is shown as a cover to open.
-  const named=found.filter(a=>albums.includes(a));content=[...(named.length?[covers(named,true)]:[]),...found.filter(a=>!albums.includes(a)).map(a=>albumBox(a,true))];if(!found.length)problem='No songs found.';}
+  const named=found.filter(a=>albums.includes(a));content=[...(named.length?[covers(named,true)]:[]),...found.filter(a=>!albums.includes(a)).map(a=>albumBox(a,true))];if(!found.length)problem=`No ${one}s found.`;}
  else if(album)content=[albumBox(album)];
  else if(name)content=performerPage(name,bySong);
- else{content=performers();if(!albums.length)problem='There are no songs yet.';}
+ else{content=performers();if(!albums.length)problem=classical?'There is no classical music here yet.':'There are no songs yet.';}
  $('page-title').hidden=!query&&!home;
- crumbs(query||home?[]:[['Songs','#'],...(album?[...(albumsOf(album.performer).length>1?[[album.performer,performerLink(album.performer)]]:[]),[album.title]]:[[name]])]);
- document.title='Kino Lantern — '+(query||home?'Songs':album?.title??name);
+ crumbs(query||home?[]:[[section,'#'],...(album?[...(albumsOf(album.performer).length>1?[[album.performer,performerLink(album.performer)]]:[]),[album.title]]:[[name]])]);
+ document.title='Kino Lantern — '+(query||home?section:album?.title??name);
  $('albums').replaceChildren(...content);status.textContent=problem;mark();
 }
 let asked='',place=location.hash,opening=false;
@@ -221,8 +223,8 @@ addEventListener('hashchange',()=>{
  const fresh=opening;opening=false;
  if(location.hash===place)return;if(!mayLeave()){location.hash=place;return;}place=location.hash;open(fresh?0:left.get(place)??0);});
 try{
- const response=await fetch('/api/songs');if(!response.ok)throw Error();
+ const response=await fetch(address);if(!response.ok)throw Error();
  albums=(await response.json()).albums;show();
  // The texts are larger, so the page does not wait for them.
- fetch('/api/songs/texts').then(r=>r.ok?r.json():null).then(found=>{if(found){({texts,corrected}=found);textsReady=true;if($('song-search').value.trim()||location.hash)show();}}).catch(()=>{});
-}catch{status.textContent='The songs could not be loaded. Please reload the page.';}
+ if(!classical)fetch('/api/songs/texts').then(r=>r.ok?r.json():null).then(found=>{if(found){({texts,corrected}=found);textsReady=true;if($('song-search').value.trim()||location.hash)show();}}).catch(()=>{});
+}catch{status.textContent=`The ${classical?'music':'songs'} could not be loaded. Please reload the page.`;}

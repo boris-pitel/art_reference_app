@@ -59,8 +59,9 @@ export function readCorrection(lines){
   return [Math.round(line[0]),text];
  }).filter(([,text])=>text);
 }
-export function createSongs({configPath,libraryPath,textsPath,correctionsPath}){
- const library=watched(libraryPath,{albums:[]}),heard=watched(textsPath,{texts:{}}),corrections=watched(correctionsPath,{songs:{}});
+// The classical music section is a second library of the same kind, with its own list and address.
+export function createSongs({configPath,libraryPath,textsPath,correctionsPath,address='/api/songs',rootOverride=process.env.FRAME_SONGS_ROOT}){
+ const library=watched(libraryPath,{albums:[]}),heard=textsPath?watched(textsPath,{texts:{}}):async()=>({texts:{}}),corrections=correctionsPath?watched(correctionsPath,{songs:{}}):async()=>({songs:{}});
  // Corrections have a file of their own, so the computer's continuing work can never replace them.
  // Every change is also added to a history file, from which an earlier version can be brought back.
  let saving=Promise.resolve();
@@ -77,7 +78,7 @@ export function createSongs({configPath,libraryPath,textsPath,correctionsPath}){
   const {texts}=await heard(),mine=(await corrections()).songs[id];
   return {lines:mine?.lines??texts[id]??[],corrected:!!mine,heard:!!texts[id]};
  }
- const rootFolder=async()=>process.env.FRAME_SONGS_ROOT||JSON.parse(await readFile(configPath,'utf8')).root;
+ const rootFolder=async()=>rootOverride||JSON.parse(await readFile(configPath,'utf8')).root;
  async function album(id){const found=(await library()).albums.find(a=>a.id===id);if(!found)throw missing('Album not found');return found;}
  async function sendFile(req,res,path,type){
   let details;try{details=await stat(path);}catch(error){console.error('Song file could not be read:',error.code);throw Object.assign(Error('The song files cannot be reached right now.'),{statusCode:503});}
@@ -102,8 +103,8 @@ export function createSongs({configPath,libraryPath,textsPath,correctionsPath}){
    const key=id+'/'+Number(number);await saveCorrection(key,lines===null?null:readCorrection(lines));return songText(key);
   },
   async list(){
-   return {albums:(await library()).albums.map(({folder,cover,tracks,...a})=>({...a,cover:cover?`/api/songs/${a.id}/cover`:null,
-    tracks:tracks.map(({file,...t})=>({...t,...(isVideo(file)?{video:true}:{}),url:`/api/songs/${a.id}/${t.number}`}))}))};
+   return {albums:(await library()).albums.map(({folder,cover,tracks,...a})=>({...a,cover:cover?`${address}/${a.id}/cover`:null,
+    tracks:tracks.map(({file,...t})=>({...t,...(isVideo(file)?{video:true}:{}),url:`${address}/${a.id}/${t.number}`}))}))};
   },
   async send(req,res,id,item){
    const found=await album(id),root=await rootFolder();
