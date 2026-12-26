@@ -98,7 +98,21 @@ function editText(box,album,track){
  let width=0;new ResizeObserver(()=>{if(rows.clientWidth===width)return;width=rows.clientWidth;rows.querySelectorAll('textarea').forEach(grow);}).observe(rows);
  rows.querySelector('textarea').focus({preventScroll:true});follow();
 }
-function mark(){for(const button of document.querySelectorAll('.song'))if(button.dataset.url===current()?.track.url)button.setAttribute('aria-current','true');else button.removeAttribute('aria-current');}
+// The works listed as one line, with their movements. The work being played opens to show them, so the mark can move from one to the next.
+const works=new WeakMap();
+function mark(){
+ const url=current()?.track.url,before=document.querySelector('.song[aria-current]'),seen=before&&inView(before);
+ for(const item of document.querySelectorAll('.album-songs li')){
+  const work=works.get(item);if(!work)continue;
+  const playing=work.movements.some(t=>t.url===url),open=item.querySelector('.movements');item.classList.toggle('playing',playing);
+  if(playing&&!open){const list=element('ol','','movements');list.append(...work.movements.map((t,i)=>songRow(work.album,t,{number:i+1})));item.append(list);}
+  if(!playing)open?.remove();
+ }
+ let now=null;for(const button of document.querySelectorAll('.song'))if(button.dataset.url===url&&!works.has(button.parentElement)){button.setAttribute('aria-current','true');now??=button;}else button.removeAttribute('aria-current');
+ // The page follows the music only while the reader is looking at it, and never far.
+ if(classical&&seen&&now&&now!==before&&!editing&&!inView(now)&&Math.abs(now.getBoundingClientRect().top-innerHeight/2)<innerHeight*1.5)now.scrollIntoView({block:'center'});
+}
+function inView(node){const {top,bottom}=node.getBoundingClientRect();return top>=0&&bottom<=($('player').hidden?innerHeight:$('player').getBoundingClientRect().top);}
 function usePlayer(player){
  if(player!==audio){audio.pause();audio.removeAttribute('src');audio.load();audio=player;}
  sound.hidden=audio!==sound;$('picture-box').hidden=audio!==picture;$('player').classList.toggle('with-picture',audio===picture);
@@ -166,7 +180,9 @@ function songIndex(list){
  for(const song of songs){
   const first=letter(key(song.track));
   if(first!==last){last=first;const heading=element('h2',first,'letter'),jump=element('button',first);jump.type='button';jump.onclick=()=>heading.scrollIntoView();bar.append(jump);rows=element('ol');box.append(heading,rows);}
-  rows.append(songRow(song.album,song.track,classical?{title:name(song.track),notes:(owner(song.album)===song.album.performer?'':song.album.performer+' · ')+(song.album.disc?`CD ${song.album.disc} · `:'')+song.album.title,seconds:song.album.tracks.filter(t=>t===song.track||t.work&&t.work===song.track.work&&t.composer===song.track.composer).reduce((sum,t)=>sum+t.seconds,0)}:{notes:song.album.title,start:()=>listen(song.album,song.track,songs)}));
+  const movements=song.album.tracks.filter(t=>t===song.track||t.work&&t.work===song.track.work&&t.composer===song.track.composer);
+  const row=songRow(song.album,song.track,classical?{title:name(song.track),notes:(owner(song.album)===song.album.performer?'':song.album.performer+' · ')+(song.album.disc?`CD ${song.album.disc} · `:'')+song.album.title,seconds:movements.reduce((sum,t)=>sum+t.seconds,0)}:{notes:song.album.title,start:()=>listen(song.album,song.track,songs)});
+  if(movements.length>1)works.set(row,{album:song.album,movements});rows.append(row);
  }
  return [bar,box];
 }

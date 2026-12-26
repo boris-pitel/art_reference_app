@@ -41,3 +41,4 @@
 @media(max-width:640px){.song-picture video{width:100%;height:auto;max-height:40vh}.song-picture.small video{width:auto;height:22vh}}
 /* The name of a work, above its movements. */
 .album li.work{list-style:none;padding:16px 0 6px;font-size:14px;font-weight:600;color:var(--accent)}.album li.work:first-child{padding-top:0}
+.album-songs li.playing>.song{color:var(--accent)}.album-songs ol.movements{grid-column:1/-1;padding-left:22px}
