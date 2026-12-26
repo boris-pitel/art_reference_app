@@ -60,7 +60,7 @@ const libraryTabs = [
   ['help', '/help', 'Help'],
 ];
 
-function renderLibraryTabs(html, url, friendRequests = 0, isAdmin = false, isOwner = false) {
+function renderLibraryTabs(html, url, friendRequests = 0, isAdmin = false, isOwner = false, homeLibrary = false) {
   const list = url.searchParams.get('list');
   let active = url.pathname.slice(1);
   if (!active) {
@@ -69,7 +69,7 @@ function renderLibraryTabs(html, url, friendRequests = 0, isAdmin = false, isOwn
     else if (view === 'catalog-plot' || url.searchParams.get('isearch')?.trim()) active = 'browse';
     else active = ['to-watch', 'recommendations', 'watched'].includes(list) ? list : 'browse';
   }
-  const links = libraryTabs.filter(([id]) => ['songs', 'classical'].includes(id) ? isOwner : isAdmin || id !== 'downloads').map(([id, href, label]) =>
+  const links = libraryTabs.filter(([id]) => id === 'songs' ? isOwner : id === 'classical' ? homeLibrary : isAdmin || id !== 'downloads').map(([id, href, label]) =>
     `<a id="tab-${id}" href="${href}"${id === active ? ' aria-current="page"' : ''}>${label}${id === 'friends' && friendRequests ? ` · ${friendRequests} ${friendRequests === 1 ? 'request' : 'requests'}` : ''}</a>`);
   if (!isAdmin) html = html.replace(/\s*<aside id="download-review-notice"[\s\S]*?<\/aside>/, '');
   return html.replace('<!-- library tabs -->', links.join('\n'));
@@ -168,16 +168,18 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       const level=viewer?membership.level(viewer.email):'general',isAdmin=level==='admin',homeLibrary=level!=='general',isOwner=viewer?.email===localEmail;
       // Scripts that describe the home library or downloads are not sent to people who cannot use them.
       if(url.pathname==='/synology.js'&&!homeLibrary||['/downloads','/downloads.js','/admin.js'].includes(url.pathname)&&!isAdmin)return send(404,{error:'Not found'});
-      // The song and classical music libraries are on trial and only their owner can see them.
+      // Family & friends can listen to the classical music. The songs are on trial and only their owner can see them.
       if(/^\/(?:api\/)?classical(?:[-./]|$)/.test(url.pathname)){
-        if(!isOwner)return send(404,{error:'Not found'});
+        if(!homeLibrary)return send(404,{error:'Not found'});
         if(!['GET','HEAD'].includes(req.method))return send(405,{error:'Method not allowed'});
         if(url.pathname==='/api/classical')return send(200,await classical.list());
         const piece=/^\/api\/classical\/([0-9a-f]{12})\/(cover|\d{1,4})$/.exec(url.pathname);
         if(piece)return await classical.send(req,res,piece[1],piece[2]);
       }
+      // Both pages use the same scripts and styles.
+      const shared=['/songs.js','/song-search.js','/songs.css'].includes(url.pathname);
       if(/^\/(?:api\/)?songs?(?:[-./]|$)/.test(url.pathname)){
-        if(!isOwner)return send(404,{error:'Not found'});
+        if(!(shared?homeLibrary:isOwner))return send(404,{error:'Not found'});
         const text=/^\/api\/songs\/([0-9a-f]{12})\/(\d{1,4})\/text$/.exec(url.pathname);
         if(text&&['PUT','DELETE'].includes(req.method)){
           if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin))return send(403,{error:'Please make this change on the Songs page.'});
@@ -529,7 +531,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       const [file, type] = files[url.pathname];
       if(type==='text/html'){
         const page=await readFile(resolve(root,'public',file),'utf8');
-        return send(200,viewer?renderLibraryTabs(page,url,friends.waiting(viewer.email),isAdmin,isOwner):renderSignInTab(page),'text/html; charset=utf-8');
+        return send(200,viewer?renderLibraryTabs(page,url,friends.waiting(viewer.email),isAdmin,isOwner,homeLibrary):renderSignInTab(page),'text/html; charset=utf-8');
       }
       return send(200, await readFile(resolve(root, 'public', file)), `${type}; charset=utf-8`);
     } catch (error) { if(error.statusCode)return send(error.statusCode,{error:error.message});console.error(error); send(500, { error: 'Unable to load catalogue' }); }
