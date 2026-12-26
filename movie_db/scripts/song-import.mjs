@@ -68,7 +68,8 @@ async function file(source){
  const untitled=album.tracks.filter(t=>!t.title?.trim());if(untitled.length)throw Error('These songs still need a title: '+untitled.map(t=>t.number).join(', '));
  if(new Set(album.tracks.map(t=>t.number)).size!==album.tracks.length)throw Error('Two songs have the same number.');
  // The same works by another player stand beside each other, under their composer.
- const folder=safeName(classical&&album.composer?album.composer:album.performer)+'/'+(classical&&album.composer?safeName(album.performer)+'/':'')+(album.collection?safeName(`${album.collection}${album.year?` (${album.year})`:''}`)+'/'+safeName((album.disc?`CD ${String(album.disc).padStart(2,'0')} – `:'')+album.title):safeName((album.year?album.year+' – ':'')+album.title)),target=join(library,folder);
+ // A box with a different performer on each disc ("boxed": true) stays together instead, straight under its composer.
+ const folder=safeName(classical&&album.composer?album.composer:album.performer)+'/'+(classical&&album.composer&&!(album.boxed&&album.collection)?safeName(album.performer)+'/':'')+(album.collection?safeName(`${album.collection}${album.year?` (${album.year})`:''}`)+'/'+safeName((album.disc?`CD ${String(album.disc).padStart(2,'0')} – `:'')+album.title):safeName((album.year?album.year+' – ':'')+album.title)),target=join(library,folder);
  if(existsSync(target))throw Error('This album is already in the library: '+folder);
  // Built beside its final place, so a failure never leaves half an album in the library.
  const work=join(library,'_Incoming','.filing-'+albumId(folder));rmSync(work,{recursive:true,force:true});mkdirSync(work,{recursive:true});
@@ -91,7 +92,9 @@ async function file(source){
 
 function buildIndex(){
  const order=new Intl.Collator('ru').compare;
- const albums=filedAlbums().map(({tracks,...a})=>({id:albumId(a.folder),...a,tracks:tracks.map(({sound,kbps,bytes,...t})=>t)})).sort((a,b)=>order(a.composer??'',b.composer??'')||order(a.performer,b.performer)||order(a.collection??'',b.collection??'')||(a.disc??0)-(b.disc??0)||(a.year??9999)-(b.year??9999)||order(a.title,b.title));
+ // The discs of a boxed set follow each other whoever plays; the set stands among the performers by its own name.
+ const shelf=a=>a.boxed&&a.collection?a.collection:a.performer;
+ const albums=filedAlbums().map(({tracks,...a})=>({id:albumId(a.folder),...a,tracks:tracks.map(({sound,kbps,bytes,...t})=>t)})).sort((a,b)=>order(a.composer??'',b.composer??'')||order(shelf(a),shelf(b))||order(a.collection??'',b.collection??'')||(a.disc??0)-(b.disc??0)||(a.year??9999)-(b.year??9999)||order(a.title,b.title));
  save(index,{albums});console.log('Listed',albums.length,'albums,',albums.reduce((n,a)=>n+a.tracks.length,0),'songs in',basename(index));
 }
 

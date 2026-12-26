@@ -8,6 +8,8 @@ const kind=classical?'composer':'performer',owner=album=>album[kind]||album.perf
 // A movement is named together with its work wherever it stands alone.
 const pieceName=track=>(track.composer?track.composer+': ':'')+(track.work||track.title);
 const fullTitle=track=>pieceName(track)+(track.work?`: ${track.title}`:'');
+// An album shared by several players ("Horowitz; Gilels") names for each piece only the one who plays it.
+const shared=(album,track)=>classical&&!!track.with&&album.performer.includes(';');
 const makers=album=>[album.composer,album.performer].filter(Boolean).join(' · ');
 // The movements of one work are one piece; it starts at its first movement.
 const starts=album=>album.tracks.filter((t,i)=>!t.work||t.work!==album.tracks[i-1]?.work||t.composer!==album.tracks[i-1].composer);
@@ -120,7 +122,7 @@ function usePlayer(player){
 $('picture-size').onclick=()=>{const small=$('picture-box').classList.toggle('small');$('picture-size').textContent=small?'Bigger picture':'Smaller picture';};
 async function play(at){
  position=at;const {album,track}=current();
- $('player').hidden=false;$('now-title').textContent=fullTitle(track);$('now-album').textContent=`${makers(album)}${track.with?', '+track.with:''} · ${album.title}`;$('now-album').href='#'+album.id;
+ $('player').hidden=false;$('now-title').textContent=fullTitle(track);$('now-album').textContent=`${shared(album,track)?[album.composer,track.with].filter(Boolean).join(' · '):makers(album)+(track.with?', '+track.with:'')} · ${album.title}`;$('now-album').href='#'+album.id;
  $('previous').disabled=at===0;$('next').disabled=at===queue.length-1;status.textContent='';mark();
  usePlayer(track.video?picture:sound);audio.src=track.url;
  if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:fullTitle(track),artist:makers(album),album:album.title,artwork:album.cover?[{src:album.cover}]:[]});
@@ -181,16 +183,16 @@ function songIndex(list){
   const first=letter(key(song.track));
   if(first!==last){last=first;const heading=element('h2',first,'letter'),jump=element('button',first);jump.type='button';jump.onclick=()=>heading.scrollIntoView();bar.append(jump);rows=element('ol');box.append(heading,rows);}
   const movements=song.album.tracks.filter(t=>t===song.track||t.work&&t.work===song.track.work&&t.composer===song.track.composer);
-  const row=songRow(song.album,song.track,classical?{title:name(song.track),notes:(owner(song.album)===song.album.performer?'':song.album.performer+' · ')+(song.album.disc?`CD ${song.album.disc} · `:'')+song.album.title,seconds:movements.reduce((sum,t)=>sum+t.seconds,0)}:{notes:song.album.title,start:()=>listen(song.album,song.track,songs)});
+  const row=songRow(song.album,song.track,classical?{title:name(song.track),notes:(shared(song.album,song.track)?song.track.with+' · ':owner(song.album)===song.album.performer?'':song.album.performer+' · ')+(song.album.disc?`CD ${song.album.disc} · `:'')+song.album.title,seconds:movements.reduce((sum,t)=>sum+t.seconds,0)}:{notes:song.album.title,start:()=>listen(song.album,song.track,songs)});
   if(movements.length>1)works.set(row,{album:song.album,movements});rows.append(row);
  }
  return [bar,box];
 }
-function credits(track){
+function credits(track,album){
  const same=track.words&&track.words===track.music;
- return [!track.work&&track.composer,track.with&&'with '+track.with,track.detail,same?'words and music: '+track.words:[track.words&&'words: '+track.words,track.music&&'music: '+track.music].filter(Boolean).join(' · '),track.year].filter(Boolean).join(' · ');
+ return [!track.work&&track.composer,track.with&&(shared(album,track)?'':'with ')+track.with,track.detail,same?'words and music: '+track.words:[track.words&&'words: '+track.words,track.music&&'music: '+track.music].filter(Boolean).join(' · '),track.year].filter(Boolean).join(' · ');
 }
-function songRow(album,track,{number,title=track.title,seconds=track.seconds,notes=credits(track),start=()=>listen(album,track)}={}){
+function songRow(album,track,{number,title=track.title,seconds=track.seconds,notes=credits(track,album),start=()=>listen(album,track)}={}){
  const button=element('button','','song'),name=element('span',title),written=texts[album.id+'/'+track.number],item=element('li');
  if(track.video)name.append(element('small','Video','video-mark'));
  if(notes)name.append(element('small',notes));
