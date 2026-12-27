@@ -1,4 +1,4 @@
-import {searchAlbums,starts,classicalWorks,filterWorks,filterChoices,namesPerson} from './song-search.js';
+import {searchAlbums,starts,classicalWorks,filterWorks,filterChoices,namesPerson,noteKey} from './song-search.js';
 const $=id=>document.getElementById(id),sound=$('audio'),picture=$('picture'),status=$('songs-status');
 // The Classical music page is this same page with its own library and words. Only songs have texts.
 const classical=location.pathname==='/classical',address=classical?'/api/classical':'/api/songs',section=classical?'Classical music':'Songs',one=classical?'piece':'song';
@@ -223,6 +223,8 @@ function songRow(album,track,{number,title=track.title,seconds=track.seconds,not
  if(track.heard)name.append(element('small','… '+track.heard+' …','heard'));
  button.type='button';button.dataset.url=track.url;if(number)button.append(element('span',String(number),'number'));else button.classList.add('unnumbered');
  button.append(name,element('span',clock(seconds),'length'));button.onclick=start;item.append(button);
+ // A movement shows no card of its own: its work does.
+ if(!track.work||title!==track.title)addNote(item,button,album,track);
  if(textsReady){
   const toggle=element('button',written?'Text':'No text','text-toggle');toggle.type='button';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label',`Text of ${track.title}`);
   toggle.onclick=()=>{const box=item.querySelector('.song-text');if(box){if(box.querySelector('.text-rows')&&!mayLeave())return;box.remove();}else item.append(textBox(album,track));toggle.setAttribute('aria-expanded',String(!box));};
@@ -241,9 +243,39 @@ function albumBox(album,found){
  }
  // A disc with several forms names each one above its works, and the pieces are counted as they are shown.
  const order=arranged(whole),several=!found&&classical&&new Set(order.map(formOf)).size>1;let form='';
- let work='';for(const track of arranged(album)){if(several&&formOf(track)!==form){form=formOf(track);work='';list.append(element('li',form,'form'));}const above=track.work?pieceName(track):'';if(above!==work){work=above;if(work)list.append(element('li',work,'work'));}list.append(songRow(album,track,{number:classical?order.findIndex(t=>t.url===track.url)+1:track.number}));}
+ let work='';for(const track of arranged(album)){if(several&&formOf(track)!==form){form=formOf(track);work='';list.append(element('li',form,'form'));}const above=track.work?pieceName(track):'';if(above!==work){work=above;if(work){const head=element('li','','work'),name=element('span',work);head.append(name);addNote(head,name,album,track);list.append(head);}}list.append(songRow(album,track,{number:classical?order.findIndex(t=>t.url===track.url)+1:track.number}));}
  body.append(list);box.append(cover(album),body);return box;
 }
+// A short text about a classical piece, in one card shared by all of them. It opens when the mouse rests on the piece,
+// and by the small "i" beside it, which is also the way on a phone or with the keyboard.
+let notes={articles:{},pieces:{}},noteTimer=0,noteFor=null,notePinned=false;
+const noteCard=element('div','','note-card');noteCard.id='note-card';noteCard.hidden=true;noteCard.setAttribute('role','region');noteCard.setAttribute('aria-label','About this piece');
+function closeNote(){clearTimeout(noteTimer);if(!noteFor)return;noteFor.button.setAttribute('aria-expanded','false');noteCard.hidden=true;noteFor=null;notePinned=false;}
+function openNote(button,row,{article,about},pinned){
+ if(noteFor?.button!==button){
+  closeNote();const {text,url}=notes.articles[article],link=element('a','Read more on Wikipedia'),foot=element('p','','note-source');link.href=url;link.target='_blank';link.rel='noopener noreferrer';foot.append(link,' · text under CC BY-SA 4.0');
+  noteCard.replaceChildren(element('p',{piece:'About this piece',set:'About the whole set or work it belongs to',composer:'About the composer'}[about],'note-kind'),element('strong',article),element('p',text),foot);
+  button.parentElement.append(noteCard);noteCard.hidden=false;noteFor={button};button.setAttribute('aria-expanded','true');
+  // Below the piece, or above it where there is no room.
+  const at=row.getBoundingClientRect(),floor=$('player').hidden?innerHeight:$('player').getBoundingClientRect().top,left=Math.max(12,Math.min(at.left+24,innerWidth-noteCard.offsetWidth-12)),high=noteCard.offsetHeight;
+  noteCard.style.left=left+'px';noteCard.style.top=(at.bottom+high+8<=floor?at.bottom+2:Math.max(8,at.top-high-2))+'px';
+ }
+ notePinned=pinned;
+}
+function addNote(item,row,album,track){
+ const found=classical&&notes.pieces[noteKey(album,track)];if(!found||!notes.articles[found.article])return;
+ const button=element('button','i','note-button');button.type='button';button.setAttribute('aria-label','About '+(track.work||track.title));button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls','note-card');
+ button.onclick=()=>noteFor?.button===button&&notePinned?closeNote():openNote(button,row,found,true);
+ // The card stays while the mouse is on the piece or on the card itself.
+ const enter=event=>{if(event.pointerType!=='mouse')return;clearTimeout(noteTimer);if(noteFor?.button!==button&&!notePinned)noteTimer=setTimeout(()=>openNote(button,row,found,false),500);};
+ const leave=event=>{if(event.pointerType!=='mouse')return;clearTimeout(noteTimer);if(noteFor&&!notePinned)noteTimer=setTimeout(closeNote,300);};
+ for(const part of new Set([row,button])){part.addEventListener('pointerenter',enter);part.addEventListener('pointerleave',leave);}
+ item.append(button);
+}
+noteCard.addEventListener('pointerenter',()=>clearTimeout(noteTimer));noteCard.addEventListener('pointerleave',event=>{if(event.pointerType==='mouse'&&!notePinned)noteTimer=setTimeout(closeNote,300);});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&noteFor){const {button}=noteFor,inside=noteCard.contains(document.activeElement);closeNote();if(inside)button.focus();}});
+document.addEventListener('pointerdown',event=>{if(noteFor&&!noteCard.contains(event.target)&&event.target!==noteFor.button)closeNote();});
+addEventListener('scroll',closeNote,{passive:true});addEventListener('resize',closeNote);
 function crumbs(steps){
  $('crumbs').hidden=!steps.length;
  $('crumbs').replaceChildren(...steps.flatMap(([label,href],i)=>{const step=element(href?'a':'span',label);if(href)step.href=href;else step.setAttribute('aria-current','page');return i?[element('span','/','slash'),step]:[step];}));
@@ -281,6 +313,7 @@ function filterBar(works){
 }
 function search(){keepSearch();show();}
 function showClassical(){
+ closeNote();
  const at=spot(),album=albums.find(a=>'#'+a.id===at),named=/^#composer\/([^/]+)(\/songs)?$/.exec(at);let name=null;
  if(named)try{name=decodeURIComponent(named[1]);}catch{}if(name&&!albumsOf(name).length)name=null;
  const scope=album?owner(album):name,looking=seeking(),home=!album&&!name;let content,problem='';
@@ -339,8 +372,9 @@ addEventListener('hashchange',()=>{
  const fresh=opening;opening=false;
  if(location.hash===place)return;if(!mayLeave()){location.hash=place;return;}place=location.hash;open(fresh?0:left.get(place)??0);});
 try{
+ const knownNotes=classical?fetch(address+'/notes').then(r=>r.ok?r.json():notes).catch(()=>notes):null;
  const response=await fetch(address);if(!response.ok)throw Error();
- albums=(await response.json()).albums;if(classical)readSearch();show();
+ albums=(await response.json()).albums;if(classical){readSearch();notes=await knownNotes;}show();
  // The texts are larger, so the page does not wait for them.
  if(!classical)fetch('/api/songs/texts').then(r=>r.ok?r.json():null).then(found=>{if(found){({texts,corrected}=found);textsReady=true;if($('song-search').value.trim()||location.hash)show();}}).catch(()=>{});
 }catch{status.textContent=`The ${classical?'music':'songs'} could not be loaded. Please reload the page.`;}
