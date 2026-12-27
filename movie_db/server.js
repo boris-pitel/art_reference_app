@@ -39,6 +39,8 @@ import {createDownloadService} from './downloads/service.js';
 import {createCategories} from './core/categories.js';
 import {createAccounts} from './core/accounts.js';
 import {createAiUsage} from './core/ai-usage.js';
+import {createPieceGuide,openPieceAnswers,MAX_QUESTION} from './core/piece-guide.js';
+import {noteKey,samePiece} from './public/song-search.js';
 import {createAdmin} from './core/admin.js';
 import {describeSearch} from './core/search-log.js';
 import {createLiteraryAuthors} from './core/literary-authors.js';
@@ -118,6 +120,9 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   const accounts=createAccounts(db,{configPath:resolve(dirname(databasePath),'frame-auth.json'),verifyLegacy:legacyIdentify,ownerEmail:localEmail,grantsPath:resolve(dirname(databasePath),'playback-grants.sqlite'),onApprovalRequest:()=>approvalEmail.notify(),...options.accounts});
   const {membership}=accounts;
   const aiUsage=createAiUsage(db,{ownerEmail:localEmail,...options.aiUsage});
+  // Dig deeper about a classical piece: a small limit of its own, because every answer searches the web.
+  const digDeeper=options.pieceGuide!==undefined?options.pieceGuide:createPieceGuide(),pieceAnswers=openPieceAnswers(db),digging=new Map();
+  const digUsage=createAiUsage(db,{ownerEmail:localEmail,dailyLimit:20,ownerDailyLimit:100,table:'piece_guide_usage',refusal:limit=>`You have used today’s ${limit} searches. Please try again tomorrow.`,...options.digUsage});
   const identify=req=>accounts.identify(req,legacyIdentify);
   const watchlist=createUserWatchlist(db,localEmail);
   const recommendations=createUserRecommendations(db);
@@ -171,6 +176,28 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
       // Family & friends can listen to the classical music. The songs are on trial and only their owner can see them.
       if(/^\/(?:api\/)?classical(?:[-./]|$)/.test(url.pathname)){
         if(!homeLibrary)return send(404,{error:'Not found'});
+        if(url.pathname==='/api/classical/deeper'){
+          // What a search cost is shown to the owner only.
+          const answer=({cost,...result})=>({configured:!!digDeeper,canRefresh:isOwner,left:digUsage.left(viewer.email),result:isOwner?{...result,cost}:result});
+          const known=async piece=>{for(const album of (await classical.list()).albums)for(const track of album.tracks)if(noteKey(album,track)===piece){const composer=track.composer||album.composer||'',title=track.work||track.title;return {composer,title,same:samePiece(composer,title)};}return null;};
+          if(req.method==='GET'){
+            const piece=url.searchParams.get('piece')??'';const work=await known(piece);if(!work)return send(404,{error:'Piece not found'});
+            const saved=pieceAnswers.get(work.same);return send(200,saved?answer(saved):{configured:!!digDeeper,canRefresh:isOwner,left:digUsage.left(viewer.email),result:null});
+          }
+          if(req.method!=='POST')return send(405,{error:'Method not allowed'});
+          if(!isSameOriginWrite(req.headers,options.publicOrigin??process.env.PUBLIC_ORIGIN??accounts.publicOrigin))return send(403,{error:'Please ask on the Classical music page.'});
+          if(!digDeeper)return send(503,{error:'Dig deeper is not set up here.'});
+          const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>4096)return send(413,{error:'The question is too long.'});chunks.push(chunk);}
+          let body;try{body=JSON.parse(Buffer.concat(chunks).toString());}catch{return send(400,{error:'The question could not be read.'});}
+          const piece=typeof body?.piece==='string'?body.piece:'',question=typeof body?.question==='string'?body.question.replace(/\s+/g,' ').trim():'',work=await known(piece);
+          if(!work)return send(404,{error:'Piece not found'});
+          if(question.length>MAX_QUESTION)return send(400,{error:`Please keep the question under ${MAX_QUESTION} characters.`});
+          if(question)return send(200,answer(await digUsage.spend(viewer.email,()=>digDeeper({composer:work.composer,title:work.title,question}))));
+          const {same,...asked}=work,saved=pieceAnswers.get(same);if(saved&&!(body.refresh===true&&isOwner))return send(200,answer(saved));
+          // Two people who ask about the same piece at the same time share one search.
+          if(!digging.has(same))digging.set(same,digUsage.spend(viewer.email,()=>digDeeper(asked)).then(result=>pieceAnswers.set(same,result)).finally(()=>digging.delete(same)));
+          return send(200,answer(await digging.get(same)));
+        }
         if(!['GET','HEAD'].includes(req.method))return send(405,{error:'Method not allowed'});
         if(url.pathname==='/api/classical')return send(200,await classical.list());
         if(url.pathname==='/api/classical/notes')return send(200,await classical.notes());

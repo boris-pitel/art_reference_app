@@ -36,6 +36,14 @@ const otherNames={'Johann Sebastian Bach':'Бах','Ludwig van Beethoven':'Бе�
  'Vladimir Horowitz':'Горовиц','Jascha Heifetz':'Хейфец','Sviatoslav Richter':'Рихтер','Arthur Rubinstein':'Рубинштейн','Dietrich Fischer-Dieskau':'Фишер-Дискау','Gregor Piatigorsky':'Пятигорский'};
 // The name under which data/classical-notes.json keeps what is known about a piece.
 export const noteKey=(album,track)=>(track.composer||album.composer||'')+' | '+(track.work||track.title);
+// Two recordings are of one piece when composer and title agree, whatever nickname, year or Russian name stands beside it.
+// What an English remark in brackets says is kept: the waltz of one ballet is not the waltz of another.
+const plainTitle=text=>searchKey((text??'').replace(/\((?:c\. ?)?[^()A-Za-z]*\)/g,' ').replace(/[“"«][^”"»]*[”"»]/g,' ').replace(/,? for [^,]*(?=,|$)/g,' '));
+export const samePiece=(composer,title)=>(composer??'')+' | '+(plainTitle(title)||title);
+export function otherRecordings(works,{composer,album,track}){
+ const wanted=plainTitle(track.work||track.title);if(!wanted||!composer)return [];
+ return works.filter(w=>w.album.id!==album.id&&w.composer===composer&&plainTitle(w.track.work||w.track.title)===wanted);
+}
 export function classicalWorks(albums){
  return albums.flatMap(album=>starts(album).map(track=>{
   const composer=track.composer||album.composer||'',artists=track.artists??[album.performer],form=track.form||'Other recordings';

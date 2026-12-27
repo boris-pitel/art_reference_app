@@ -1,4 +1,4 @@
-import {searchAlbums,starts,classicalWorks,filterWorks,filterChoices,namesPerson,noteKey} from './song-search.js';
+import {searchAlbums,starts,classicalWorks,filterWorks,filterChoices,namesPerson,noteKey,otherRecordings} from './song-search.js';
 const $=id=>document.getElementById(id),sound=$('audio'),picture=$('picture'),status=$('songs-status');
 // The Classical music page is this same page with its own library and words. Only songs have texts.
 const classical=location.pathname==='/classical',address=classical?'/api/classical':'/api/songs',section=classical?'Classical music':'Songs',one=classical?'piece':'song';
@@ -250,11 +250,16 @@ function albumBox(album,found){
 // and by the small "i" beside it, which is also the way on a phone or with the keyboard.
 let notes={articles:{},pieces:{}},noteTimer=0,noteFor=null,notePinned=false;
 const noteCard=element('div','','note-card');noteCard.id='note-card';noteCard.hidden=true;noteCard.setAttribute('role','region');noteCard.setAttribute('aria-label','About this piece');
+// Every classical piece has the card, because "Dig deeper" also helps where there is no short text.
 function closeNote(){clearTimeout(noteTimer);if(!noteFor)return;noteFor.button.setAttribute('aria-expanded','false');noteCard.hidden=true;noteFor=null;notePinned=false;}
-function openNote(button,row,{article,about},pinned){
+function openNote(button,row,found,pinned,album,track){
  if(noteFor?.button!==button){
-  closeNote();const {text,url}=notes.articles[article],link=element('a','Read more on Wikipedia'),foot=element('p','','note-source');link.href=url;link.target='_blank';link.rel='noopener noreferrer';foot.append(link,' · text under CC BY-SA 4.0');
-  noteCard.replaceChildren(element('p',{piece:'About this piece',set:'About the whole set or work it belongs to',composer:'About the composer'}[about],'note-kind'),element('strong',article),element('p',text),foot);
+  closeNote();noteCard.replaceChildren();
+  if(found){
+   const {article,about}=found,{text,url}=notes.articles[article],link=element('a','Read more on Wikipedia'),foot=element('p','','note-source');link.href=url;link.target='_blank';link.rel='noopener noreferrer';foot.append(link,' · text under CC BY-SA 4.0');
+   noteCard.append(element('p',{piece:'About this piece',set:'About the whole set or work it belongs to',composer:'About the composer'}[about],'note-kind'),element('strong',article),element('p',text),foot);
+  }else noteCard.append(element('strong',track.work||track.title));
+  const more=element('button','Dig deeper','deeper-button');more.type='button';more.onclick=()=>{closeNote();openDeeper(album,track,button);};noteCard.append(more);
   button.parentElement.append(noteCard);noteCard.hidden=false;noteFor={button};button.setAttribute('aria-expanded','true');
   // Below the piece, or above it where there is no room.
   const at=row.getBoundingClientRect(),floor=$('player').hidden?innerHeight:$('player').getBoundingClientRect().top,left=Math.max(12,Math.min(at.left+24,innerWidth-noteCard.offsetWidth-12)),high=noteCard.offsetHeight;
@@ -263,11 +268,11 @@ function openNote(button,row,{article,about},pinned){
  notePinned=pinned;
 }
 function addNote(item,row,album,track){
- const found=classical&&notes.pieces[noteKey(album,track)];if(!found||!notes.articles[found.article])return;
+ if(!classical)return;const known=notes.pieces[noteKey(album,track)],found=known&&notes.articles[known.article]?known:null;
  const button=element('button','i','note-button');button.type='button';button.setAttribute('aria-label','About '+(track.work||track.title));button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls','note-card');
- button.onclick=()=>noteFor?.button===button&&notePinned?closeNote():openNote(button,row,found,true);
+ button.onclick=()=>noteFor?.button===button&&notePinned?closeNote():openNote(button,row,found,true,album,track);
  // The card stays while the mouse is on the piece or on the card itself.
- const enter=event=>{if(event.pointerType!=='mouse')return;clearTimeout(noteTimer);if(noteFor?.button!==button&&!notePinned)noteTimer=setTimeout(()=>openNote(button,row,found,false),500);};
+ const enter=event=>{if(event.pointerType!=='mouse')return;clearTimeout(noteTimer);if(noteFor?.button!==button&&!notePinned)noteTimer=setTimeout(()=>openNote(button,row,found,false,album,track),500);};
  const leave=event=>{if(event.pointerType!=='mouse')return;clearTimeout(noteTimer);if(noteFor&&!notePinned)noteTimer=setTimeout(closeNote,300);};
  for(const part of new Set([row,button])){part.addEventListener('pointerenter',enter);part.addEventListener('pointerleave',leave);}
  item.append(button);
@@ -276,6 +281,57 @@ noteCard.addEventListener('pointerenter',()=>clearTimeout(noteTimer));noteCard.a
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&noteFor){const {button}=noteFor,inside=noteCard.contains(document.activeElement);closeNote();if(inside)button.focus();}});
 document.addEventListener('pointerdown',event=>{if(noteFor&&!noteCard.contains(event.target)&&event.target!==noteFor.button)closeNote();});
 addEventListener('scroll',closeNote,{passive:true});addEventListener('resize',closeNote);
+// "Dig deeper": a panel beside the list where AI searches the web about one piece and names its sources. The music goes on.
+const deeper=element('aside','','deeper');deeper.hidden=true;deeper.setAttribute('role','dialog');deeper.setAttribute('aria-labelledby','deeper-title');
+const questionsOf=new Map();let deeperFor=null;
+function closeDeeper(){if(!deeperFor)return;const {opener}=deeperFor;deeperFor=null;deeper.hidden=true;document.body.classList.remove('digging');if(opener.isConnected)opener.focus({preventScroll:true});}
+async function deeperCall(piece,body){
+ const response=await fetch('/api/classical/deeper'+(body?'':'?piece='+encodeURIComponent(piece)),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({piece,...body})}:{});
+ const reply=await response.json().catch(()=>null);if(!response.ok||!reply)throw Error(reply?.error??'Dig deeper is not available right now. Please try again later.');return reply;
+}
+// Only text and links to the pages found: nothing the answer contains can act on this page.
+function answerBox({blocks,sources,cost}){
+ const box=element('div','','deeper-answer'),outside=(link,url)=>{if(/^https?:\/\//.test(url))link.href=url;link.target='_blank';link.rel='noopener noreferrer';return link;};
+ for(const {heading,parts} of blocks){
+  if(heading){box.append(element('h3',heading));continue;}
+  const line=element('p');for(const part of parts){if(typeof part!=='number'){line.append(part);continue;}const source=sources[part-1];if(!source)continue;const mark=outside(element('a',String(part),'source-mark'),source.url);mark.title=source.title;mark.setAttribute('aria-label','Source '+part+': '+source.title);line.append('\u2060',mark);}
+  box.append(line);
+ }
+ if(sources.length){const list=element('ol','','deeper-sources');for(const {url,title,site} of sources){const row=element('li');row.append(outside(element('a',title),url),element('small',site));list.append(row);}box.append(element('h4','Sources'),list);}
+ if(cost!==undefined)box.append(element('p',`This search cost ${(cost*100).toFixed(1)}¢ (only you see this)`,'deeper-fact'));
+ return box;
+}
+function openDeeper(album,track,opener){
+ const key=noteKey(album,track),here={opener,key};deeperFor=here;worksOf??=classicalWorks(albums);
+ const composer=track.composer||album.composer||'',name=track.work||track.title,close=element('button','×','deeper-close'),head=element('header'),title=element('h2',name),about=element('section'),thread=element('section'),status=element('p','','deeper-status'),fact=element('p','','deeper-fact');
+ close.type='button';close.setAttribute('aria-label','Close');close.onclick=closeDeeper;title.id='deeper-title';title.tabIndex=-1;head.append(element('p','Dig deeper'+(composer?' · '+composer:''),'note-kind'),title,close);status.setAttribute('role','status');
+ const form=element('form','','deeper-ask'),label=element('label','Ask your own question about this piece'),input=element('textarea'),send=element('button','Ask');input.id='deeper-question';input.rows=2;input.maxLength=300;label.htmlFor=input.id;send.type='submit';form.append(label,input,send);
+ const mine=questionsOf.get(key)??[];questionsOf.set(key,mine);const showMine=()=>thread.replaceChildren(...mine.flatMap(({question,result})=>[element('p',question,'deeper-question'),answerBox(result)]));showMine();
+ const current=()=>deeperFor===here;let saved=null,state={configured:true,canRefresh:false,left:null};
+ const buttons=busy=>{for(const b of deeper.querySelectorAll('button:not(.deeper-close)'))b.disabled=busy;};
+ const showFact=()=>{fact.textContent='AI wrote these answers from the web pages it names. It can make mistakes, so check the sources when it matters.'+(state.left===null?'':` You have ${state.left===1?'1 search':state.left+' searches'} left today.`);};
+ const showAbout=()=>{
+  about.replaceChildren();if(saved)about.append(answerBox(saved));
+  if(!saved||state.canRefresh){const go=element('button',saved?'Search again':'Tell me about this piece',saved?'text-action':'deeper-button');go.type='button';go.onclick=()=>run({refresh:!!saved},reply=>{saved=reply.result;showAbout();});about.append(go);}
+  showFact();
+ };
+ async function run(body,done){
+  buttons(true);status.className='deeper-status busy';status.textContent='Searching the web. This usually takes 5 to 20 seconds…';
+  try{const reply=await deeperCall(key,body);state=reply;status.textContent='';done(reply);showFact();return true;}
+  catch(error){status.textContent=error.message;return false;}
+  finally{status.className='deeper-status';buttons(false);}
+ }
+ form.onsubmit=async event=>{event.preventDefault();const question=input.value.trim();if(!question){input.focus();return;}
+  if(await run({question},reply=>{mine.push({question,result:reply.result});showMine();})){input.value='';if(current())thread.lastElementChild.previousElementSibling.scrollIntoView({block:'start'});}
+ };
+ input.onkeydown=event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();if(!send.disabled)form.requestSubmit();}};
+ const others=otherRecordings(worksOf,{composer,album,track}),more=element('section');
+ if(others.length){const list=element('ul','','deeper-recordings');for(const w of others){const row=element('li'),link=element('a',w.artists.join(', '));link.href='#'+w.album.id;link.onclick=()=>{if(innerWidth<=640)closeDeeper();};row.append(link,element('small',[w.album.disc&&'CD '+w.album.disc,w.album.title].filter(Boolean).join(' · ')));list.append(row);}more.append(element('h3','Other recordings you have'),list);}
+ deeper.replaceChildren(head,about,thread,status,form,more,fact);deeper.hidden=false;deeper.scrollTop=0;document.body.classList.add('digging');title.focus({preventScroll:true});
+ deeperCall(key).then(reply=>{state=reply;saved=reply.result;if(!reply.configured){status.textContent='Dig deeper is not set up here yet.';form.hidden=true;showFact();return;}showAbout();},error=>{status.textContent=error.message;});
+}
+document.body.append(deeper);new ResizeObserver(()=>{deeper.style.bottom=($('player').hidden?0:$('player').offsetHeight)+'px';}).observe($('player'));
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&deeperFor&&!noteFor)closeDeeper();},true);
 function crumbs(steps){
  $('crumbs').hidden=!steps.length;
  $('crumbs').replaceChildren(...steps.flatMap(([label,href],i)=>{const step=element(href?'a':'span',label);if(href)step.href=href;else step.setAttribute('aria-current','page');return i?[element('span','/','slash'),step]:[step];}));
