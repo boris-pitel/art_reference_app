@@ -5,6 +5,8 @@
 // A folder of discs works too: each disc inside it is scanned or filed as its own album.
 // With --classical at the end it fills the Classical music library instead: there album.json also needs the composer,
 // and each movement can name its work. A collection of many composers leaves the album's composer empty and names one for each piece.
+// The pages group classical works by form (symphonies, piano sonatas...). Where a title does not tell it, album.json gives "form"
+// for the piece, or for the whole disc; the index step names the works that still have none.
 // The files in the album folder are never changed or deleted. Check album.json between the first two steps.
 import {execFile} from 'node:child_process';
 import {copyFileSync,existsSync,mkdirSync,readFileSync,readdirSync,renameSync,rmSync,statSync,writeFileSync} from 'node:fs';
@@ -13,6 +15,7 @@ import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
 import {albumId,isVideo,mediaType,repairCyrillic,safeName} from '../core/songs.js';
 import {splitTitle} from '../core/song-titles.js';
+import {formOf} from '../core/classical-forms.js';
 
 const run=promisify(execFile),app=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const classical=process.argv.includes('--classical');
@@ -94,8 +97,10 @@ function buildIndex(){
  const order=new Intl.Collator('ru').compare;
  // The discs of a boxed set follow each other whoever plays; the set stands among the performers by its own name.
  const shelf=a=>a.boxed&&a.collection?a.collection:a.performer;
- const albums=filedAlbums().map(({tracks,...a})=>({id:albumId(a.folder),...a,tracks:tracks.map(({sound,kbps,bytes,...t})=>t)})).sort((a,b)=>order(a.composer??'',b.composer??'')||order(shelf(a),shelf(b))||order(a.collection??'',b.collection??'')||(a.disc??0)-(b.disc??0)||(a.year??9999)-(b.year??9999)||order(a.title,b.title));
+ const albums=filedAlbums().map(({tracks,form,...a})=>({id:albumId(a.folder),...a,tracks:tracks.map(({sound,kbps,bytes,...t})=>classical?{...t,form:formOf(t,{form})}:t)})).sort((a,b)=>order(a.composer??'',b.composer??'')||order(shelf(a),shelf(b))||order(a.collection??'',b.collection??'')||(a.disc??0)-(b.disc??0)||(a.year??9999)-(b.year??9999)||order(a.title,b.title));
  save(index,{albums});console.log('Listed',albums.length,'albums,',albums.reduce((n,a)=>n+a.tracks.length,0),'songs in',basename(index));
+ const formless=classical?new Set(albums.flatMap(a=>a.tracks.filter(t=>!t.form).map(t=>a.folder+': '+(t.work||t.title)))):[];
+ for(const work of formless)console.log('NO FORM, add "form" to album.json:',work);
 }
 
 // The folder itself, or each disc inside it.

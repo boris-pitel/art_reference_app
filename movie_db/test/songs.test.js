@@ -8,6 +8,7 @@ import {once} from 'node:events';
 import {openDatabase} from '../core/database.js';
 import {createApp} from '../server.js';
 import {albumPath,parseRange,repairCyrillic,safeName} from '../core/songs.js';
+import {formOf} from '../core/classical-forms.js';
 import {splitTitle} from '../core/song-titles.js';
 import {searchAlbums} from '../public/song-search.js';
 
@@ -39,6 +40,15 @@ test('classical music is found by composer, player, work, and in another languag
  const mixed=[{id:'h',performer:'Jascha Heifetz',names:'Хейфец',title:'Sample',tracks:[{number:1,composer:'Johannes Brahms',work:'Concerto',title:'I'},{number:2,composer:'Max Bruch',work:'Concerto',title:'I'}]}];
  assert.deepEqual(searchAlbums(mixed,'Brahms')[0].tracks.map(t=>t.number),[1]);assert.equal(searchAlbums(mixed,'Хейфец')[0].tracks.length,2);
  assert.deepEqual(found('F minor'),[1]);assert.deepEqual(found('vivace'),[2]);assert.deepEqual(found('Mozart'),[]);
+});
+test('a classical work is grouped by the form its title names, or the one written in album.json',()=>{
+ const form=(work,own={},album={})=>formOf({work,title:'I. Allegro',...own},album);
+ for(const [work,expected] of [['Symphony No. 5 in C minor, Op. 67','Symphonies'],['“Youth” Symphony in D minor','Symphonies'],['Piano Sonata No. 2 in A major','Piano sonatas'],['Violin Sonata in G minor','Violin sonatas and partitas'],
+  ['Partita No. 1 in B minor, BWV 1002','Violin sonatas and partitas'],['Double Concerto in A minor','Concertos and solos with orchestra'],['Piano Trio in A minor','Chamber music'],['Twelve Songs, Op. 21','Songs'],
+  ['Symphonic Dances, Op. 45','Orchestral works'],['Symphonic Dances for two pianos, Op. 45','Piano pieces'],['Six Choruses for women’s voices and piano','Choral works']])assert.equal(form(work),expected,work);
+ // Where a piece comes from does not decide its form.
+ assert.equal(form('Rondo (Piano Sonata in D major, D. 850)',{},{form:'Violin pieces'}),'Violin pieces');assert.equal(form('Song Without Words',{},{form:'Piano pieces'}),'Piano pieces');
+ assert.equal(form('Concerto for Violin, Piano and String Quartet',{form:'Chamber music'}),'Chamber music');assert.equal(form('Night'),undefined);
 });
 test('only the owner sees and hears the songs, family & friends also the classical music, and a song can be played from the middle',async()=>{
  const folder=mkdtempSync(join(tmpdir(),'frame-songs-')),path=join(folder,'movies.sqlite');openDatabase(path).close();

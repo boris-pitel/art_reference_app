@@ -42,3 +42,8 @@
 /* The name of a work, above its movements. */
 .album li.work{list-style:none;padding:16px 0 6px;font-size:14px;font-weight:600;color:var(--accent)}.album li.work:first-child{padding-top:0}
 .album-songs li.playing>.song{color:var(--accent)}.album-songs ol.movements{grid-column:1/-1;padding-left:22px}
+/* Classical works grouped by form, and the composers inside a long form. */
+.letters.forms{gap:6px}.letters.forms button{padding:6px 11px;border:1px solid var(--line);border-radius:16px;font-size:13px}.letters.forms button:hover{border-color:var(--accent)}
+.album-songs .letter small{margin-left:8px;color:var(--muted);font-size:13px;font-weight:400}.album-songs h3{margin:18px 0 4px;font-size:14px;color:var(--text)}.forms+.album-songs .letter{scroll-margin-top:130px}
+.album li.form{list-style:none;padding:26px 0 8px;font-size:18px;font-weight:600;color:var(--text)}.album li.form:first-child{padding-top:0}.album li.form+li.work{border-top:0;padding-top:4px}
+@media(max-width:640px){.letters.forms{flex-wrap:nowrap;overflow-x:auto}.letters.forms button{flex:none}.forms+.album-songs .letter{scroll-margin-top:64px}}

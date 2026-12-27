@@ -13,6 +13,12 @@ const shared=(album,track)=>classical&&!!track.with&&album.performer.includes(';
 const makers=album=>[album.composer,album.performer].filter(Boolean).join(' · ');
 // The movements of one work are one piece; it starts at its first movement.
 const starts=album=>album.tracks.filter((t,i)=>!t.work||t.work!==album.tracks[i-1]?.work||t.composer!==album.tracks[i-1].composer);
+// Classical works are grouped by form, in this order. The forms are named by core/classical-forms.js and album.json.
+const forms=['Symphonies','Orchestral works','Concertos and solos with orchestra','Chamber music','Violin sonatas and partitas','Cello sonatas','Piano sonatas','Violin pieces','Piano pieces','Operas','Choral works','Songs'];
+const formOf=track=>track.form||'Other recordings',formRank=form=>forms.includes(form)?forms.indexOf(form):form==='Other recordings'?forms.length+1:forms.length;
+const byForm=(a,b)=>formRank(a)-formRank(b)||a.localeCompare(b);
+// The pieces of a disc as they are shown and played: one form after another, inside each in the disc's own order.
+const arranged=album=>classical?[...album.tracks].sort((a,b)=>byForm(formOf(a),formOf(b))):album.tracks;
 // Whichever of the two is in use: the sound player, or the one with a picture for a filmed concert.
 let audio=sound;
 let albums=[],texts={},corrected={},textsReady=false,queue=[],position=-1,editing=null;
@@ -129,7 +135,7 @@ async function play(at){
  try{await audio.play();}catch(error){if(error.name==='NotAllowedError')status.textContent='Press play in the player below to start.';}
 }
 // The whole album plays on from the chosen song, even when a search shows only part of it. A list by title plays on in its own order.
-function listen(album,track,songs){const whole=albums.find(a=>a.id===album.id);queue=songs??whole.tracks.map(t=>({album:whole,track:t}));play(queue.findIndex(q=>q.track.url===track.url));}
+function listen(album,track,songs){const whole=albums.find(a=>a.id===album.id);queue=songs??arranged(whole).map(t=>({album:whole,track:t}));play(queue.findIndex(q=>q.track.url===track.url));}
 const step=by=>{const at=position+by;if(at>=0&&at<queue.length)play(at);};
 $('previous').onclick=()=>step(-1);$('next').onclick=()=>step(1);for(const player of [sound,picture])player.onended=()=>step(1);
 // Space or P pauses and resumes. event.code is the key's position, so P also works with a Russian layout.
@@ -168,23 +174,42 @@ function performerPage(name,bySong){
  const list=albumsOf(name),head=element('header','','performer-head'),tabs=element('nav','','song-tabs');tabs.setAttribute('aria-label','Show');
  for(const [label,songs] of [['Albums',false],[`All ${one}s`,true]]){const link=element('a',label);link.href=performerLink(name,songs);if(songs===bySong)link.setAttribute('aria-current','page');tabs.append(link);}
  head.append(element('h1',name),element('p',amount(list),'facts'),tabs);
- if(bySong)return [head,...songIndex(list)];
+ if(bySong)return [head,...(classical?formIndex(list):songIndex(list))];
  return [head,covers(list)];
+}
+// One line for a whole work. A work plays on into the rest of its album.
+function workRow({album,track},title){
+ const movements=album.tracks.filter(t=>t===track||t.work&&t.work===track.work&&t.composer===track.composer);
+ const row=songRow(album,track,{title,notes:(shared(album,track)?track.with+' · ':owner(album)===album.performer?'':album.performer+' · ')+(album.disc?`CD ${album.disc} · `:'')+album.title,seconds:movements.reduce((sum,t)=>sum+t.seconds,0)});
+ if(movements.length>1)works.set(row,{album,movements});return row;
+}
+// All the works by form, with the forms to jump to. Inside a form they go by number, so that Sonata No. 2 comes before No. 10;
+// in a performer's collection by the composer's last name first, and a long form also names each composer above the works.
+function formIndex(list){
+ const plain=text=>text.replace(/^[^\p{L}\p{N}]+/u,''),surname=name=>name.split(' ').at(-1).replace(/^\p{Ll}+[’']/u,''),compare=new Intl.Collator('en',{numeric:true}).compare;
+ const groups=new Map();for(const album of list)for(const track of starts(album)){const form=formOf(track);if(!groups.has(form))groups.set(form,[]);groups.get(form).push({album,track});}
+ const bar=element('nav','','letters forms'),box=element('div','','album-songs');bar.setAttribute('aria-label','Jump to a form');
+ for(const form of [...groups.keys()].sort(byForm)){
+  const found=groups.get(form).sort((a,b)=>compare(surname(a.track.composer??''),surname(b.track.composer??''))||compare(a.track.composer??'',b.track.composer??'')||compare(plain(a.track.work||a.track.title),plain(b.track.work||b.track.title)));
+  const heading=element('h2',form,'letter'),jump=element('button',form);jump.type='button';jump.onclick=()=>heading.scrollIntoView();bar.append(jump);heading.append(element('small',String(found.length)));box.append(heading);
+  const named=found.length>60&&found.every(f=>f.track.composer);let rows=null,composer='';
+  for(const work of found){
+   if(named&&work.track.composer!==composer){composer=work.track.composer;box.append(element('h3',composer));rows=null;}
+   if(!rows){rows=element('ol');box.append(rows);}
+   rows.append(workRow(work,named?work.track.work||work.track.title:pieceName(work.track)));
+  }
+ }
+ return [...(groups.size>1?[bar]:[]),box];
 }
 // All the songs of a performer by title, with letters to jump to.
 function songIndex(list){
  const plain=title=>title.replace(/^[^\p{L}\p{N}]+/u,'').toUpperCase().replaceAll('Ё','Е'),letter=title=>{const first=plain(title)[0]??'#';return /\p{L}/u.test(first)?first:'#';};
- // Works are listed once and by number, so that Sonata No. 2 comes before No. 10. A work plays on into the rest of its album.
- // In a performer's collection they are sorted by the composer's last name.
- const name=pieceName,key=track=>plain((track.composer?track.composer.split(' ').at(-1)+' ':'')+name(track));
- const songs=list.flatMap(album=>starts(album).map(track=>({album,track}))).sort((a,b)=>key(a.track).localeCompare(key(b.track),'ru',{numeric:classical}));
+ const songs=list.flatMap(album=>album.tracks.map(track=>({album,track}))).sort((a,b)=>plain(a.track.title).localeCompare(plain(b.track.title),'ru'));
  const bar=element('nav','','letters'),box=element('div','','album-songs');bar.setAttribute('aria-label','Jump to a letter');let last='',rows;
  for(const song of songs){
-  const first=letter(key(song.track));
+  const first=letter(song.track.title);
   if(first!==last){last=first;const heading=element('h2',first,'letter'),jump=element('button',first);jump.type='button';jump.onclick=()=>heading.scrollIntoView();bar.append(jump);rows=element('ol');box.append(heading,rows);}
-  const movements=song.album.tracks.filter(t=>t===song.track||t.work&&t.work===song.track.work&&t.composer===song.track.composer);
-  const row=songRow(song.album,song.track,classical?{title:name(song.track),notes:(shared(song.album,song.track)?song.track.with+' · ':owner(song.album)===song.album.performer?'':song.album.performer+' · ')+(song.album.disc?`CD ${song.album.disc} · `:'')+song.album.title,seconds:movements.reduce((sum,t)=>sum+t.seconds,0)}:{notes:song.album.title,start:()=>listen(song.album,song.track,songs)});
-  if(movements.length>1)works.set(row,{album:song.album,movements});rows.append(row);
+  rows.append(songRow(song.album,song.track,{notes:song.album.title,start:()=>listen(song.album,song.track,songs)}));
  }
  return [bar,box];
 }
@@ -215,7 +240,9 @@ function albumBox(album,found){
   body.append(element('p',[album.collection,album.disc&&'CD '+album.disc,album.years||album.year,album.publisher,amount([whole])].filter(Boolean).join(' · '),'facts'));
   if(album.note)body.append(element('p',album.note,'facts'));
  }
- let work='';for(const track of album.tracks){const above=track.work?pieceName(track):'';if(above!==work){work=above;if(work)list.append(element('li',work,'work'));}list.append(songRow(album,track,{number:track.number}));}
+ // A disc with several forms names each one above its works, and the pieces are counted as they are shown.
+ const order=arranged(whole),several=!found&&classical&&new Set(order.map(formOf)).size>1;let form='';
+ let work='';for(const track of arranged(album)){if(several&&formOf(track)!==form){form=formOf(track);work='';list.append(element('li',form,'form'));}const above=track.work?pieceName(track):'';if(above!==work){work=above;if(work)list.append(element('li',work,'work'));}list.append(songRow(album,track,{number:classical?order.findIndex(t=>t.url===track.url)+1:track.number}));}
  body.append(list);box.append(cover(album),body);return box;
 }
 function crumbs(steps){
