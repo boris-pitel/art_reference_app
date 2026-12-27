@@ -70,7 +70,7 @@ test('classical works are searched whole, and filtered by composer, artist and g
  // A word is shortened only when it is found nowhere as written.
  const ending=classicalWorks([{id:'c',performer:'X',title:'',tracks:[{title:'Sonata “Appassionata”',composer:'Sergei Rachmaninoff'},{title:'Allegro appassionato',composer:'Franz Liszt'}]}]);
  assert.equal(filterWorks(ending,{query:'Appassionata'}).length,1);assert.equal(filterWorks(ending,{query:'Рахманинова'}).length,1);
- assert.ok(namesPerson('Ludwig van Beethoven','Бетховен'));assert.ok(!namesPerson('Ludwig van Beethoven','sonata'));assert.ok(!namesPerson('Ludwig van Beethoven',''));
+ assert.ok(namesPerson('Ludwig van Beethoven','Бетховен'));for(const [name,russian] of [['Arturo Toscanini','Тосканини'],['Domenico Scarlatti','Скарлатти'],['Maria Yudina','Юдина']])assert.ok(namesPerson(name,russian),name);assert.ok(!namesPerson('Ludwig van Beethoven','sonata'));assert.ok(!namesPerson('Ludwig van Beethoven',''));
  // A filter offers what the other filters leave, and all of its own choices.
  const choices=filterChoices(works,{query:'',composer:'Ludwig van Beethoven',artist:'',genre:''});
  assert.deepEqual([...choices.composer],[['Ludwig van Beethoven',3],['Wolfgang Amadeus Mozart',1]]);assert.deepEqual([...choices.artist],[['Vladimir Ashkenazy',2],['Sviatoslav Richter',1],['Mstislav Rostropovich',1]]);
