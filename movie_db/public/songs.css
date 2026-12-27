@@ -47,3 +47,6 @@
 .album-songs .letter small{margin-left:8px;color:var(--muted);font-size:13px;font-weight:400}.album-songs h3{margin:18px 0 4px;font-size:14px;color:var(--text)}.forms+.album-songs .letter{scroll-margin-top:130px}
 .album li.form{list-style:none;padding:26px 0 8px;font-size:18px;font-weight:600;color:var(--text)}.album li.form:first-child{padding-top:0}.album li.form+li.work{border-top:0;padding-top:4px}
 @media(max-width:640px){.letters.forms{flex-wrap:nowrap;overflow-x:auto}.letters.forms button{flex:none}.forms+.album-songs .letter{scroll-margin-top:64px}}
+/* The search and the filters of classical music. */
+.songs-page .filter-bar{margin:10px 0 4px}.songs-page .filter-pill select{max-width:24ch}.songs-page .filter-bar .text-button{border:0;background:none;color:var(--accent);font-size:13px;cursor:pointer}
+.found{color:var(--muted);font-size:14px;margin:0 0 14px}.found span{color:var(--text)}.found a{color:var(--accent)}.letter.discs{margin:34px 0 12px;font-size:20px;color:var(--accent)}

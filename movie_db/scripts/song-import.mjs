@@ -16,6 +16,7 @@ import {promisify} from 'node:util';
 import {albumId,isVideo,mediaType,repairCyrillic,safeName} from '../core/songs.js';
 import {splitTitle} from '../core/song-titles.js';
 import {formOf} from '../core/classical-forms.js';
+import {artistsOf,composerName} from '../core/classical-artists.js';
 
 const run=promisify(execFile),app=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const classical=process.argv.includes('--classical');
@@ -97,7 +98,7 @@ function buildIndex(){
  const order=new Intl.Collator('ru').compare;
  // The discs of a boxed set follow each other whoever plays; the set stands among the performers by its own name.
  const shelf=a=>a.boxed&&a.collection?a.collection:a.performer;
- const albums=filedAlbums().map(({tracks,form,...a})=>({id:albumId(a.folder),...a,tracks:tracks.map(({sound,kbps,bytes,...t})=>classical?{...t,form:formOf(t,{form})}:t)})).sort((a,b)=>order(a.composer??'',b.composer??'')||order(shelf(a),shelf(b))||order(a.collection??'',b.collection??'')||(a.disc??0)-(b.disc??0)||(a.year??9999)-(b.year??9999)||order(a.title,b.title));
+ const albums=filedAlbums().map(({tracks,form,...a})=>({id:albumId(a.folder),...a,tracks:tracks.map(({sound,kbps,bytes,...t})=>classical?{...t,...(t.composer?{composer:composerName(t.composer)}:{}),form:formOf(t,{form}),artists:artistsOf(t,a)}:t)})).sort((a,b)=>order(a.composer??'',b.composer??'')||order(shelf(a),shelf(b))||order(a.collection??'',b.collection??'')||(a.disc??0)-(b.disc??0)||(a.year??9999)-(b.year??9999)||order(a.title,b.title));
  save(index,{albums});console.log('Listed',albums.length,'albums,',albums.reduce((n,a)=>n+a.tracks.length,0),'songs in',basename(index));
  const formless=classical?new Set(albums.flatMap(a=>a.tracks.filter(t=>!t.form).map(t=>a.folder+': '+(t.work||t.title)))):[];
  for(const work of formless)console.log('NO FORM, add "form" to album.json:',work);

@@ -10,7 +10,8 @@ import {createApp} from '../server.js';
 import {albumPath,parseRange,repairCyrillic,safeName} from '../core/songs.js';
 import {formOf} from '../core/classical-forms.js';
 import {splitTitle} from '../core/song-titles.js';
-import {searchAlbums} from '../public/song-search.js';
+import {searchAlbums,classicalWorks,filterWorks,filterChoices,namesPerson} from '../public/song-search.js';
+import {artistsOf} from '../core/classical-artists.js';
 
 test('garbled Russian tags are repaired and other text is left alone',()=>{
  assert.equal(repairCyrillic(Buffer.from([0xc6,0xf3,0xf0,0xe0,0xe2,0xeb,0xe8]).toString('latin1')),'Журавли');
@@ -49,6 +50,30 @@ test('a classical work is grouped by the form its title names, or the one writte
  // Where a piece comes from does not decide its form.
  assert.equal(form('Rondo (Piano Sonata in D major, D. 850)',{},{form:'Violin pieces'}),'Violin pieces');assert.equal(form('Song Without Words',{},{form:'Piano pieces'}),'Piano pieces');
  assert.equal(form('Concerto for Violin, Piano and String Quartet',{form:'Chamber music'}),'Chamber music');assert.equal(form('Night'),undefined);
+});
+test('the people and ensembles of a classical piece are named one by one',()=>{
+ const artists=(performer,own)=>artistsOf({with:own},{performer});
+ assert.deepEqual(artists('Jascha Heifetz','Primrose, viola; Piatigorsky, cello'),['Jascha Heifetz','William Primrose','Gregor Piatigorsky']);
+ assert.deepEqual(artists('Sviatoslav Richter','Valery Barkov and Valentin Snegirev, percussion'),['Sviatoslav Richter','Valery Barkov','Valentin Snegirev']);
+ // On a shared disc only the player of the piece.
+ assert.deepEqual(artists('Vladimir Horowitz; Emil Gilels','Emil Gilels'),['Emil Gilels']);
+ assert.deepEqual(artists('Dmitri Kitayenko; Leonard Slatkin','Danish National Radio Symphony Orchestra and Choir, Dmitri Kitayenko'),['Danish National Radio Symphony Orchestra','Danish National Radio Choir','Dmitri Kitayenko']);
+});
+test('classical works are searched whole, and filtered by composer, artist and genre',()=>{
+ const sonata=(n,rest)=>['I. Allegro','II. Adagio'].map(title=>({work:'Piano Sonata No. '+n+' in C major, K. 28'+n,title,form:'Piano sonatas',...rest}));
+ const works=classicalWorks([{id:'a',composer:'Ludwig van Beethoven',performer:'Vladimir Ashkenazy',title:'Mozart and others',tracks:[...sonata(1),...sonata(10)]},
+  {id:'b',performer:'Sviatoslav Richter',title:'Recital',tracks:[...sonata(1,{composer:'Wolfgang Amadeus Mozart'}),{work:'',title:'Cello Sonata No. 3',composer:'Ludwig van Beethoven',form:'Cello sonatas',artists:['Sviatoslav Richter','Mstislav Rostropovich']}]}]);
+ const found=wanted=>filterWorks(works,wanted).map(w=>w.album.id+(w.track.work||w.track.title).match(/No\. \d+/)[0].slice(3));
+ assert.equal(works.length,4);assert.deepEqual(found({query:'sonata 1'}),['a 1','b 1']);assert.deepEqual(found({query:'K281'}),['a 1','b 1']);
+ assert.deepEqual(found({query:'Моцарт'}),['b 1']);assert.deepEqual(found({query:'mozart adagio'}),['b 1']);assert.deepEqual(found({query:'Бетховен Ростропович'}),['b 3']);
+ assert.deepEqual(found({composer:'Ludwig van Beethoven'}),['a 1','a 10','b 3']);assert.deepEqual(found({composer:'Ludwig van Beethoven',artist:'Sviatoslav Richter'}),['b 3']);assert.deepEqual(found({genre:'Piano sonatas',query:'richter'}),['b 1']);
+ // A word is shortened only when it is found nowhere as written.
+ const ending=classicalWorks([{id:'c',performer:'X',title:'',tracks:[{title:'Sonata “Appassionata”',composer:'Sergei Rachmaninoff'},{title:'Allegro appassionato',composer:'Franz Liszt'}]}]);
+ assert.equal(filterWorks(ending,{query:'Appassionata'}).length,1);assert.equal(filterWorks(ending,{query:'Рахманинова'}).length,1);
+ assert.ok(namesPerson('Ludwig van Beethoven','Бетховен'));assert.ok(!namesPerson('Ludwig van Beethoven','sonata'));assert.ok(!namesPerson('Ludwig van Beethoven',''));
+ // A filter offers what the other filters leave, and all of its own choices.
+ const choices=filterChoices(works,{query:'',composer:'Ludwig van Beethoven',artist:'',genre:''});
+ assert.deepEqual([...choices.composer],[['Ludwig van Beethoven',3],['Wolfgang Amadeus Mozart',1]]);assert.deepEqual([...choices.artist],[['Vladimir Ashkenazy',2],['Sviatoslav Richter',1],['Mstislav Rostropovich',1]]);
 });
 test('only the owner sees and hears the songs, family & friends also the classical music, and a song can be played from the middle',async()=>{
  const folder=mkdtempSync(join(tmpdir(),'frame-songs-')),path=join(folder,'movies.sqlite');openDatabase(path).close();
