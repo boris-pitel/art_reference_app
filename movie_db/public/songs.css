@@ -64,3 +64,9 @@
 .deeper .deeper-question{margin:24px 0 6px;padding:8px 12px;border-left:3px solid var(--accent);background:var(--bg);font-weight:600}.deeper-status{min-height:0;color:var(--text)}.deeper-status:empty{display:none}.deeper-status.busy{color:var(--accent)}.deeper .deeper-fact{color:var(--muted);font-size:12px}
 .deeper-ask{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:22px 0 8px}.deeper-ask label{grid-column:1/-1;font-size:13px}.deeper-ask textarea{resize:vertical;padding:9px 11px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--text);font:inherit;font-size:16px}.deeper-ask button{align-self:end;padding:10px 16px;border:1px solid var(--accent);border-radius:5px;background:none;color:var(--accent);font-weight:600;cursor:pointer}
 @media(min-width:1280px){body.digging .songs-page{margin-right:480px}}
+/* The words of a classical song, in English with the German beside them on request. */
+.poem{grid-column:1/-1;padding:4px 12px 18px 38px}.poem .text-note{margin:4px 8px 10px;color:var(--muted);font-size:12px}.poem .text-note .text-action{margin-left:6px}
+.poem-line{display:grid;grid-template-columns:minmax(0,1fr);gap:0 24px;width:100%;padding:4px 8px;border:0;border-left:3px solid transparent;background:none;color:var(--text);font:inherit;font-size:16px;line-height:1.45;text-align:left;cursor:pointer}.poem-line.stanza{margin-top:16px}.poem-line:disabled{cursor:default}.poem-line:not(:disabled):hover{background:var(--panel)}
+.poem-line .german{display:none;color:var(--muted);font-size:14px}.with-german .poem-line{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:baseline}.with-german .poem-line .german{display:block}
+.poem-line.sung{color:var(--accent);border-color:var(--accent);background:var(--panel)}
+@media(max-width:640px){.poem{padding-left:0;padding-right:0}.with-german .poem-line{grid-template-columns:minmax(0,1fr)}}

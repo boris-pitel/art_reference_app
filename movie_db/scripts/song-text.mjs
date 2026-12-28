@@ -36,8 +36,10 @@ async function reasonToRest(resting){
  try{const {sessions=[]}=await(await fetch('http://127.0.0.1:4318/api/playback/history',{signal:AbortSignal.timeout(5000)})).json();if(sessions.some(x=>x.active))return 'film';}catch{}
  return null;
 }
+// FRAME_SONG_CORES: how many cores the Mac works with. Fewer keep it cooler and take longer.
+const cores=Math.min(8,Math.max(1,Number(process.env.FRAME_SONG_CORES)||4));
 async function hearOnMac(args,timeout){
- const child=spawn(whisper,['-ng','-t','4',...args],{stdio:'ignore'});setPriority(child.pid,10);
+ const child=spawn(whisper,['-ng','-t',String(cores),...args],{stdio:'ignore'});setPriority(child.pid,10);
  let ended=false;const end=new Promise((done,fail)=>child.on('error',fail).on('exit',(code,signal)=>{ended=true;code===0?done():fail(Object.assign(Error('whisper stopped: '+(signal??code)),{killed:signal==='SIGKILL'}));}));end.catch(()=>{});
  const leave=()=>child.kill('SIGKILL');process.on('exit',leave);
  // Resting time does not count towards the limit.
@@ -51,7 +53,7 @@ async function hearOnMac(args,timeout){
  process.off('exit',leave);await end;
 }
 async function hear(args,timeout){
- if(mac)return hearOnMac(args,timeout*3);
+ if(mac)return hearOnMac(args,timeout*3*Math.max(1,4/cores));
  for(let i=0;i<60&&await temperature()>coolEnough;i++)await wait(5000);
  const stop=new AbortController();let working=true,hot=false,finish;const finished=new Promise(r=>finish=r);
  const watching=(async()=>{while(working){const now=await temperature();hottest=Math.max(hottest,now);if(now>=tooHot){hot=true;stop.abort();return;}await Promise.race([wait(3000),finished]);}})();

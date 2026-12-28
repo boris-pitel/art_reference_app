@@ -30,7 +30,43 @@ function follow(){
  let now=null;for(const line of lines)if(Number(line.dataset.second)<=audio.currentTime+0.5)now=line;
  for(const line of lines)line.classList.toggle('sung',line===now);
 }
-for(const player of [sound,picture])player.ontimeupdate=follow;
+for(const player of [sound,picture])player.ontimeupdate=()=>{follow();followPoem();};
+// The words of a classical song: the poem in English, with the German beside it on request. They open under the song
+// being played and follow the singer. A listener who closes them keeps them closed; both choices are remembered here.
+let poems={poems:{},songs:{}};
+const remembered={get:name=>{try{return localStorage.getItem(name);}catch{return null;}},set:(name,value)=>{try{localStorage.setItem(name,value);}catch{}}};
+const sungOf=(album,track)=>poems.songs[album.id+'/'+track.number];
+function poemBox(album,track){
+ const {poem,at}=sungOf(album,track),{poet,lines}=poems.poems[poem],box=element('div','','poem'),bar=element('p','','text-note'),german=element('button','','text-action');box.dataset.url=track.url;
+ const show=()=>{const on=remembered.get('poem-german')==='on';box.classList.toggle('with-german',on);german.textContent=on?'Hide the German':'Show the German';};
+ german.type='button';german.onclick=()=>{const on=remembered.get('poem-german')==='on'?'off':'on';remembered.set('poem-german',on);document.querySelectorAll('.poem').forEach(b=>b.dispatchEvent(new Event('german')));};box.addEventListener('german',show);show();
+ bar.append(`Poem by ${poet}. English by AI, line by line. Press a line to hear it. `,german);box.append(bar);
+ for(const [i,[de,en,stanza]] of lines.entries()){
+  const row=element('button','',stanza?'poem-line stanza':'poem-line'),original=element('span',de,'german'),second=at.find(([,line])=>line===i)?.[0];
+  original.lang='de';row.append(element('span',en),original);row.type='button';row.dataset.line=i;if(second===undefined)row.disabled=true;else row.onclick=()=>playFrom(album,track,second);box.append(row);
+ }
+ return box;
+}
+// A line can be sung more than once, so the light may return to an earlier one.
+function followPoem(){
+ const now=current();if(!classical||!now)return;const box=[...document.querySelectorAll('.poem')].find(b=>b.dataset.url===now.track.url);if(!box)return;
+ const sung=sungOf(now.album,now.track).at.findLast(([second])=>second<=audio.currentTime+0.3),before=box.querySelector('.sung'),line=sung?box.querySelector(`[data-line="${sung[1]}"]`):null;if(line===before)return;
+ const seen=before?inView(before):inView(box.firstChild);before?.classList.remove('sung');before?.removeAttribute('aria-current');if(!line)return;line.classList.add('sung');line.setAttribute('aria-current','true');
+ // The page follows the singer only while the reader is looking at the words.
+ if(seen&&!inView(line))line.scrollIntoView({block:'center'});
+}
+function poemToggle(item,album,track){
+ const toggle=element('button','Words','text-toggle');toggle.type='button';toggle.setAttribute('aria-label',`Words of ${track.title}`);toggle.setAttribute('aria-expanded','false');
+ item.openPoem=open=>{const box=item.querySelector('.poem');if(open&&!box)item.append(poemBox(album,track));if(!open)box?.remove();toggle.setAttribute('aria-expanded',String(open));};
+ toggle.onclick=()=>{const open=!item.querySelector('.poem');item.byPlaying=false;item.openPoem(open);if(current()?.track.url===track.url){remembered.set('poem-words',open?'on':'off');followPoem();}};item.append(toggle);
+}
+// Opens the words under the song being played, and closes those that only an earlier song had opened.
+function openPoems(){
+ const url=current()?.track.url,playing=[...document.querySelectorAll('.song')].filter(b=>b.dataset.url===url&&b.parentElement.openPoem).map(b=>b.parentElement)[0];
+ for(const item of document.querySelectorAll('.album-songs li'))if(item.byPlaying&&item!==playing){item.byPlaying=false;item.openPoem(false);}
+ if(playing&&remembered.get('poem-words')!=='off'&&!playing.querySelector('.poem')){playing.byPlaying=true;playing.openPoem(true);}
+ followPoem();
+}
 // Plays the song from one line, so that it can be compared with what was sung.
 function playFrom(album,track,second){
  if(current()?.track.url!==track.url)listen(album,track);
@@ -115,6 +151,7 @@ function mark(){
   if(!playing)open?.remove();
  }
  let now=null;for(const button of document.querySelectorAll('.song'))if(button.dataset.url===url&&!works.has(button.parentElement)){button.setAttribute('aria-current','true');now??=button;}else button.removeAttribute('aria-current');
+ if(classical)openPoems();
  // The page follows the music only while the reader is looking at it, and never far.
  if(classical&&seen&&now&&now!==before&&!editing&&!inView(now)&&Math.abs(now.getBoundingClientRect().top-innerHeight/2)<innerHeight*1.5)now.scrollIntoView({block:'center'});
 }
@@ -225,6 +262,7 @@ function songRow(album,track,{number,title=track.title,seconds=track.seconds,not
  button.append(name,element('span',clock(seconds),'length'));button.onclick=start;item.append(button);
  // A movement shows no card of its own: its work does.
  if(!track.work||title!==track.title)addNote(item,button,album,track);
+ if(classical&&sungOf(album,track))poemToggle(item,album,track);
  if(textsReady){
   const toggle=element('button',written?'Text':'No text','text-toggle');toggle.type='button';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label',`Text of ${track.title}`);
   toggle.onclick=()=>{const box=item.querySelector('.song-text');if(box){if(box.querySelector('.text-rows')&&!mayLeave())return;box.remove();}else item.append(textBox(album,track));toggle.setAttribute('aria-expanded',String(!box));};
@@ -432,5 +470,6 @@ try{
  const response=await fetch(address);if(!response.ok)throw Error();
  albums=(await response.json()).albums;if(classical){readSearch();notes=await knownNotes;}show();
  // The texts are larger, so the page does not wait for them.
+ if(classical)fetch(address+'/poems').then(r=>r.ok?r.json():null).then(found=>{if(found&&Object.keys(found.songs).length){poems=found;show();}}).catch(()=>{});
  if(!classical)fetch('/api/songs/texts').then(r=>r.ok?r.json():null).then(found=>{if(found){({texts,corrected}=found);textsReady=true;if($('song-search').value.trim()||location.hash)show();}}).catch(()=>{});
 }catch{status.textContent=`The ${classical?'music':'songs'} could not be loaded. Please reload the page.`;}

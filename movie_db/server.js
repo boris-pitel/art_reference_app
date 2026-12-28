@@ -142,7 +142,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
   const downloads=createDownloadService({dataPath:dirname(databasePath),databasePath,indexPath:searchIndexPath,appRoot:root,allowWorker:options.downloadWorker??databasePath===resolve(root,'data/movies.sqlite')});
   const jellyfin=createJellyfin({configPath:resolve(dirname(databasePath),'jellyfin.json'),...options.jellyfin});
   const songs=createSongs({configPath:resolve(dirname(databasePath),'songs-config.json'),libraryPath:resolve(dirname(databasePath),'songs.json'),textsPath:resolve(dirname(databasePath),'song-texts.json'),correctionsPath:resolve(dirname(databasePath),'song-corrections.json')});
-  const classical=createSongs({configPath:resolve(dirname(databasePath),'classical-config.json'),libraryPath:resolve(dirname(databasePath),'classical.json'),notesPath:resolve(dirname(databasePath),'classical-notes.json'),address:'/api/classical',rootOverride:null});
+  const classical=createSongs({configPath:resolve(dirname(databasePath),'classical-config.json'),libraryPath:resolve(dirname(databasePath),'classical.json'),notesPath:resolve(dirname(databasePath),'classical-notes.json'),poemsPath:resolve(dirname(databasePath),'classical-poems.json'),address:'/api/classical',rootOverride:null});
   const framePlayback=options.playbackEnabled??existsSync(resolve(dirname(databasePath),'playback.json'));
   const server = createServer(async (req, res) => {
     const requestStarted=performance.now();let searchEvent,searchUser;
@@ -201,6 +201,7 @@ export function createApp(databasePath = resolve(root, 'data/movies.sqlite'),opt
         if(!['GET','HEAD'].includes(req.method))return send(405,{error:'Method not allowed'});
         if(url.pathname==='/api/classical')return send(200,await classical.list());
         if(url.pathname==='/api/classical/notes')return send(200,await classical.notes());
+        if(url.pathname==='/api/classical/poems')return send(200,await classical.poems());
         const piece=/^\/api\/classical\/([0-9a-f]{12})\/(cover|\d{1,4})$/.exec(url.pathname);
         if(piece)return await classical.send(req,res,piece[1],piece[2]);
       }

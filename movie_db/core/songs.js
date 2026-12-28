@@ -60,8 +60,8 @@ export function readCorrection(lines){
  }).filter(([,text])=>text);
 }
 // The classical music section is a second library of the same kind, with its own list and address.
-export function createSongs({configPath,libraryPath,textsPath,correctionsPath,notesPath,address='/api/songs',rootOverride=process.env.FRAME_SONGS_ROOT}){
- const library=watched(libraryPath,{albums:[]}),heard=textsPath?watched(textsPath,{texts:{}}):async()=>({texts:{}}),corrections=correctionsPath?watched(correctionsPath,{songs:{}}):async()=>({songs:{}}),notes=notesPath?watched(notesPath,{articles:{},pieces:{}}):async()=>({articles:{},pieces:{}});
+export function createSongs({configPath,libraryPath,textsPath,correctionsPath,notesPath,poemsPath,address='/api/songs',rootOverride=process.env.FRAME_SONGS_ROOT}){
+ const library=watched(libraryPath,{albums:[]}),heard=textsPath?watched(textsPath,{texts:{}}):async()=>({texts:{}}),corrections=correctionsPath?watched(correctionsPath,{songs:{}}):async()=>({songs:{}}),poems=poemsPath?watched(poemsPath,{poems:{},songs:{}}):async()=>({poems:{},songs:{}}),notes=notesPath?watched(notesPath,{articles:{},pieces:{}}):async()=>({articles:{},pieces:{}});
  // Corrections have a file of their own, so the computer's continuing work can never replace them.
  // Every change is also added to a history file, from which an earlier version can be brought back.
  let saving=Promise.resolve();
@@ -93,6 +93,8 @@ export function createSongs({configPath,libraryPath,textsPath,correctionsPath,no
  return {
   // What a classical piece is about: a short text for each article, and which article belongs to a piece.
   notes,
+  // The poems that are sung: each poem's lines in German and English, and when a recording sings which line.
+  poems,
   // The words of each song, by "album/number": a list of [second, line]. A corrected text replaces what the computer heard.
   async texts(){
    const {texts}=await heard(),{songs}=await corrections();

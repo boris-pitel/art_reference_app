@@ -118,6 +118,8 @@ test('only the owner sees and hears the songs, family & friends also the classic
   assert.deepEqual(await(await call('/api/classical',owner)).json(),{albums:[]});
   // The notes about the pieces are a file of their own, and the section works without it.
   assert.deepEqual(await(await call('/api/classical/notes',owner)).json(),{articles:{},pieces:{}});writeFileSync(join(folder,'classical-notes.json'),JSON.stringify({articles:{A:{text:'t',url:'u'}},pieces:{}}));assert.equal((await(await call('/api/classical/notes',owner)).json()).articles.A.text,'t');
+  // So are the poems that are sung.
+  assert.deepEqual(await(await call('/api/classical/poems',owner)).json(),{poems:{},songs:{}});writeFileSync(join(folder,'classical-poems.json'),JSON.stringify({poems:{p:{poet:'P',lines:[['de','en',1]]}},songs:{'ba9876543210/1':{poem:'p',at:[[1.5,0]]}}}));assert.equal((await(await call('/api/classical/poems',owner)).json()).songs['ba9876543210/1'].at[0][0],1.5);
   writeFileSync(join(folder,'classical-config.json'),JSON.stringify({root:files}));writeFileSync(join(folder,'classical.json'),JSON.stringify({albums:[{id:'ba9876543210',folder:'Автор/Альбом',performer:'Автор',title:'Соната',cover:null,tracks:[{number:1,title:'Allegro',seconds:5,file:'01 – Песня.mp3'}]}]}));
   const piece=(await(await call('/api/classical',owner)).json()).albums[0].tracks[0].url;assert.equal(piece,'/api/classical/ba9876543210/1');assert.equal(await(await call(piece,owner,{Range:'bytes=3-5'})).text(),'345');
   assert.equal((await call('/api/songs/ba9876543210/1',owner)).status,404);assert.equal((await call('/api/classical',owner,{},'PUT','{}')).status,405);
@@ -125,11 +127,11 @@ test('only the owner sees and hears the songs, family & friends also the classic
    const cookie=await signIn(email),listens=email!=='general@example.com',home=await(await call('/',cookie)).text();
    assert.doesNotMatch(home,/tab-songs/,email);assert.equal(/tab-classical/.test(home),listens,email);
    for(const route of ['/songs','/api/songs','/api/songs/texts',url])assert.equal((await call(route,cookie)).status,404,email+' '+route);
-   for(const route of ['/classical','/api/classical','/api/classical/notes',piece,'/songs.js','/song-search.js','/songs.css'])assert.equal((await call(route,cookie)).status,listens?200:404,email+' '+route);
+   for(const route of ['/classical','/api/classical','/api/classical/notes','/api/classical/poems',piece,'/songs.js','/song-search.js','/songs.css'])assert.equal((await call(route,cookie)).status,listens?200:404,email+' '+route);
    if(listens){assert.doesNotMatch(await(await call('/classical',cookie)).text(),/tab-songs/);assert.equal((await call('/api/classical',cookie,{},'PUT','{}')).status,405);}
    assert.equal((await put([[0,'a']],cookie)).status,404);
   }
-  for(const route of ['/api/songs','/api/songs/texts',url,'/api/classical','/api/classical/notes',piece])assert.equal((await call(route)).status,401);
+  for(const route of ['/api/songs','/api/songs/texts',url,'/api/classical','/api/classical/notes','/api/classical/poems',piece])assert.equal((await call(route)).status,401);
  }finally{await new Promise(resolve=>app.close(resolve));rmSync(folder,{recursive:true,force:true});}
 });
 test('titles that carry the first line, authors and year are taken apart',()=>{
