@@ -43,3 +43,23 @@ export function rememberLibraryParams(account, section, params, storage) {
     // The current URL and filters still work when session storage is unavailable.
   }
 }
+
+// Songs and Classical music keep more than an address: the place on the page and the music being played.
+export function rememberPlace(account, section, place, storage) {
+  if (!account) return;
+  try {
+    (storage ?? globalThis.sessionStorage).setItem(storageKey(account, section), JSON.stringify(place));
+  } catch {
+    // The page still works; it only starts from its beginning next time.
+  }
+}
+
+export function recallPlace(account, section, storage) {
+  if (!account) return null;
+  try {
+    const place = JSON.parse((storage ?? globalThis.sessionStorage).getItem(storageKey(account, section)));
+    return place && typeof place === 'object' ? place : null;
+  } catch {
+    return null;
+  }
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {catalogueSection,rememberLibraryParams,restoreLibraryParams} from '../public/library-state.js';
+import {catalogueSection,recallPlace,rememberLibraryParams,rememberPlace,restoreLibraryParams} from '../public/library-state.js';
 
 test('library tabs restore their own filters and AI clue without overriding direct links', () => {
   const entries = new Map();
@@ -25,4 +25,20 @@ test('library tabs restore their own filters and AI clue without overriding dire
   assert.equal(restoreLibraryParams('other@example.test', 'description', new URLSearchParams('view=description'), storage).get('isearch'), null);
   assert.equal(catalogueSection(direct), 'description');
   assert.equal(catalogueSection(new URLSearchParams('isearch=legacy+clue')), 'catalog-plot');
+});
+
+test('songs and classical music each keep their own place for each account', () => {
+  const entries = new Map();
+  const storage = { getItem: key => entries.get(key) ?? null, setItem: (key, value) => entries.set(key, value) };
+  const place = { hash: '#?q=moonlight', query: '', top: 420, open: [], music: { queue: ['/a', '/b'], url: '/b', time: 61.5, on: true } };
+  assert.equal(recallPlace('viewer@example.test', 'classical', storage), null);
+  rememberPlace('Viewer@example.test', 'classical', place, storage);
+  assert.deepEqual(recallPlace('viewer@example.test', 'classical', storage), place);
+  assert.equal(recallPlace('viewer@example.test', 'songs', storage), null);
+  assert.equal(recallPlace('other@example.test', 'classical', storage), null);
+  rememberPlace('', 'classical', place, storage);
+  assert.equal(entries.size, 1);
+  assert.equal(recallPlace('', 'classical', storage), null);
+  for (const key of entries.keys()) entries.set(key, 'broken');
+  assert.equal(recallPlace('viewer@example.test', 'classical', storage), null);
 });

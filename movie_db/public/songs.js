@@ -1,4 +1,5 @@
 import {searchAlbums,starts,classicalWorks,filterWorks,filterChoices,namesPerson,noteKey,otherRecordings} from './song-search.js';
+import {getLibraryAccount,rememberPlace,recallPlace} from './library-state.js';
 const $=id=>document.getElementById(id),sound=$('audio'),picture=$('picture'),status=$('songs-status');
 // The Classical music page is this same page with its own library and words. Only songs have texts.
 const classical=location.pathname==='/classical',address=classical?'/api/classical':'/api/songs',section=classical?'Classical music':'Songs',one=classical?'piece':'song';
@@ -19,7 +20,7 @@ const byForm=(a,b)=>formRank(a)-formRank(b)||a.localeCompare(b);
 const arranged=album=>classical?[...album.tracks].sort((a,b)=>byForm(formOf(a),formOf(b))):album.tracks;
 // Whichever of the two is in use: the sound player, or the one with a picture for a filmed concert.
 let audio=sound;
-let albums=[],texts={},corrected={},textsReady=false,queue=[],position=-1,editing=null;
+let albums=[],texts={},corrected={},textsReady=false,queue=[],position=-1,startAt=0,editing=null;
 const clock=seconds=>`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
 function element(tag,text,className){const node=document.createElement(tag);if(text)node.textContent=text;if(className)node.className=className;return node;}
 const current=()=>queue[position];
@@ -161,12 +162,15 @@ function usePlayer(player){
  sound.hidden=audio!==sound;$('picture-box').hidden=audio!==picture;$('player').classList.toggle('with-picture',audio===picture);
 }
 $('picture-size').onclick=()=>{const small=$('picture-box').classList.toggle('small');$('picture-size').textContent=small?'Bigger picture':'Smaller picture';};
-async function play(at){
- position=at;const {album,track}=current();
+// Music taken up again after another tab starts where it stopped, and only if it was playing.
+async function play(at,again){
+ position=at;startAt=again?.time??0;const {album,track}=current();
  $('player').hidden=false;$('now-title').textContent=fullTitle(track);$('now-album').textContent=`${shared(album,track)?[album.composer,track.with].filter(Boolean).join(' · '):makers(album)+(track.with?', '+track.with:'')} · ${album.title}`;$('now-album').href='#'+album.id;
  $('previous').disabled=at===0;$('next').disabled=at===queue.length-1;status.textContent='';mark();
  usePlayer(track.video?picture:sound);audio.src=track.url;
+ if(startAt)audio.addEventListener('loadedmetadata',()=>{if(current()?.track===track&&startAt)audio.currentTime=startAt;startAt=0;},{once:true});
  if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:fullTitle(track),artist:makers(album),album:album.title,artwork:album.cover?[{src:album.cover}]:[]});
+ if(again&&!again.on)return;
  try{await audio.play();}catch(error){if(error.name==='NotAllowedError')status.textContent='Press play in the player below to start.';}
 }
 // The whole album plays on from the chosen song, even when a search shows only part of it. A list by title plays on in its own order.
@@ -472,11 +476,41 @@ document.addEventListener('click',event=>{
 addEventListener('hashchange',()=>{
  const fresh=opening,reveal=toPlaying;opening=toPlaying=false;
  if(location.hash===place)return;if(!mayLeave()){location.hash=place;return;}place=location.hash;open(fresh?0:left.get(place)??0);if(reveal)showPlaying();});
+// Another tab is another page. What was open here, where on the page, and the music with its place are kept for the
+// return, for as long as this browser window stays open. Each account has its own.
+const shelf=classical?'classical':'songs',reader=getLibraryAccount();let account='',returning=null,moved=false;
+const openTexts=()=>[...document.querySelectorAll('.album-songs li,.album li')].filter(item=>item.querySelector(':scope>.song-text')||item.querySelector(':scope>.poem')&&!item.byPlaying).map(item=>item.querySelector('.song').dataset.url);
+function keepPlace(){
+ if(!account||!albums.length)return;const now=current();
+ rememberPlace(account,shelf,{hash:location.hash,query:classical?'':$('song-search').value,top:Math.round(scrollY),open:openTexts(),
+  music:now?{queue:queue.map(q=>q.track.url),url:now.track.url,time:startAt||audio.currentTime||0,on:!audio.paused&&!audio.ended}:null});
+}
+addEventListener('pagehide',keepPlace);document.addEventListener('visibilitychange',()=>{if(document.hidden)keepPlace();});
+for(const kind of ['wheel','touchmove','keydown','pointerdown'])addEventListener(kind,()=>{moved=true;},{passive:true,capture:true});
+// The words arrive after the page. The boxes that were open are opened again, and the page returns to its place unless the reader has moved it.
+function settle(){
+ if(!returning)return;
+ for(const url of returning.open??[]){const item=[...document.querySelectorAll('.song')].find(b=>b.dataset.url===url)?.parentElement,toggle=item?.querySelector(':scope>.text-toggle');if(toggle?.getAttribute('aria-expanded')==='false')toggle.click();}
+ if(!moved)scrollTo(0,returning.top);
+}
+function takeUpMusic({queue:urls,url,time,on}){
+ const known=new Map(albums.flatMap(album=>album.tracks.map(track=>[track.url,{album,track}])));queue=urls.map(u=>known.get(u)).filter(Boolean);
+ const at=queue.findIndex(q=>q.track.url===url);if(at>=0)play(at,{time,on});else queue=[];
+}
+// The tab of the page one is on leads to its beginning, and the music goes on.
+document.addEventListener('click',event=>{
+ const link=event.target.closest?.('.library-nav a[aria-current]');if(!link||event.ctrlKey||event.metaKey||event.shiftKey||event.button)return;
+ event.preventDefault();if(!mayLeave())return;if(location.hash){opening=true;location.hash='';}else open(0);
+});
 try{
  const knownNotes=classical?fetch(address+'/notes').then(r=>r.ok?r.json():notes).catch(()=>notes):null;
  const response=await fetch(address);if(!response.ok)throw Error();
- albums=(await response.json()).albums;if(classical){readSearch();notes=await knownNotes;}show();
+ albums=(await response.json()).albums;account=await reader;const saved=recallPlace(account,shelf);
+ // An address that names a place of its own is followed as it is.
+ if(saved&&(!location.hash||location.hash===saved.hash)){returning=saved;if(saved.hash&&!location.hash)history.replaceState(null,'',saved.hash);place=location.hash;if(!classical)$('song-search').value=asked=saved.query??'';}
+ if(classical){readSearch();notes=await knownNotes;}show();
+ if(returning){scrollTo(0,returning.top);if(returning.music)takeUpMusic(returning.music);}
  // The texts are larger, so the page does not wait for them.
- if(classical)fetch(address+'/poems').then(r=>r.ok?r.json():null).then(found=>{if(found&&Object.keys(found.songs).length){poems=found;show();}}).catch(()=>{});
- if(!classical)fetch('/api/songs/texts').then(r=>r.ok?r.json():null).then(found=>{if(found){({texts,corrected}=found);textsReady=true;if($('song-search').value.trim()||location.hash)show();}}).catch(()=>{});
+ if(classical)fetch(address+'/poems').then(r=>r.ok?r.json():null).then(found=>{if(found&&Object.keys(found.songs).length){poems=found;show();settle();}}).catch(()=>{});
+ if(!classical)fetch('/api/songs/texts').then(r=>r.ok?r.json():null).then(found=>{if(found){({texts,corrected}=found);textsReady=true;if($('song-search').value.trim()||location.hash)show();settle();}}).catch(()=>{});
 }catch{status.textContent=`The ${classical?'music':'songs'} could not be loaded. Please reload the page.`;}
