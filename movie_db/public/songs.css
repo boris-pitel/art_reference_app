@@ -25,6 +25,8 @@
 .covers+.album{margin-top:28px}.album.found{grid-template-columns:72px minmax(0,1fr);gap:16px;padding:18px 0}.album.found>img,.album.found>.no-cover{width:72px;height:72px}.album.found h2{font-size:17px;margin-bottom:8px}.album.found h2 a{text-decoration:none}.album.found h2 a:hover{color:var(--accent)}.album.found .performer{font-size:13px;margin:0 0 2px}
 @media(max-width:640px){.covers{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .songs-page li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-top:1px solid var(--line)}.songs-page li .song{border-top:0}
+/* A song with both a short text and words needs a place for each button. */
+.songs-page li:has(>.note-button):has(>.text-toggle){grid-template-columns:minmax(0,1fr) auto auto}
 .text-toggle{margin:0 4px;padding:7px 12px;border:1px solid var(--line);border-radius:5px;background:none;color:var(--muted);font-size:12px;cursor:pointer}.text-toggle:hover,.text-toggle[aria-expanded=true]{color:var(--accent);border-color:var(--accent)}
 .song-text{grid-column:1/-1;padding:4px 12px 18px 46px;font-size:15px;line-height:1.5}.song-text p{margin:3px 0}.song-text .text-note{color:var(--muted);font-size:12px;margin-bottom:10px}.song-text .sung{color:var(--accent)}
 .song small.heard{color:var(--accent)}
