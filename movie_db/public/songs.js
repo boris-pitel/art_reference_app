@@ -147,7 +147,7 @@ function mark(){
  for(const item of document.querySelectorAll('.album-songs li')){
   const work=works.get(item);if(!work)continue;
   const playing=work.movements.some(t=>t.url===url),open=item.querySelector('.movements');item.classList.toggle('playing',playing);
-  if(playing&&!open){const list=element('ol','','movements');list.append(...work.movements.map((t,i)=>songRow(work.album,t,{number:i+1})));item.append(list);}
+  if(playing&&!open){const list=element('ol','','movements');list.append(...work.movements.map((t,i)=>songRow(work.album,t,{number:i+1,start:starter(work.album,t,[t])})));item.append(list);}
   if(!playing)open?.remove();
  }
  let now=null;for(const button of document.querySelectorAll('.song'))if(button.dataset.url===url&&!works.has(button.parentElement)){button.setAttribute('aria-current','true');now??=button;}else button.removeAttribute('aria-current');
@@ -171,6 +171,13 @@ async function play(at){
 }
 // The whole album plays on from the chosen song, even when a search shows only part of it. A list by title plays on in its own order.
 function listen(album,track,songs){const whole=albums.find(a=>a.id===album.id);queue=songs??arranged(whole).map(t=>({album:whole,track:t}));play(queue.findIndex(q=>q.track.url===track.url));}
+// A piece chosen among search results opens its disc, with the piece that plays marked there. Back returns to the results.
+// The piece already playing is not started again.
+function starter(album,track,movements){
+ if(!classical||!seeking())return ()=>listen(album,track);
+ return ()=>{if(!movements.some(t=>t.url===current()?.track.url))listen(album,track);else if(audio.paused)audio.play().catch(()=>{});opening=toPlaying=true;location.hash='#'+album.id;};
+}
+function showPlaying(){const row=document.querySelector('.song[aria-current]');if(!row)return;if(!inView(row))row.scrollIntoView({block:'center'});row.focus({preventScroll:true});}
 const step=by=>{const at=position+by;if(at>=0&&at<queue.length)play(at);};
 $('previous').onclick=()=>step(-1);$('next').onclick=()=>step(1);for(const player of [sound,picture])player.onended=()=>step(1);
 // Space or P pauses and resumes. event.code is the key's position, so P also works with a Russian layout.
@@ -216,7 +223,7 @@ function performerPage(name,bySong){
 // One line for a whole work. A work plays on into the rest of its album.
 function workRow({album,track},title,everywhere){
  const movements=album.tracks.filter(t=>t===track||t.work&&t.work===track.work&&t.composer===track.composer);
- const row=songRow(album,track,{title,notes:[shared(album,track)?track.with:[(everywhere||owner(album)!==album.performer)&&album.performer,track.with&&'with '+track.with].filter(Boolean).join(' '),album.disc&&'CD '+album.disc,album.title].filter(Boolean).join(' · '),seconds:movements.reduce((sum,t)=>sum+t.seconds,0)});
+ const row=songRow(album,track,{title,start:starter(album,track,movements),notes:[shared(album,track)?track.with:[(everywhere||owner(album)!==album.performer)&&album.performer,track.with&&'with '+track.with].filter(Boolean).join(' '),album.disc&&'CD '+album.disc,album.title].filter(Boolean).join(' · '),seconds:movements.reduce((sum,t)=>sum+t.seconds,0)});
  if(movements.length>1)works.set(row,{album,movements});return row;
 }
 // Works by form, with the forms to jump to. Inside a form they go by number, so that Sonata No. 2 comes before No. 10;
@@ -451,7 +458,7 @@ function show(){
  document.title='Kino Lantern — '+(query||home?section:album?.title??name);
  $('albums').replaceChildren(...content);status.textContent=problem;mark();
 }
-let asked='',place=location.hash,opening=false;
+let asked='',place=location.hash,opening=false,toPlaying=false;
 let typing=0;
 $('song-search').oninput=()=>{if(classical){clearTimeout(typing);typing=setTimeout(search,150);return;}if(!mayLeave()){$('song-search').value=asked;return;}asked=$('song-search').value;show();};
 // A page opened from a link starts at its top; going back returns to where it was left.
@@ -463,8 +470,8 @@ document.addEventListener('click',event=>{
  if(link.hash===location.hash){event.preventDefault();if(asked&&mayLeave())open(0);}else opening=true;
 });
 addEventListener('hashchange',()=>{
- const fresh=opening;opening=false;
- if(location.hash===place)return;if(!mayLeave()){location.hash=place;return;}place=location.hash;open(fresh?0:left.get(place)??0);});
+ const fresh=opening,reveal=toPlaying;opening=toPlaying=false;
+ if(location.hash===place)return;if(!mayLeave()){location.hash=place;return;}place=location.hash;open(fresh?0:left.get(place)??0);if(reveal)showPlaying();});
 try{
  const knownNotes=classical?fetch(address+'/notes').then(r=>r.ok?r.json():notes).catch(()=>notes):null;
  const response=await fetch(address);if(!response.ok)throw Error();
