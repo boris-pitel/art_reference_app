@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {quietCuts,timeText} from '../core/song-align.js';
-import {createHearing} from '../core/openai-hearing.js';
+import {createHearing,linesOf} from '../core/openai-hearing.js';
 
 const pieces=[{from:0,to:10,text:'Синий лес стоит за тихою рекой'},{from:10,to:20,text:'Белый пароход плывет к себе домой'}];
 test('the whole text gives the words and the pieces give the times',()=>{
@@ -13,6 +13,11 @@ test('a stretch the whole text skipped comes from the pieces, and invented text 
  const invented=Array(80).fill('выдуманное').join(' ');
  assert.ok(!timeText('Синий лес стоит за тихою рекой '+invented+' Белый пароход плывет к себе домой',pieces).some(l=>/выдуманное/.test(l.text)));
  assert.deepEqual(timeText('Песня без слов, название песни',[{from:0,to:9,text:''}]),[]);
+});
+test('dots, stray English and a repeated hint are left out',()=>{
+ const noisy=[pieces[0],{from:10,to:20,text:'the one you listen to … … Белый пароход плывет к себе домой'}],text=timeText('Синий лес стоит за тихою рекой … … …',noisy).map(l=>l.text).join(' ');
+ assert.equal(text,'Синий лес стоит за тихою рекой Белый пароход плывет к себе домой');
+ assert.ok(!linesOf({wholes:[{from:0,to:20,text:'Песня. Автор, «Лес». Синий лес стоит за тихою рекой'}],pieces},'Песня. Автор, «Лес».').some(l=>/Автор/.test(l.text)));
 });
 test('sound is cut at its quietest moments and nothing is lost',()=>{
  const pcm=Buffer.alloc(16000*2*30);for(let i=0;i<pcm.length/2;i++){const s=i/16000;pcm.writeInt16LE(s>8&&s<8.5||s>17&&s<17.5?0:i%2?9000:-9000,i*2);}

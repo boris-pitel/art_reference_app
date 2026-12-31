@@ -1,8 +1,8 @@
 // Puts the time to every line of a song's text. The recognition service gives a good text of a whole song but no
 // times, so the song is also heard in short pieces: the pieces say when, the whole text says what.
 // Pure functions, so they can be tested without the service.
-// A dash standing alone stays with the word before it.
-const words=text=>text.replace(/\s+(?=[^\s\p{L}\p{N}]+(?:\s|$))/gu,'\u00a0').split(/[^\S\u00a0]+/).filter(w=>/[\p{L}\p{N}]/u.test(w));
+// A dash standing alone stays with the word before it. Dots standing alone mean "not understood" and are left out.
+const words=text=>text.replace(/(^|\s)(?:…|\.{3})(?=\s|$)/gu,'$1').replace(/\s+(?=[^\s\p{L}\p{N}]+(?:\s|$))/gu,'\u00a0').split(/[^\S\u00a0]+/).filter(w=>/[\p{L}\p{N}]/u.test(w));
 const key=word=>word.toLowerCase().replace(/ё/g,'е').replace(/[^\p{L}\p{N}]+/gu,'');
 function alike(a,b){
  if(a===b)return 1;const longest=Math.max(a.length,b.length);if(longest<4||Math.abs(a.length-b.length)>longest/2)return 0;
@@ -32,11 +32,13 @@ function match(a,b){
  return pairs;
 }
 export function timeText(whole,pieces){
+ const russian=(whole.match(/\p{Script=Cyrillic}/gu)?.length??0)>whole.length/3;
  const said=words(whole).map(word=>({word,key:key(word)})),heard=timed(pieces);
- if(heard.reduce((n,w)=>n+w.key.length,0)<20)return [];
+ if(heard.reduce((n,w)=>n+w.key.length,0)<8)return [];
  const result=[],start=pieces[0].from,end=pieces.at(-1).to;let i=0,j=0;
  for(const [x,y] of [...match(said,heard),[said.length,heard.length]]){
-  const text=said.slice(i,x),sound=heard.slice(j,y);
+  // In noise a short piece is sometimes taken for English. In a Russian song that is a mistake.
+  const text=said.slice(i,x),sound=heard.slice(j,y).filter(w=>!russian||/[\p{Script=Cyrillic}\d]/u.test(w.word));
   // Words only the pieces have: the whole text skipped a stretch. A few extra words are just a different hearing.
   if(sound.length>=4&&text.length<=sound.length/3)result.push(...sound.map(w=>({...w,sure:0.5})));
   else if(text.length){

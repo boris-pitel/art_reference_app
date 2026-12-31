@@ -5,6 +5,8 @@ export function wave(pcm){
  const head=Buffer.alloc(44);head.write('RIFF',0);head.writeUInt32LE(36+pcm.length,4);head.write('WAVEfmt ',8);head.writeUInt32LE(16,16);head.writeUInt16LE(1,20);head.writeUInt16LE(1,22);head.writeUInt32LE(rate,24);head.writeUInt32LE(rate*2,28);head.writeUInt16LE(2,32);head.writeUInt16LE(16,34);head.write('data',36);head.writeUInt32LE(pcm.length,40);
  return Buffer.concat([head,pcm]);
 }
+// Now and then the service writes the hint down as if it were sung.
+export const linesOf=({wholes,pieces},hint='')=>wholes.flatMap(w=>timeText(hint?w.text.replaceAll(hint,' '):w.text,pieces.filter(p=>p.from>=w.from&&p.to<=w.to)));
 export function createHearing({key,fetch=globalThis.fetch,pause=ms=>new Promise(r=>setTimeout(r,ms))}){
  let cost=0;
  async function ask(pcm,prompt){
@@ -27,7 +29,7 @@ export function createHearing({key,fetch=globalThis.fetch,pause=ms=>new Promise(
    for(const piece of pieces){const last=wholes.at(-1);if(last&&piece.to-last.from<=longestWhole)last.to=piece.to;else wholes.push({...piece});}
    const jobs=[...wholes.map(w=>[w,prompt]),...pieces.map(p=>[p])];let next=0;
    await Promise.all(Array.from({length:atOnce},async()=>{while(next<jobs.length){const [job,hint]=jobs[next++];job.text=job.to-job.from<0.2?'':await ask(part(job.from,job.to),hint);}}));
-   return {wholes,pieces,lines:wholes.flatMap(w=>timeText(w.text,pieces.filter(p=>p.from>=w.from&&p.to<=w.to)))};
+   return {wholes,pieces,lines:linesOf({wholes,pieces},prompt)};
   },
  };
 }

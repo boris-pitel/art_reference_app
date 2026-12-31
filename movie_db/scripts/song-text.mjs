@@ -4,6 +4,7 @@
 //   node scripts/song-text.mjs --first "<performer>[,...]"   does these performers' songs before the others
 //   node scripts/song-text.mjs --holes       listens again to long holes in the songs already done
 //   node scripts/song-text.mjs --openai [--spend <dollars>]   on the Mac: OpenAI listens instead of this computer
+//   node scripts/song-text.mjs --lines       makes the lines of OpenAI's texts again from its saved answers, free of charge
 //   node scripts/song-text.mjs --publish     rebuilds the list for Kino Lantern and sends it to the Mac
 // On the Mac it uses the processor, reads the songs through the running site, and rests while somebody watches a film.
 // It can be stopped at any time. What was heard is kept in data/song-text, one file per song.
@@ -13,7 +14,7 @@ import {setPriority} from 'node:os';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
-import {createHearing} from '../core/openai-hearing.js';
+import {createHearing,linesOf} from '../core/openai-hearing.js';
 import {dropLoops,fillGap,finalLines,findGaps,heardLines,isInstrumental,readLines} from '../core/song-text.js';
 
 const run=promisify(execFile),app=resolve(dirname(fileURLToPath(import.meta.url)),'..'),data=join(app,'data');
@@ -125,8 +126,9 @@ async function transcribe(album,track){
  return {title:track.title,lines,gaps:findGaps(lines,seconds)};
 }
 // OpenAI's program gives better words and leaves this computer cool, but each minute costs money: see --spend.
+const hint=(album,track)=>`Песня. ${album.performer}, «${track.title}».`;
 async function transcribeAway(album,track){
- const {lines,wholes,pieces}=await hearing.hear(await open(sourceOf(album,track)),`Песня. ${album.performer}, «${track.title}».`);
+ const {lines,wholes,pieces}=await hearing.hear(await open(sourceOf(album,track)),hint(album,track));
  const kept=heardLines(lines);return {title:track.title,by:'gpt-transcribe',lines:kept,gaps:findGaps(kept,track.seconds),wholes,pieces};
 }
 async function publish(){
@@ -150,6 +152,14 @@ const away=process.argv.includes('--openai'),spend=Number(option('--spend')??1);
 if(away){
  if(!mac)throw Error('--openai works on the Mac, where the key is.');
  hearing=createHearing({key:readFileSync(resolve(app,'..','.frame-openai.env'),'utf8').match(/^OPENAI_API_KEY=["']?([^"'\s]+)/m)[1]});
+}
+if(process.argv.includes('--lines')){
+ let changed=0;
+ for(const album of albums)for(const track of album.tracks){
+  const path=join(heard,`${album.id}-${track.number}.json`);if(!existsSync(path))continue;const old=JSON.parse(readFileSync(path,'utf8'));if(!old.pieces)continue;
+  const lines=heardLines(linesOf(old,hint(album,track)));if(JSON.stringify(lines)!==JSON.stringify(old.lines)){save(path,{...old,lines,gaps:findGaps(lines,track.seconds)});changed++;}
+ }
+ console.log('Lines made again:',changed);console.log('Published',await publish());process.exit();
 }
 const only=option('--only')?.split(','),again=process.argv.includes('--again'),holes=process.argv.includes('--holes');
 const fileOf=id=>join(heard,id.replace('/','-')+'.json'),before=id=>JSON.parse(readFileSync(fileOf(id),'utf8'));
