@@ -67,9 +67,13 @@ async function hear(args,timeout){
 let opened={};
 async function open(source){
  if(opened.source!==source){
+  // The Mac cannot read every FLAC file. A plain 16000 Hz copy made elsewhere is used when it lies in "sound".
+  const ready=join(heard,'sound',source.split('/').slice(-2).join('-')+'.wav');
+  let wav=ready;if(!existsSync(ready)){
   const reply=await fetch('http://127.0.0.1:4318'+source);if(!reply.ok)throw Error('The site did not give the song: '+reply.status);
-  const file=join(work,'song'),wav=join(work,'song.wav');writeFileSync(file,Buffer.from(await reply.arrayBuffer()));
-  await run('afconvert',['-f','WAVE','-d','LEI16@16000','-c','1',file,wav]);const all=readFileSync(wav),at=all.indexOf('data',12,'latin1');
+  const file=join(work,'song');wav=join(work,'song.wav');writeFileSync(file,Buffer.from(await reply.arrayBuffer()));
+  await run('afconvert',['-f','WAVE','-d','LEI16@16000','-c','1',file,wav]);}
+  const all=readFileSync(wav),at=all.indexOf('data',12,'latin1');
   opened={source,sound:all.subarray(at+8,at+8+all.readUInt32LE(at+4))};
  }
  return opened.sound;
@@ -153,7 +157,7 @@ const all=albums.flatMap(album=>album.tracks.map(track=>({album,track,id:`${albu
 const todo=all.filter(({id,track})=>(!only||only.includes(id))&&!isInstrumental(track.title)&&(holes?existsSync(fileOf(id))&&findGaps(before(id).lines,track.seconds,longHole).length:again||!existsSync(fileOf(id))));
 // The list is alphabetical; performers who should not wait for it are done first, in the order given.
 const first=option('--first')?.split(',')??[],turn=({album})=>{const at=first.indexOf(album.performer);return at<0?first.length:at;};todo.sort((a,b)=>turn(a)-turn(b));
-console.log(todo.length,'songs to do');let done=0,failed=0,lastPublished=Date.now();
+console.log(todo.length,'songs to do');let done=0,failed=0,trouble=0,lastPublished=Date.now();
 for(const {album,track,id} of todo){
  if(away&&hearing.spent()>=spend){console.log('The allowed money is spent.');break;}
  const started=Date.now();hottest=rested=0;
@@ -161,7 +165,7 @@ for(const {album,track,id} of todo){
   if(holes){const old=before(id),lines=await fillHoles(sourceOf(album,track),old.lines,track.seconds);result={...old,lines,gaps:findGaps(lines,track.seconds)};console.log('  lines before:',old.lines.length);}
   else result=await(away?transcribeAway:transcribe)(album,track);
   save(fileOf(id),result);done++;console.log(new Date().toLocaleTimeString(),id,track.title,`${track.seconds}s song, ${Math.round((Date.now()-started)/1000)}s work, ${result.lines.length} lines, ${result.gaps.length} gaps, up to ${hottest} degrees${rested?`, rested ${rested}s`:''}`);}
- catch(error){failed++;console.log('FAILED',id,track.title,error.message.slice(0,200));if(error.stop||failed>=5&&!done)break;}
+ catch(error){if(!/afconvert/.test(error.message))trouble++;failed++;console.log('FAILED',id,track.title,error.message.slice(0,200));if(error.stop||trouble>=5&&!done)break;}
  if(!only&&Date.now()-lastPublished>30*60000){lastPublished=Date.now();try{console.log('Published',await publish());}catch(error){console.log('Not published yet:',error.message);}}
 }
 if(!only&&done)try{console.log('Published',await publish());}catch(error){console.log('Not published:',error.message);}
