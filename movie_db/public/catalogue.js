@@ -108,10 +108,10 @@ const slavicFirstNames=new Map(Object.entries({
 const slavicSurname=/(?:ov|ev|yov|in|yn|sky|skiy|skii|skyi|ski|tsky|tskiy|enko|chuk|yuk|uk|vich|ovich|evich|ina|ova|eva|aya)$/;
 const romanizedWord=word=>slavicFirstNames.get(word)??(slavicSurname.test(word)&&word.length>4?word.replace(/ks/g,'x').replace(/(?:skiy|skii|skyi|sky)$/,'ski').replace(/([bcdfghjklmnpqrstvwxz])y(?=[aeiou])/g,'$1i'):word);
 // Georgian names have no shared spelling rule, so known variants of one person are listed whole.
-// Mosfilm gives names in Russian, surname first (Данелия Георгий).
+// Mosfilm gives names in Russian, surname first (Данелия Георгий); Ryazanov is here for that reason too.
 const georgianDirectors=new Map(Object.entries({
  eldarshengelaia:['eldarshengalaia','шенгелаяэльдар'],mikhailkalatozov:['калатозовмихаил'],alexandrekoberidze:['aleksandrekoberidze'],georgeovashvili:['giorgiovashvili'],rezochkheidze:['revazchkheidze'],
- nikolozshengelaia:['nikolaishengelaia'],mikheilkobakhidze:['mikhailkobakhidze'],sergeiparajanov:['sergeiparadjanov'],georgidaneliya:['georgidanelia','данелиягеоргии'],
+ nikolozshengelaia:['nikolaishengelaia'],mikheilkobakhidze:['mikhailkobakhidze'],sergeiparajanov:['sergeiparadjanov'],georgidaneliya:['georgidanelia','данелиягеоргии'],eldarriazanov:['рязановэльдар'],
  aleksandrerekhviashvili:['alexandrerekhviashvili','alexanderrekhviashvili','aleksanderrekhviashvili','alexandrrekhviashvili']}).flatMap(([canonical,variants])=>variants.map(variant=>[variant,canonical])));
 export const directorKey=value=>{const key=directorWords(value).map(romanizedWord).join('');return georgianDirectors.get(key)??key;};
 export const directorTermWords=value=>directorWords(value).map(romanizedWord);
@@ -143,7 +143,7 @@ export function matchesDirector(movie,query,index){
  return names.some(name=>searchText(name).includes(searchText(query)))||searchText(movie.director).includes(searchText(query));
 }
 
-export function directorIndex(movies){return peopleIndex(movies,m=>directorNames(m.director),{'agnesvarda':'Agnès Varda','krzysztofkieslowski':'Krzysztof Kieślowski','hirokazukoreeda':'Hirokazu Kore-eda','dapennebaker':'D. A. Pennebaker','georgidaneliya':'Georgiy Daneliya','mikhailkalatozov':'Mikhail Kalatozov'});}
+export function directorIndex(movies){return peopleIndex(movies,m=>directorNames(m.director),{'agnesvarda':'Agnès Varda','krzysztofkieslowski':'Krzysztof Kieślowski','hirokazukoreeda':'Hirokazu Kore-eda','dapennebaker':'D. A. Pennebaker','georgidaneliya':'Georgiy Daneliya','eldarriazanov':'Eldar Ryazanov','mikhailkalatozov':'Mikhail Kalatozov'});}
 export function actorNames(movie){
  const value=movie.cast_text;
  if(!value||/^(unknown|various)$/i.test(value.trim()))return [];

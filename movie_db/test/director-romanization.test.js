@@ -47,3 +47,12 @@ test('a director typed in Russian is found under Russian and English credits',()
   assert.ok(directorSuggestions(db,'Шукш').includes('Vasily Shukshin'));
  }finally{db.close();}
 });
+
+test('Mosfilm\'s Рязанов Эльдар and Eldar Ryazanov are one director, shown in English',()=>{
+ const db=new DatabaseSync(':memory:');db.exec("CREATE TABLE movies(id INTEGER PRIMARY KEY,title TEXT,year INTEGER,director TEXT);INSERT INTO movies VALUES(1,'Гараж',1979,'Рязанов Эльдар'),(2,'Служебный роман',1977,'Рязанов Эльдар'),(3,'Beware of the Car!',1966,'Eldar Ryazanov')");
+ ensureDirectors(db);syncDirectors(db);
+ const people=db.prepare('SELECT name,movie_count FROM directors WHERE movie_count>0').all().map(p=>({...p}));
+ assert.deepEqual(people,[{name:'Eldar Ryazanov',movie_count:3}]);
+ for(const typed of ['Рязанов','Эльдар Рязанов','Рязанов Эльдар','Ryazanov','Riazanov'])assert.deepEqual(directorSuggestions(db,typed),['Eldar Ryazanov'],typed);
+ db.close();
+});
