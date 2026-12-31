@@ -3,6 +3,7 @@
 //   node scripts/song-text.mjs --only <album id>/<number>[,...] [--again]
 //   node scripts/song-text.mjs --first "<performer>[,...]"   does these performers' songs before the others
 //   node scripts/song-text.mjs --holes       listens again to long holes in the songs already done
+//   node scripts/song-text.mjs --openai [--spend <dollars>]   on the Mac: OpenAI listens instead of this computer
 //   node scripts/song-text.mjs --publish     rebuilds the list for Kino Lantern and sends it to the Mac
 // On the Mac it uses the processor, reads the songs through the running site, and rests while somebody watches a film.
 // It can be stopped at any time. What was heard is kept in data/song-text, one file per song.
@@ -12,7 +13,8 @@ import {setPriority} from 'node:os';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
-import {dropLoops,fillGap,finalLines,findGaps,isInstrumental,readLines} from '../core/song-text.js';
+import {createHearing} from '../core/openai-hearing.js';
+import {dropLoops,fillGap,finalLines,findGaps,heardLines,isInstrumental,readLines} from '../core/song-text.js';
 
 const run=promisify(execFile),app=resolve(dirname(fileURLToPath(import.meta.url)),'..'),data=join(app,'data');
 const library=process.env.FRAME_SONGS_LIBRARY||'M:\\bards',heard=join(data,'song-text'),mac=process.platform==='darwin',tools=mac?resolve(app,'..','whisper'):join(data,'tools'),work=join(heard,'work');
@@ -63,15 +65,18 @@ async function hear(args,timeout){
 }
 // Cuts a stretch of a song into the plain sound the program needs.
 let opened={};
-async function cut(source,out,from,length){
- if(!mac)return run(ffmpeg,['-v','error','-y',...(from?['-ss',String(from)]:[]),...(length?['-t',String(length)]:[]),'-i',source,'-map','0:a:0','-ar','16000','-ac','1',out]);
+async function open(source){
  if(opened.source!==source){
   const reply=await fetch('http://127.0.0.1:4318'+source);if(!reply.ok)throw Error('The site did not give the song: '+reply.status);
   const file=join(work,'song'),wav=join(work,'song.wav');writeFileSync(file,Buffer.from(await reply.arrayBuffer()));
   await run('afconvert',['-f','WAVE','-d','LEI16@16000','-c','1',file,wav]);const all=readFileSync(wav),at=all.indexOf('data',12,'latin1');
   opened={source,sound:all.subarray(at+8,at+8+all.readUInt32LE(at+4))};
  }
- const start=Math.round(from*16000)*2,part=opened.sound.subarray(start,length?start+Math.round(length*16000)*2:undefined),head=Buffer.alloc(44);
+ return opened.sound;
+}
+async function cut(source,out,from,length){
+ if(!mac)return run(ffmpeg,['-v','error','-y',...(from?['-ss',String(from)]:[]),...(length?['-t',String(length)]:[]),'-i',source,'-map','0:a:0','-ar','16000','-ac','1',out]);
+ const sound=await open(source),start=Math.round(from*16000)*2,part=sound.subarray(start,length?start+Math.round(length*16000)*2:undefined),head=Buffer.alloc(44);
  head.write('RIFF',0);head.writeUInt32LE(36+part.length,4);head.write('WAVEfmt ',8);head.writeUInt32LE(16,16);head.writeUInt16LE(1,20);head.writeUInt16LE(1,22);head.writeUInt32LE(16000,24);head.writeUInt32LE(32000,28);head.writeUInt16LE(2,32);head.writeUInt16LE(16,34);head.write('data',36);head.writeUInt32LE(part.length,40);
  writeFileSync(out,Buffer.concat([head,part]));
 }
@@ -115,6 +120,11 @@ async function transcribe(album,track){
  lines=await fillHoles(source,lines,seconds);
  return {title:track.title,lines,gaps:findGaps(lines,seconds)};
 }
+// OpenAI's program gives better words and leaves this computer cool, but each minute costs money: see --spend.
+async function transcribeAway(album,track){
+ const {lines,wholes,pieces}=await hearing.hear(await open(sourceOf(album,track)),`Песня. ${album.performer}, «${track.title}».`);
+ const kept=heardLines(lines);return {title:track.title,by:'gpt-transcribe',lines:kept,gaps:findGaps(kept,track.seconds),wholes,pieces};
+}
 async function publish(){
  const texts={};
  for(const name of readdirSync(heard).filter(n=>/^[0-9a-f]{12}-\d+\.json$/.test(n))){const lines=finalLines(JSON.parse(readFileSync(join(heard,name),'utf8')).lines);if(lines.length)texts[name.slice(0,-5).replace('-','/')]=lines;}
@@ -132,6 +142,11 @@ const lock=join(heard,'running.pid');
 if(existsSync(lock)){let alive=true;try{process.kill(Number(readFileSync(lock,'utf8')),0);}catch{alive=false;}if(alive){console.error('Already running.');process.exit(1);}rmSync(lock);}
 const handle=openSync(lock,'wx');writeSync(handle,String(process.pid));closeSync(handle);process.on('exit',()=>rmSync(lock,{force:true}));for(const s of ['SIGINT','SIGTERM'])process.on(s,()=>process.exit(1));
 
+const away=process.argv.includes('--openai'),spend=Number(option('--spend')??1);let hearing;
+if(away){
+ if(!mac)throw Error('--openai works on the Mac, where the key is.');
+ hearing=createHearing({key:readFileSync(resolve(app,'..','.frame-openai.env'),'utf8').match(/^OPENAI_API_KEY=["']?([^"'\s]+)/m)[1]});
+}
 const only=option('--only')?.split(','),again=process.argv.includes('--again'),holes=process.argv.includes('--holes');
 const fileOf=id=>join(heard,id.replace('/','-')+'.json'),before=id=>JSON.parse(readFileSync(fileOf(id),'utf8'));
 const all=albums.flatMap(album=>album.tracks.map(track=>({album,track,id:`${album.id}/${track.number}`})));
@@ -140,13 +155,14 @@ const todo=all.filter(({id,track})=>(!only||only.includes(id))&&!isInstrumental(
 const first=option('--first')?.split(',')??[],turn=({album})=>{const at=first.indexOf(album.performer);return at<0?first.length:at;};todo.sort((a,b)=>turn(a)-turn(b));
 console.log(todo.length,'songs to do');let done=0,failed=0,lastPublished=Date.now();
 for(const {album,track,id} of todo){
+ if(away&&hearing.spent()>=spend){console.log('The allowed money is spent.');break;}
  const started=Date.now();hottest=rested=0;
  try{let result;
   if(holes){const old=before(id),lines=await fillHoles(sourceOf(album,track),old.lines,track.seconds);result={...old,lines,gaps:findGaps(lines,track.seconds)};console.log('  lines before:',old.lines.length);}
-  else result=await transcribe(album,track);
+  else result=await(away?transcribeAway:transcribe)(album,track);
   save(fileOf(id),result);done++;console.log(new Date().toLocaleTimeString(),id,track.title,`${track.seconds}s song, ${Math.round((Date.now()-started)/1000)}s work, ${result.lines.length} lines, ${result.gaps.length} gaps, up to ${hottest} degrees${rested?`, rested ${rested}s`:''}`);}
- catch(error){failed++;console.log('FAILED',id,track.title,error.message.slice(0,200));if(failed>=5&&!done)break;}
+ catch(error){failed++;console.log('FAILED',id,track.title,error.message.slice(0,200));if(error.stop||failed>=5&&!done)break;}
  if(!only&&Date.now()-lastPublished>30*60000){lastPublished=Date.now();try{console.log('Published',await publish());}catch(error){console.log('Not published yet:',error.message);}}
 }
 if(!only&&done)try{console.log('Published',await publish());}catch(error){console.log('Not published:',error.message);}
-console.log('Finished:',done,'done,',failed,'failed');
+console.log('Finished:',done,'done,',failed,'failed',...(away?['cost $'+hearing.spent().toFixed(2)]:[]));

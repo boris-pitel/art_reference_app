@@ -11,11 +11,12 @@ export function correctNames(text){
 }
 // One heard line: {from,to} in seconds, the text, and how sure the program was (0 to 1).
 export function readLines(output,offset=0){
- return output.transcription.map(s=>{
+ return heardLines(output.transcription.map(s=>{
   const sure=(s.tokens??[]).filter(t=>/\p{L}/u.test(t.text)).map(t=>t.p);
   return {from:offset+s.offsets.from/1000,to:offset+s.offsets.to/1000,text:s.text.replace(/\s+/g,' ').trim(),sure:sure.length?sure.reduce((a,b)=>a+b,0)/sure.length:0};
- }).filter(l=>!invented.test(l.text));
+ }));
 }
+export const heardLines=lines=>lines.filter(l=>!invented.test(l.text));
 const key=text=>text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
 // Singing gives several letters a second. A line spread over far more time means words were missed around it.
 const thin=l=>l.to-l.from>6&&l.text.length/(l.to-l.from)<2;
